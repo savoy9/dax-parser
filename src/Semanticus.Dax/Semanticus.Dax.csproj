@@ -4,7 +4,7 @@
     Zero runtime package dependencies and zero project references: pure .NET BCL only.
   -->
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -16,9 +16,9 @@
 
     <!-- NuGet package metadata -->
     <PackageId>Semanticus.Dax</PackageId>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <Authors>Kane Snyder</Authors>
-    <Description>Standalone, zero-dependency MIT C# DAX lexer and full-fidelity lossless red/green syntax parser for .NET 10.</Description>
+    <Description>Standalone, zero-dependency MIT C# DAX lexer and full-fidelity lossless red/green syntax parser for .NET 8 and .NET 10.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/tenfingerseddy/dax-parser</PackageProjectUrl>
     <RepositoryUrl>https://github.com/tenfingerseddy/dax-parser</RepositoryUrl>

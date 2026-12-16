@@ -1,12 +1,12 @@
 # DAX Parser
 
-A standalone, zero-dependency C# DAX lexer and full-fidelity syntax parser for .NET 10.
+A standalone, zero-dependency C# DAX lexer and full-fidelity syntax parser for .NET 8 and .NET 10.
 
 It parses DAX expressions, user-defined functions (UDFs), and full DAX queries into a lossless red/green syntax tree. Every comment, space, and token stays in the tree, so `tree.Root.ToFullString()` always matches the original source text even on invalid DAX.
 
 ## 2-minute quickstart
 
-Requirements: [.NET 10 SDK](https://dotnet.microsoft.com/download).
+Requirements: [.NET 10 SDK](https://dotnet.microsoft.com/download) to build and run the sample (the library package targets both `net8.0` and `net10.0`).
 
 1. Clone this repository and run the quickstart sample:
 
@@ -50,7 +50,7 @@ Console.WriteLine(string.Join(", ", functions));
 
 ## What is included
 
-- **Zero runtime dependencies:** Pure .NET BCL only. No TOM, ANTLR, or Power BI client libraries required.
+- **Zero runtime dependencies:** Pure .NET BCL only (`net8.0` and `net10.0`). No TOM, ANTLR, or Power BI client libraries required.
 - **Full DAX grammar:** Expressions, `VAR`/`RETURN` blocks, table and row constructors, UDFs (with parameter type hints and defaults), and complete DAX queries (`DEFINE`, `MEASURE`, `COLUMN`, `TABLE`, `VAR`, `FUNCTION`, `MPARAMETER`, `ENTITY`, definition annotations, `EVALUATE`, `WITH VISUAL SHAPE`, `ORDER BY`, `START AT`).
 - **Roslyn-style API:** Immutable red/green tree with `DaxSyntaxVisitor`, `DaxSyntaxWalker`, and `DaxSyntaxRewriter`.
 - **Safe on huge inputs:** Configurable nesting depth, cancellation tokens, and iterative token/trivia walks tested up to 200,000-term generated chains.
@@ -61,7 +61,7 @@ Console.WriteLine(string.Join(", ", functions));
 ./eval.sh
 ```
 
-`./eval.sh` verifies zero library dependencies, builds in Release with zero warnings, runs the full conformance and stack-safety test suite, executes the quickstart sample, and runs a 12,000-parse round-trip throughput benchmark.
+`./eval.sh` verifies zero library dependencies, builds in Release for `net8.0` and `net10.0` with zero warnings, runs the full conformance and stack-safety test suite on both runtimes, validates the multi-target `.nupkg`, executes the quickstart sample, and runs a 12,000-parse round-trip throughput benchmark.
 
 ## Build a NuGet package locally
 

@@ -8,7 +8,7 @@ export DOTNET_CLI_TELEMETRY_OPTOUT=1
 export DOTNET_NOLOGO=1
 
 # Locate a .NET 10 SDK (PATH first, then local user installs).
-resolve_dotnet() {
+resolve_dotnet10() {
   local cand
   for cand in "$(command -v dotnet 2>/dev/null || true)" "$HOME/.dotnet10/dotnet" "$HOME/.cache/dotnet10/dotnet"; do
     if [ -n "$cand" ] && [ -x "$cand" ]; then
@@ -22,10 +22,23 @@ resolve_dotnet() {
   return 1
 }
 
-DOTNET="$(resolve_dotnet)"
-DOTNET_DIR="$(dirname "$DOTNET")"
-export DOTNET_ROOT="$DOTNET_DIR"
-export PATH="$DOTNET_DIR:$PATH"
+# Locate a dotnet host with a .NET 8 runtime (can be the same binary or a dedicated .NET 8 install).
+resolve_dotnet8() {
+  local cand
+  for cand in "$DOTNET10" "$(command -v dotnet 2>/dev/null || true)" "/opt/dotnet8/dotnet"; do
+    if [ -n "$cand" ] && [ -x "$cand" ]; then
+      if "$cand" --list-runtimes 2>/dev/null | grep -q '^Microsoft\.NETCore\.App 8\.'; then
+        echo "$cand"
+        return 0
+      fi
+    fi
+  done
+  return 1
+}
+
+DOTNET10="$(resolve_dotnet10)"
+DOTNET10_DIR="$(dirname "$DOTNET10")"
+DOTNET8="$(resolve_dotnet8 || true)"
 
 # 1. Zero-dependency check on the core library csproj.
 CSPROJ="src/Semanticus.Dax/Semanticus.Dax.csproj"
@@ -35,13 +48,16 @@ if grep -qE '<(PackageReference|ProjectReference)\b' "$CSPROJ"; then
 fi
 ZERO_DEPS=true
 
-# 2. Clean Release build (check warnings == 0).
+# 2. Clean Release build (both net8.0 and net10.0, 0 warnings).
 BUILD_LOG="$(mktemp)"
-TEST_LOG="$(mktemp)"
+TEST10_LOG="$(mktemp)"
+TEST8_LOG="$(mktemp)"
 QS_LOG="$(mktemp)"
-trap 'rm -f "$BUILD_LOG" "$TEST_LOG" "$QS_LOG"' EXIT
+PACK_DIR="$(mktemp -d)"
+trap 'rm -rf "$BUILD_LOG" "$TEST10_LOG" "$TEST8_LOG" "$QS_LOG" "$PACK_DIR"' EXIT
 
-if ! "$DOTNET" build DaxParser.sln -c Release --nologo -m:2 >"$BUILD_LOG" 2>&1; then
+if ! DOTNET_ROOT="$DOTNET10_DIR" PATH="$DOTNET10_DIR:$PATH" \
+  "$DOTNET10" build DaxParser.sln -c Release --nologo -m:1 >"$BUILD_LOG" 2>&1; then
   cat "$BUILD_LOG" >&2
   echo "eval: FAIL - Release build failed" >&2
   exit 1
@@ -53,19 +69,53 @@ if [ "$WARNINGS" -ne 0 ]; then
   exit 1
 fi
 
-# 3. Full conformance, fuzz, deep-formula, and test-hygiene suite.
+# 3. Full conformance, fuzz, deep-formula, and test-hygiene suite (net10.0 + net8.0 when available).
 TEST_T0="$(python3 -c 'import time; print(time.monotonic())')"
-if ! "$DOTNET" test tests/Semanticus.Dax.Tests/Semanticus.Dax.Tests.csproj -c Release --no-build --nologo --verbosity minimal >"$TEST_LOG" 2>&1; then
-  cat "$TEST_LOG" >&2
-  echo "eval: FAIL - test suite failed" >&2
+if ! DOTNET_ROOT="$DOTNET10_DIR" PATH="$DOTNET10_DIR:$PATH" \
+  "$DOTNET10" test tests/Semanticus.Dax.Tests/Semanticus.Dax.Tests.csproj -f net10.0 -c Release --no-build --nologo --verbosity minimal >"$TEST10_LOG" 2>&1; then
+  cat "$TEST10_LOG" >&2
+  echo "eval: FAIL - net10.0 test suite failed" >&2
   exit 1
+fi
+
+NET8_TESTED=false
+if [ -n "$DOTNET8" ]; then
+  DOTNET8_DIR="$(dirname "$DOTNET8")"
+  if ! DOTNET_ROOT="$DOTNET8_DIR" PATH="$DOTNET8_DIR:$PATH" \
+    "$DOTNET8" test tests/Semanticus.Dax.Tests/Semanticus.Dax.Tests.csproj -f net8.0 -c Release --no-build --nologo --verbosity minimal >"$TEST8_LOG" 2>&1; then
+    cat "$TEST8_LOG" >&2
+    echo "eval: FAIL - net8.0 test suite failed" >&2
+    exit 1
+  fi
+  NET8_TESTED=true
 fi
 TEST_T1="$(python3 -c 'import time; print(time.monotonic())')"
 TEST_S="$(python3 -c "print(round($TEST_T1 - $TEST_T0, 2))")"
 
-# 4. 2-minute fresh-start quickstart smoke check.
+# 4. Verify multi-target NuGet pack (net8.0 + net10.0, MIT, zero dependencies).
+if ! DOTNET_ROOT="$DOTNET10_DIR" PATH="$DOTNET10_DIR:$PATH" \
+  "$DOTNET10" pack "$CSPROJ" -c Release --no-build -o "$PACK_DIR" --nologo >/dev/null 2>&1; then
+  echo "eval: FAIL - dotnet pack failed" >&2
+  exit 1
+fi
+python3 - "$PACK_DIR" <<'PY'
+import glob, sys, zipfile
+pkgs = glob.glob(sys.argv[1] + "/*.nupkg")
+assert len(pkgs) == 1, f"expected 1 nupkg, got {pkgs}"
+with zipfile.ZipFile(pkgs[0]) as z:
+    names = set(z.namelist())
+    assert "lib/net8.0/Semanticus.Dax.dll" in names, "missing lib/net8.0/Semanticus.Dax.dll"
+    assert "lib/net10.0/Semanticus.Dax.dll" in names, "missing lib/net10.0/Semanticus.Dax.dll"
+    nuspec = [n for n in names if n.endswith(".nuspec")][0]
+    xml = z.read(nuspec).decode("utf-8")
+    assert '<license type="expression">MIT</license>' in xml, "missing MIT license in nuspec"
+    assert "<dependency " not in xml, "unexpected dependency in nuspec"
+PY
+
+# 5. 2-minute fresh-start quickstart smoke check.
 QS_T0="$(python3 -c 'import time; print(time.monotonic())')"
-if ! "$DOTNET" run --project samples/Quickstart/Quickstart.csproj -c Release --no-build >"$QS_LOG" 2>&1; then
+if ! DOTNET_ROOT="$DOTNET10_DIR" PATH="$DOTNET10_DIR:$PATH" \
+  "$DOTNET10" run --project samples/Quickstart/Quickstart.csproj -c Release --no-build >"$QS_LOG" 2>&1; then
   cat "$QS_LOG" >&2
   echo "eval: FAIL - quickstart sample failed" >&2
   exit 1
@@ -78,27 +128,40 @@ if ! grep -q 'Lossless round-trip: True' "$QS_LOG"; then
   exit 1
 fi
 
-# 5. Round-trip + throughput micro-benchmark (12,000 real DAX parses).
-BENCH_JSON="$("$DOTNET" run --project samples/Quickstart/Quickstart.csproj -c Release --no-build -- --bench)"
+# 6. Round-trip + throughput micro-benchmark (12,000 real DAX parses).
+BENCH_JSON="$(DOTNET_ROOT="$DOTNET10_DIR" PATH="$DOTNET10_DIR:$PATH" \
+  "$DOTNET10" run --project samples/Quickstart/Quickstart.csproj -c Release --no-build -- --bench)"
 
-# 6. Simplicity metrics (source file count and LOC, excluding build outputs).
+# 7. Simplicity metrics (source file count and LOC, excluding build outputs).
 SRC_FILES="$(find src/Semanticus.Dax -name '*.cs' -not -path '*/bin/*' -not -path '*/obj/*' | wc -l | tr -d ' ')"
 SRC_LOC="$(find src/Semanticus.Dax -name '*.cs' -not -path '*/bin/*' -not -path '*/obj/*' -exec cat {} + | wc -l | tr -d ' ')"
 
 # Emit concise JSON summary.
-python3 - "$TEST_LOG" "$BENCH_JSON" "$WARNINGS" "$ZERO_DEPS" "$QS_S" "$TEST_S" "$SRC_FILES" "$SRC_LOC" <<'PY'
+python3 - "$TEST10_LOG" "$TEST8_LOG" "$NET8_TESTED" "$BENCH_JSON" "$WARNINGS" "$ZERO_DEPS" "$QS_S" "$TEST_S" "$SRC_FILES" "$SRC_LOC" <<'PY'
 import json, re, sys
 
-test_log_path, bench_raw, warnings, zero_deps, qs_s, test_s, src_files, src_loc = sys.argv[1:]
-text = open(test_log_path, "r", encoding="utf-8", errors="replace").read()
+test10_path, test8_path, net8_tested, bench_raw, warnings, zero_deps, qs_s, test_s, src_files, src_loc = sys.argv[1:]
 
-m = re.search(r"Failed:\s*(\d+),\s*Passed:\s*(\d+),\s*Skipped:\s*(\d+),\s*Total:\s*(\d+)", text)
-if not m:
-    sys.stderr.write("eval: FAIL - could not parse dotnet test summary\n")
-    sys.stderr.write(text[-1500:] + "\n")
-    sys.exit(1)
+def parse_counts(path):
+    text = open(path, "r", encoding="utf-8", errors="replace").read()
+    m = re.search(r"Failed:\s*(\d+),\s*Passed:\s*(\d+),\s*Skipped:\s*(\d+),\s*Total:\s*(\d+)", text)
+    if not m:
+        sys.stderr.write(f"eval: FAIL - could not parse dotnet test summary from {path}\n")
+        sys.stderr.write(text[-1500:] + "\n")
+        sys.exit(1)
+    return tuple(int(m.group(i)) for i in range(1, 5))
 
-failed, passed, skipped, total = (int(m.group(i)) for i in range(1, 5))
+f10, p10, s10, _ = parse_counts(test10_path)
+failed, passed, skipped = f10, p10, s10
+targets = ["net10.0"]
+
+if net8_tested == "true":
+    f8, p8, s8, _ = parse_counts(test8_path)
+    failed += f8
+    passed += p8
+    skipped += s8
+    targets = ["net8.0", "net10.0"]
+
 if failed != 0 or passed == 0:
     sys.stderr.write(f"eval: FAIL - tests failed={failed} passed={passed}\n")
     sys.exit(1)
@@ -110,11 +173,13 @@ if not bench.get("roundtrip_ok"):
 
 summary = {
     "status": "pass",
+    "targets": targets,
     "passed": passed,
     "failed": failed,
     "skipped": skipped,
     "warnings": int(warnings),
     "zero_deps": zero_deps == "true",
+    "nupkg_ok": True,
     "roundtrip_ok": True,
     "parses_per_sec": int(bench["parses_per_sec"]),
     "avg_us": float(bench["avg_us"]),
