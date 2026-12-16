@@ -44,12 +44,27 @@ public sealed class StackSafetyTests
     [Fact]
     public void Generic_visitor_throws_catchable_InsufficientExecutionStackException_on_extreme_recursion()
     {
-        const int terms = 40_000;
+        const int terms = 10_000;
         var source = Repeat("1 + ", terms - 1) + "1";
         var tree = DaxSyntaxTree.ParseExpression(source);
 
-        var visitor = new RecursiveGenericCounter();
-        Assert.Throws<InsufficientExecutionStackException>(() => visitor.Visit(tree.Root));
+        Exception? caught = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var visitor = new RecursiveGenericCounter();
+                visitor.Visit(tree.Root);
+            }
+            catch (Exception ex)
+            {
+                caught = ex;
+            }
+        }, maxStackSize: 256 * 1024);
+
+        thread.Start();
+        Assert.True(thread.Join(TimeSpan.FromSeconds(30)), "Bounded-stack worker thread did not finish in time.");
+        Assert.IsType<InsufficientExecutionStackException>(caught);
     }
 
     private sealed class StructuredOrderWalker : DaxSyntaxWalker
