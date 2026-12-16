@@ -13,7 +13,7 @@ internal sealed partial class Parser
     private const int CancellationPollBound = 256;
 
     private readonly DaxParseOptions _options;
-    private readonly IReadOnlyList<DaxToken> _raw;
+    private readonly TextSpan[] _spans;
     private readonly GreenToken[] _tokens;
     private readonly int _logicalEofIndex;
     private readonly CancellationToken _ct;
@@ -25,7 +25,7 @@ internal sealed partial class Parser
     private int _lastCheckpoint;
     private int _materializedCount;
     private int _lastMaterializationCheckpoint;
-    private DaxToken? _lastAccepted;
+    private int _lastAcceptedEnd = -1;
 
     private int _depth;
     internal int FinalNestingDepth => _depth;
@@ -51,49 +51,17 @@ internal sealed partial class Parser
         _materializationCheckpointObserver = materializationCheckpointObserver;
         _onMaterialized = materializationCheckpointObserver is not null || cancellationToken.CanBeCanceled ? NoteMaterialized : null;
 
-        var lexResult = DaxLexer.Lex(text, null, cancellationToken);
-        _raw = lexResult.Tokens;
-
-        var lexicalDiagnostics = lexResult.Diagnostics.Count > 0 ? new LexicalDiagnosticIndex(lexResult) : null;
-        _tokens = new GreenToken[_raw.Count];
-        for (var i = 0; i < _raw.Count; i++) _tokens[i] = Materialize(_raw[i], lexicalDiagnostics);
-        _logicalEofIndex = _raw.Count >= 2 && _raw[_raw.Count - 2].IsTerminalRecovery ? _raw.Count - 2 : _raw.Count - 1;
-
-        Debug.Assert(lexicalDiagnostics is null || lexicalDiagnostics.UnclaimedCount == 0, "A lexical diagnostic found no owning element.");
-    }
-
-    private GreenToken Materialize(DaxToken token, LexicalDiagnosticIndex? index)
-    {
-        var leading = MaterializeTrivia(token.LeadingTrivia, index);
-        var own = index?.Take(token.Span);
-        var trailing = MaterializeTrivia(token.TrailingTrivia, index);
-        if (_onMaterialized is not null) NoteMaterialized();
-        return GreenFactory.Token(token, leading, trailing, own, _onMaterialized);
-    }
-
-    private IReadOnlyList<GreenTrivia>? MaterializeTrivia(IReadOnlyList<DaxTrivia> trivia, LexicalDiagnosticIndex? index)
-    {
-        var count = trivia.Count;
-        if (count == 0) return null;
-        if (count == 1)
-        {
-            var single = GreenFactory.Trivia(trivia[0], index?.Take(trivia[0].Span));
-            if (_onMaterialized is not null) NoteMaterialized();
-            return GreenFactory.SingleTriviaArray(single);
-        }
-        var green = new GreenTrivia[count];
-        for (var i = 0; i < count; i++)
-        {
-            green[i] = GreenFactory.Trivia(trivia[i], index?.Take(trivia[i].Span));
-            if (_onMaterialized is not null) NoteMaterialized();
-        }
-        return green;
+        var lexed = DaxLexer.LexToGreen(text, cancellationToken, _onMaterialized);
+        _tokens = lexed.Tokens;
+        _spans = lexed.Spans;
+        _logicalEofIndex = lexed.HasTerminalRecovery && _tokens.Length >= 2 ? _tokens.Length - 2 : _tokens.Length - 1;
     }
 
     // ---- token access ----
 
-    private DaxToken CurrentRaw => _raw[_index];
-    private bool AtRealEof => _index == _raw.Count - 1;
+    private TextSpan CurrentSpan => _spans[_index];
+    private string CurrentText => _tokens[_index].Text;
+    private bool AtRealEof => _index == _tokens.Length - 1;
 
     private SyntaxKind CurrentKind => _index >= _logicalEofIndex ? SyntaxKind.EndOfFileToken : _tokens[_index].Kind;
 
@@ -108,7 +76,7 @@ internal sealed partial class Parser
         Poll();
         var token = _tokens[_index];
         if (_pendingSkipped is { Count: > 0 }) token = FlushPendingSkippedInto(token);
-        _lastAccepted = _raw[_index];
+        _lastAcceptedEnd = _spans[_index].End;
         Advance();
         _suppressExpressionExpected = false;
         return token;
@@ -116,7 +84,7 @@ internal sealed partial class Parser
 
     private void Advance()
     {
-        if (_index < _raw.Count - 1) _index++;
+        if (_index < _tokens.Length - 1) _index++;
     }
 
     private GreenToken Expect(SyntaxKind kind, string code)
@@ -126,7 +94,7 @@ internal sealed partial class Parser
         => GreenFactory.MissingToken(kind, [Diagnostic(code, InsertionSpan)]);
 
     private TextSpan InsertionSpan
-        => new(AtRealEof ? _lastAccepted?.Span.End ?? CurrentRaw.Span.Start : CurrentRaw.Span.Start, 0);
+        => new(AtRealEof && _lastAcceptedEnd >= 0 ? _lastAcceptedEnd : CurrentSpan.Start, 0);
 
     private static DaxDiagnostic Diagnostic(string code, TextSpan span)
         => new(code, DaxParserDiagnosticCodes.GetDefaultSeverity(code), DaxParserDiagnosticCodes.GetDefaultMessage(code), span);
@@ -214,7 +182,7 @@ internal sealed partial class Parser
 
     private bool IsContextualKeyword(string keyword)
         => CurrentKind == SyntaxKind.IdentifierToken &&
-           CurrentRaw.Text.Equals(keyword, StringComparison.OrdinalIgnoreCase);
+           CurrentText.Equals(keyword, StringComparison.OrdinalIgnoreCase);
 
     internal static bool IsDefinitionAnnotationKeyword(string text)
         => text.Equals("FORMAT_STRING", StringComparison.OrdinalIgnoreCase)
@@ -230,17 +198,17 @@ internal sealed partial class Parser
     private bool IsDefinitionAnnotationStart()
         => CurrentKind == SyntaxKind.IdentifierToken &&
            PeekKind(1) == SyntaxKind.EqualsToken &&
-           IsDefinitionAnnotationKeyword(CurrentRaw.Text);
+           IsDefinitionAnnotationKeyword(CurrentText);
 
     private bool IsMParameterOrEntityStart()
         => CurrentKind == SyntaxKind.IdentifierToken &&
-           (CurrentRaw.Text.Equals("MPARAMETER", StringComparison.OrdinalIgnoreCase) ||
-            CurrentRaw.Text.Equals("ENTITY", StringComparison.OrdinalIgnoreCase)) &&
+           (CurrentText.Equals("MPARAMETER", StringComparison.OrdinalIgnoreCase) ||
+            CurrentText.Equals("ENTITY", StringComparison.OrdinalIgnoreCase)) &&
            PeekKind(1) is SyntaxKind.IdentifierToken or SyntaxKind.QuotedIdentifierToken or SyntaxKind.BracketedIdentifierToken;
 
     private bool IsBlanksClauseStart()
         => CurrentKind == SyntaxKind.IdentifierToken &&
-           CurrentRaw.Text.Equals("BLANKS", StringComparison.OrdinalIgnoreCase);
+           CurrentText.Equals("BLANKS", StringComparison.OrdinalIgnoreCase);
 
     private bool IsQueryTopLevelBoundary(SyntaxKind kind)
     {
@@ -331,7 +299,7 @@ internal sealed partial class Parser
             {
                 EndRun(runStart, code);
                 runStart = -1;
-                SkipCurrentWithDiagnostic(DaxParserDiagnosticCodes.LambdaOnlyAtUdfRoot, CurrentRaw.Span);
+                SkipCurrentWithDiagnostic(DaxParserDiagnosticCodes.LambdaOnlyAtUdfRoot, CurrentSpan);
                 continue;
             }
 
@@ -350,7 +318,7 @@ internal sealed partial class Parser
     }
 
     private void AddRunDiagnostic(string code, int firstIndex, int endIndex)
-        => (_pendingSkippedDiagnostics ??= new List<DaxDiagnostic>()).Add(Diagnostic(code, TextSpan.FromBounds(_raw[firstIndex].Span.Start, _raw[endIndex - 1].Span.End)));
+        => (_pendingSkippedDiagnostics ??= new List<DaxDiagnostic>()).Add(Diagnostic(code, TextSpan.FromBounds(_spans[firstIndex].Start, _spans[endIndex - 1].End)));
 
     private bool AllOwnLexicalDiagnostics(int firstIndex, int endIndex)
     {
@@ -384,7 +352,7 @@ internal sealed partial class Parser
             return true;
         }
 
-        var span = CurrentRaw.Span;
+        var span = CurrentSpan;
         if (callerOwnsDepthDiagnostic)
         {
             depthDiagnostic = Diagnostic(DaxParserDiagnosticCodes.MaximumNestingDepthExceeded, span);
@@ -417,7 +385,7 @@ internal sealed partial class Parser
         if (kind is SyntaxKind.VarKeyword or SyntaxKind.ReturnKeyword or SyntaxKind.NotKeyword) return false;
         if (IsQueryTopLevelBoundary(kind)) return false;
 
-        SkipCurrentWithDiagnostic(DaxParserDiagnosticCodes.KeywordNotPermittedAsName, CurrentRaw.Span);
+        SkipCurrentWithDiagnostic(DaxParserDiagnosticCodes.KeywordNotPermittedAsName, CurrentSpan);
         _suppressExpressionExpected = true;
         return true;
     }

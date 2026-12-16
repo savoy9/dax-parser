@@ -44,11 +44,63 @@ internal abstract class GreenNode
     internal bool ContainsBadToken => (Flags & GreenFlags.BadToken) != 0;
     internal bool ContainsRecovery => (Flags & GreenFlags.Recovery) != 0;
 
-    /// <summary>Iteratively writes exact source text including all trivia (stack-safe at any depth).</summary>
-    internal void WriteTo(StringBuilder builder)
+    /// <summary>Writes exact source text including all trivia (fast recursive up to depth 64, iterative beyond).</summary>
+    internal void WriteTo(StringBuilder builder) => WriteFast(this, builder, 0);
+
+    private static void WriteFast(GreenNode node, StringBuilder builder, int depth)
+    {
+        if (depth >= 64)
+        {
+            WriteIterative(node, builder);
+            return;
+        }
+
+        if (node is GreenToken token)
+        {
+            var leading = token.LeadingTrivia;
+            if (!token.ContainsStructuredTrivia)
+            {
+                for (var i = 0; i < leading.Count; i++) builder.Append(leading[i].Text);
+                builder.Append(token.Text);
+                var trailing = token.TrailingTrivia;
+                for (var i = 0; i < trailing.Count; i++) builder.Append(trailing[i].Text);
+            }
+            else
+            {
+                for (var i = 0; i < leading.Count; i++) WriteTriviaFast(leading[i], builder, depth + 1);
+                builder.Append(token.Text);
+                var trailing = token.TrailingTrivia;
+                for (var i = 0; i < trailing.Count; i++) WriteTriviaFast(trailing[i], builder, depth + 1);
+            }
+            return;
+        }
+
+        if (node is GreenTrivia trivia)
+        {
+            WriteTriviaFast(trivia, builder, depth);
+            return;
+        }
+
+        var count = node.SlotCount;
+        for (var i = 0; i < count; i++)
+        {
+            if (node.GetSlot(i) is { } slot)
+                WriteFast(slot, builder, depth + 1);
+        }
+    }
+
+    private static void WriteTriviaFast(GreenTrivia trivia, StringBuilder builder, int depth)
+    {
+        if (trivia.Structure is { } structure)
+            WriteFast(structure, builder, depth + 1);
+        else
+            builder.Append(trivia.Text);
+    }
+
+    private static void WriteIterative(GreenNode root, StringBuilder builder)
     {
         var stack = new Stack<object>();
-        stack.Push(this);
+        stack.Push(root);
 
         while (stack.Count > 0)
         {
@@ -58,9 +110,11 @@ internal abstract class GreenNode
             switch ((GreenNode)item)
             {
                 case GreenToken token when !token.ContainsStructuredTrivia:
-                    foreach (var t in token.LeadingTrivia) builder.Append(t.Text);
+                    var leading = token.LeadingTrivia;
+                    for (var i = 0; i < leading.Count; i++) builder.Append(leading[i].Text);
                     builder.Append(token.Text);
-                    foreach (var t in token.TrailingTrivia) builder.Append(t.Text);
+                    var trailing = token.TrailingTrivia;
+                    for (var i = 0; i < trailing.Count; i++) builder.Append(trailing[i].Text);
                     break;
 
                 case GreenToken token:
@@ -88,6 +142,8 @@ internal abstract class GreenNode
 
     internal string ToFullString()
     {
+        if (this is GreenToken tok && tok.LeadingTrivia.Count == 0 && tok.TrailingTrivia.Count == 0)
+            return tok.Text;
         var builder = new StringBuilder(FullWidth);
         WriteTo(builder);
         return builder.ToString();

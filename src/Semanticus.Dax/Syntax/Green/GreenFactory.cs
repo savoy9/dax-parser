@@ -9,24 +9,47 @@ internal static class GreenFactory
     internal static readonly GreenSyntaxNode EmptyOmittedArgument = new(SyntaxKind.OmittedArgument);
 
     private static readonly GreenTrivia SpaceTrivia = new(SyntaxKind.WhitespaceTrivia, " ");
+    private static readonly GreenTrivia TwoSpaceTrivia = new(SyntaxKind.WhitespaceTrivia, "  ");
     private static readonly GreenTrivia FourSpaceTrivia = new(SyntaxKind.WhitespaceTrivia, "    ");
+    private static readonly GreenTrivia EightSpaceTrivia = new(SyntaxKind.WhitespaceTrivia, "        ");
+    private static readonly GreenTrivia TwelveSpaceTrivia = new(SyntaxKind.WhitespaceTrivia, "            ");
+    private static readonly GreenTrivia SixteenSpaceTrivia = new(SyntaxKind.WhitespaceTrivia, "                ");
     private static readonly GreenTrivia TabTrivia = new(SyntaxKind.WhitespaceTrivia, "\t");
     private static readonly GreenTrivia LfTrivia = new(SyntaxKind.EndOfLineTrivia, "\n");
     private static readonly GreenTrivia CrLfTrivia = new(SyntaxKind.EndOfLineTrivia, "\r\n");
     private static readonly GreenTrivia CrTrivia = new(SyntaxKind.EndOfLineTrivia, "\r");
 
     private static readonly GreenTrivia[] SpaceTriviaArray = [SpaceTrivia];
+    private static readonly GreenTrivia[] TwoSpaceTriviaArray = [TwoSpaceTrivia];
     private static readonly GreenTrivia[] FourSpaceTriviaArray = [FourSpaceTrivia];
+    private static readonly GreenTrivia[] EightSpaceTriviaArray = [EightSpaceTrivia];
+    private static readonly GreenTrivia[] TwelveSpaceTriviaArray = [TwelveSpaceTrivia];
+    private static readonly GreenTrivia[] SixteenSpaceTriviaArray = [SixteenSpaceTrivia];
     private static readonly GreenTrivia[] TabTriviaArray = [TabTrivia];
     private static readonly GreenTrivia[] LfTriviaArray = [LfTrivia];
     private static readonly GreenTrivia[] CrLfTriviaArray = [CrLfTrivia];
     private static readonly GreenTrivia[] CrTriviaArray = [CrTrivia];
+
+    private static readonly GreenToken BareEof = new(SyntaxKind.EndOfFileToken, string.Empty, string.Empty);
+    private static readonly GreenToken BareOpenParen = new(SyntaxKind.OpenParenToken, "(", "(");
+    private static readonly GreenToken BareCloseParen = new(SyntaxKind.CloseParenToken, ")", ")");
+    private static readonly GreenToken BareComma = new(SyntaxKind.CommaToken, ",", ",");
+    private static readonly GreenToken CommaSpace = new(SyntaxKind.CommaToken, ",", ",", trailingTrivia: SpaceTriviaArray);
+    private static readonly GreenToken BareOpenBrace = new(SyntaxKind.OpenBraceToken, "{", "{");
+    private static readonly GreenToken BareCloseBrace = new(SyntaxKind.CloseBraceToken, "}", "}");
+    private static readonly GreenToken BareDot = new(SyntaxKind.DotToken, ".", ".");
+    private static readonly GreenToken BareEquals = new(SyntaxKind.EqualsToken, "=", "=");
+    private static readonly GreenToken EqualsSpace = new(SyntaxKind.EqualsToken, "=", "=", trailingTrivia: SpaceTriviaArray);
 
     internal static IReadOnlyList<GreenTrivia> SingleTriviaArray(GreenTrivia trivia)
         => ReferenceEquals(trivia, SpaceTrivia) ? SpaceTriviaArray
          : ReferenceEquals(trivia, LfTrivia) ? LfTriviaArray
          : ReferenceEquals(trivia, CrLfTrivia) ? CrLfTriviaArray
          : ReferenceEquals(trivia, FourSpaceTrivia) ? FourSpaceTriviaArray
+         : ReferenceEquals(trivia, EightSpaceTrivia) ? EightSpaceTriviaArray
+         : ReferenceEquals(trivia, TwelveSpaceTrivia) ? TwelveSpaceTriviaArray
+         : ReferenceEquals(trivia, SixteenSpaceTrivia) ? SixteenSpaceTriviaArray
+         : ReferenceEquals(trivia, TwoSpaceTrivia) ? TwoSpaceTriviaArray
          : ReferenceEquals(trivia, TabTrivia) ? TabTriviaArray
          : ReferenceEquals(trivia, CrTrivia) ? CrTriviaArray
          : [trivia];
@@ -43,28 +66,67 @@ internal static class GreenFactory
     internal static GreenSyntaxNode MissingExpression(IReadOnlyList<DaxDiagnostic>? diagnostics = null)
         => diagnostics is { Count: > 0 } ? new(SyntaxKind.MissingExpression, diagnostics) : EmptyMissingExpression;
 
-    internal static GreenTrivia Trivia(DaxTrivia trivia, IReadOnlyList<DaxDiagnostic>? diagnostics = null)
+    internal static GreenTrivia Trivia(DaxTriviaKind kind, string text, IReadOnlyList<DaxDiagnostic>? diagnostics = null)
     {
         if (diagnostics is null)
         {
-            if (trivia.Kind == DaxTriviaKind.WhitespaceTrivia)
+            if (kind == DaxTriviaKind.WhitespaceTrivia)
             {
-                var text = trivia.Text;
                 if (ReferenceEquals(text, " ")) return SpaceTrivia;
+                if (ReferenceEquals(text, "  ")) return TwoSpaceTrivia;
                 if (ReferenceEquals(text, "    ")) return FourSpaceTrivia;
+                if (ReferenceEquals(text, "        ")) return EightSpaceTrivia;
+                if (ReferenceEquals(text, "            ")) return TwelveSpaceTrivia;
+                if (ReferenceEquals(text, "                ")) return SixteenSpaceTrivia;
                 if (ReferenceEquals(text, "\t")) return TabTrivia;
                 return new(SyntaxKind.WhitespaceTrivia, text);
             }
-            if (trivia.Kind == DaxTriviaKind.EndOfLineTrivia)
+            if (kind == DaxTriviaKind.EndOfLineTrivia)
             {
-                var text = trivia.Text;
                 if (ReferenceEquals(text, "\n")) return LfTrivia;
                 if (ReferenceEquals(text, "\r\n")) return CrLfTrivia;
                 if (ReferenceEquals(text, "\r")) return CrTrivia;
                 return new(SyntaxKind.EndOfLineTrivia, text);
             }
         }
-        return new(SyntaxKindFacts.FromTriviaKind(trivia.Kind), trivia.Text, diagnostics);
+        return new(SyntaxKindFacts.FromTriviaKind(kind), text, diagnostics);
+    }
+
+    internal static GreenTrivia Trivia(DaxTrivia trivia, IReadOnlyList<DaxDiagnostic>? diagnostics = null)
+        => Trivia(trivia.Kind, trivia.Text, diagnostics);
+
+    internal static GreenToken Token(
+        SyntaxKind kind,
+        string text,
+        string valueText,
+        IReadOnlyList<GreenTrivia>? leadingTrivia = null,
+        IReadOnlyList<GreenTrivia>? trailingTrivia = null,
+        IReadOnlyList<DaxDiagnostic>? diagnostics = null,
+        Action? onTriviaVisit = null)
+    {
+        if (diagnostics is null && onTriviaVisit is null && leadingTrivia is null)
+        {
+            if (trailingTrivia is null)
+            {
+                switch (kind)
+                {
+                    case SyntaxKind.EndOfFileToken: return BareEof;
+                    case SyntaxKind.OpenParenToken: return BareOpenParen;
+                    case SyntaxKind.CloseParenToken: return BareCloseParen;
+                    case SyntaxKind.CommaToken: return BareComma;
+                    case SyntaxKind.OpenBraceToken: return BareOpenBrace;
+                    case SyntaxKind.CloseBraceToken: return BareCloseBrace;
+                    case SyntaxKind.DotToken: return BareDot;
+                    case SyntaxKind.EqualsToken: return BareEquals;
+                }
+            }
+            else if (ReferenceEquals(trailingTrivia, SpaceTriviaArray))
+            {
+                if (kind == SyntaxKind.CommaToken) return CommaSpace;
+                if (kind == SyntaxKind.EqualsToken) return EqualsSpace;
+            }
+        }
+        return new(kind, text, valueText, false, leadingTrivia, trailingTrivia, diagnostics, onTriviaVisit);
     }
 
     internal static GreenToken Token(
@@ -73,7 +135,7 @@ internal static class GreenFactory
         IReadOnlyList<GreenTrivia>? trailingTrivia = null,
         IReadOnlyList<DaxDiagnostic>? diagnostics = null,
         Action? onTriviaVisit = null)
-        => new(SyntaxKindFacts.FromTokenKind(token.Kind), token.Text, token.ValueText, false, leadingTrivia, trailingTrivia, diagnostics, onTriviaVisit);
+        => Token(SyntaxKindFacts.FromTokenKind(token.Kind), token.Text, token.ValueText, leadingTrivia, trailingTrivia, diagnostics, onTriviaVisit);
 
     internal static GreenToken MissingToken(SyntaxKind kind, IReadOnlyList<DaxDiagnostic>? diagnostics = null)
         => new(kind, string.Empty, string.Empty, true, null, null, diagnostics);
@@ -129,9 +191,11 @@ internal sealed class LexicalDiagnosticIndex
     private int _cursor;
     private int _remaining;
 
-    internal LexicalDiagnosticIndex(DaxLexResult lexResult)
+    internal LexicalDiagnosticIndex(DaxLexResult lexResult) : this(lexResult.Diagnostics) { }
+
+    internal LexicalDiagnosticIndex(IReadOnlyList<DaxDiagnostic> diagnostics)
     {
-        _diagnostics = lexResult.Diagnostics;
+        _diagnostics = diagnostics;
         _claimed = _diagnostics.Count == 0 ? Array.Empty<bool>() : new bool[_diagnostics.Count];
         _remaining = _diagnostics.Count;
     }

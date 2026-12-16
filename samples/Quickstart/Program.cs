@@ -108,6 +108,7 @@ static int RunBenchmark()
 
     const int iterations = 2_000;
     var totalParses = iterations * samples.Length;
+    var allocBefore = GC.GetAllocatedBytesForCurrentThread();
     var sw = Stopwatch.StartNew();
     long totalChars = 0;
 
@@ -123,11 +124,13 @@ static int RunBenchmark()
     }
 
     sw.Stop();
+    var allocBytes = GC.GetAllocatedBytesForCurrentThread() - allocBefore;
+    var allocPerParse = allocBytes / totalParses;
     var elapsedMs = Math.Max(sw.Elapsed.TotalMilliseconds, 0.001);
     var parsesPerSec = totalParses / (elapsedMs / 1000.0);
     var usPerParse = (elapsedMs * 1000.0) / totalParses;
 
     Console.WriteLine(
-        $"{{\"parses\":{totalParses},\"roundtrip_ok\":true,\"elapsed_ms\":{elapsedMs:F1},\"parses_per_sec\":{parsesPerSec:F0},\"avg_us\":{usPerParse:F1},\"chars\":{totalChars}}}");
+        $"{{\"parses\":{totalParses},\"roundtrip_ok\":true,\"elapsed_ms\":{elapsedMs:F1},\"parses_per_sec\":{parsesPerSec:F0},\"avg_us\":{usPerParse:F1},\"alloc_bytes_per_parse\":{allocPerParse},\"chars\":{totalChars}}}");
     return 0;
 }

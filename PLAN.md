@@ -30,5 +30,6 @@ Pure syntax layer (zero external dependencies, pure .NET BCL):
 ## 5. Milestones
 
 - **v0.1 (Shipped):** Standalone MIT repo, 572 passing conformance and deep-formula tests, 2-minute quickstart, passing `./eval.sh`, green GitHub Actions CI, and `.nupkg` release asset.
-- **v0.2 (Multi-target LTS):** Multi-target `net8.0;net10.0` library, tests, `.nupkg` verification, and CI across both .NET LTS runtimes.
-- **v0.3+ (Next improvements):** Iterative safe rewriter/walker for extreme depths, richer XML documentation, and faster parse throughput on large DAX corpora.
+- **v0.2 (Shipped):** Multi-target `net8.0;net10.0` library, tests, `.nupkg` verification, and CI across both .NET LTS runtimes (`1,144` passing tests).
+- **v0.3 (Hot-path allocation & throughput):** Direct-to-Green lexing, zero-enumerator trivia loops, depth-bounded `WriteTo`, and indentation/punctuation singletons cutting per-parse allocations by 37.6% (`17,706` -> `11,041` bytes) and lifting throughput ~29%.
+- **v0.4+ (Next improvements):** Iterative stack-safe `DaxSyntaxWalker` / `DaxSyntaxRewriter` at extreme depths and richer public XML documentation.

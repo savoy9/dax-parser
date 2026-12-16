@@ -47,7 +47,7 @@ public sealed class DaxToken
 
     public override string ToString() => $"{Kind} {Span} \"{Text}\"";
 
-    private static string? FixedTokenText(DaxTokenKind kind) => kind switch
+    internal static string? FixedTokenText(DaxTokenKind kind) => kind switch
     {
         DaxTokenKind.EndOfFileToken => string.Empty,
         DaxTokenKind.OpenParenToken => "(",

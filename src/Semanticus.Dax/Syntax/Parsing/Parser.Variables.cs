@@ -61,7 +61,7 @@ internal sealed partial class Parser
 
         if (DaxSyntaxFacts.IsKeyword(kind))
         {
-            var span = CurrentRaw.Span;
+            var span = CurrentSpan;
             return (GreenToken)Eat().WithAdditionalDiagnostics(
                 Diagnostic(DaxParserDiagnosticCodes.KeywordNotPermittedAsVariableName, span));
         }
@@ -78,7 +78,7 @@ internal sealed partial class Parser
                 SyntaxKind.IdentifierToken,
                 [Diagnostic(
                     DaxParserDiagnosticCodes.VariableNameCannotBeDelimited,
-                    TextSpan.FromBounds(_raw[runStart].Span.Start, _raw[_index - 1].Span.End))]);
+                    TextSpan.FromBounds(_spans[runStart].Start, _spans[_index - 1].End))]);
         }
 
         return InsertMissingToken(SyntaxKind.IdentifierToken, DaxParserDiagnosticCodes.VariableNameExpected);

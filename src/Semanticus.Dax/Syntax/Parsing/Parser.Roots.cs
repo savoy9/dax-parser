@@ -24,7 +24,7 @@ internal sealed partial class Parser
         GreenToken? leadingEquals = null;
         if (CurrentKind == SyntaxKind.EqualsToken)
         {
-            var span = CurrentRaw.Span;
+            var span = CurrentSpan;
             leadingEquals = Eat();
             if (!_options.AllowLeadingEquals)
                 leadingEquals = (GreenToken)leadingEquals.WithAdditionalDiagnostics(

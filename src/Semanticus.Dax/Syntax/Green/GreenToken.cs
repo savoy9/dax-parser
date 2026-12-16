@@ -27,9 +27,21 @@ internal sealed class GreenToken : GreenNode
         if (kind == SyntaxKind.BadToken) flags |= GreenFlags.BadToken;
 
         var width = text.Length;
-        foreach (var trivia in LeadingTrivia) { width += trivia.FullWidth; flags |= trivia.Flags; onTriviaVisit?.Invoke(); }
+        for (var i = 0; i < LeadingTrivia.Count; i++)
+        {
+            var trivia = LeadingTrivia[i];
+            width += trivia.FullWidth;
+            flags |= trivia.Flags;
+            onTriviaVisit?.Invoke();
+        }
         LeadingTriviaWidth = width - text.Length;
-        foreach (var trivia in TrailingTrivia) { width += trivia.FullWidth; flags |= trivia.Flags; onTriviaVisit?.Invoke(); }
+        for (var i = 0; i < TrailingTrivia.Count; i++)
+        {
+            var trivia = TrailingTrivia[i];
+            width += trivia.FullWidth;
+            flags |= trivia.Flags;
+            onTriviaVisit?.Invoke();
+        }
         TrailingTriviaWidth = width - text.Length - LeadingTriviaWidth;
 
         FullWidth = width;

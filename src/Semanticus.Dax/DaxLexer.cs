@@ -1,7 +1,16 @@
 using Semanticus.Dax.Lexing;
+using Semanticus.Dax.Syntax;
+using Semanticus.Dax.Syntax.Green;
 using Semanticus.Dax.Text;
 
 namespace Semanticus.Dax;
+
+internal readonly struct GreenLexResult(GreenToken[] tokens, TextSpan[] spans, bool hasTerminalRecovery)
+{
+    internal readonly GreenToken[] Tokens = tokens;
+    internal readonly TextSpan[] Spans = spans;
+    internal readonly bool HasTerminalRecovery = hasTerminalRecovery;
+}
 
 /// <summary>
 /// First-party handwritten DAX lexer. Consumes an immutable <see cref="DaxSourceText"/> and produces
@@ -16,6 +25,12 @@ public static class DaxLexer
     {
         if (source is null) throw new ArgumentNullException(nameof(source));
         return new Scanner(source, options ?? DaxLexOptions.Default, cancellationToken, checkpointObserver).Lex();
+    }
+
+    internal static GreenLexResult LexToGreen(DaxSourceText source, CancellationToken cancellationToken, Action? onMaterialized)
+    {
+        if (source is null) throw new ArgumentNullException(nameof(source));
+        return new Scanner(source, DaxLexOptions.Default, cancellationToken, null).LexToGreen(onMaterialized);
     }
 }
 
@@ -73,6 +88,13 @@ internal sealed class Scanner
         Checkpoint(_pos);
         Scan();
         return new DaxLexResult(_srcObj, Attach(), (IReadOnlyList<DaxDiagnostic>?)_diags ?? Array.Empty<DaxDiagnostic>());
+    }
+
+    internal GreenLexResult LexToGreen(Action? onMaterialized)
+    {
+        Checkpoint(_pos);
+        Scan();
+        return AttachGreen(onMaterialized);
     }
 
     private void Scan()
@@ -484,6 +506,123 @@ internal sealed class Scanner
         {
             var e = _elements[from + i];
             arr[i] = new DaxTrivia(_srcObj, e.TriviaKind, new TextSpan(e.Start, e.Length), e.IsTerminated);
+        }
+        return arr;
+    }
+
+    // ---- Direct-to-Green attachment for Parser (zero intermediate DaxToken/DaxTrivia allocations) ----
+
+    private GreenLexResult AttachGreen(Action? onMaterialized)
+    {
+        var diagIndex = _diags is { Count: > 0 } ? new LexicalDiagnosticIndex(_diags) : null;
+        var count = _elements.Count;
+        if (_tokenCount == 0)
+        {
+            var eofSpan = new TextSpan(_len, 0);
+            var eofLead = SliceGreenTrivia(0, count, diagIndex, onMaterialized);
+            var eofOwn = diagIndex?.Take(eofSpan);
+            onMaterialized?.Invoke();
+            var eofToken = GreenFactory.Token(SyntaxKind.EndOfFileToken, string.Empty, string.Empty, eofLead, null, eofOwn, onMaterialized);
+            System.Diagnostics.Debug.Assert(diagIndex is null || diagIndex.UnclaimedCount == 0, "A lexical diagnostic found no owning element.");
+            return new GreenLexResult([eofToken], [eofSpan], hasTerminalRecovery: false);
+        }
+
+        var tokens = new GreenToken[_tokenCount + 1];
+        var spans = new TextSpan[_tokenCount + 1];
+        var t = 0;
+
+        var cur = 0;
+        while (_elements[cur].IsTrivia) cur++;
+        var leadFrom = 0;
+        var leadTo = cur;
+        var hasTerminalRecovery = false;
+
+        while (cur < count)
+        {
+            var next = cur + 1;
+            while (next < count && _elements[next].IsTrivia) next++;
+
+            int trailFrom, trailTo, nextLeadFrom, nextLeadTo;
+            if (next >= count)
+            {
+                trailFrom = cur + 1;
+                trailTo = count;
+                nextLeadFrom = 0;
+                nextLeadTo = 0;
+            }
+            else
+            {
+                var firstEol = -1;
+                for (var k = cur + 1; k < next; k++)
+                {
+                    if (ContainsLineBreak(_elements[k])) { firstEol = k; break; }
+                }
+
+                if (firstEol < 0)
+                {
+                    trailFrom = cur + 1;
+                    trailTo = next;
+                    nextLeadFrom = 0;
+                    nextLeadTo = 0;
+                }
+                else
+                {
+                    trailFrom = cur + 1;
+                    trailTo = firstEol + 1;
+                    nextLeadFrom = firstEol + 1;
+                    nextLeadTo = next;
+                }
+            }
+
+            var e = _elements[cur];
+            var span = new TextSpan(e.Start, e.Length);
+            var leading = SliceGreenTrivia(leadFrom, leadTo, diagIndex, onMaterialized);
+            var own = diagIndex?.Take(span);
+            var trailing = SliceGreenTrivia(trailFrom, trailTo, diagIndex, onMaterialized);
+            onMaterialized?.Invoke();
+
+            var text = DaxToken.FixedTokenText(e.TokenKind) ?? _src.Substring(e.Start, e.Length);
+            var valueText = ValueTextDecoder.Decode(e.TokenKind, text, e.IsTerminated);
+            tokens[t] = GreenFactory.Token(SyntaxKindFacts.FromTokenKind(e.TokenKind), text, valueText, leading, trailing, own, onMaterialized);
+            spans[t] = span;
+            if (next >= count) hasTerminalRecovery = e.IsTerminalRecovery;
+            t++;
+
+            leadFrom = nextLeadFrom;
+            leadTo = nextLeadTo;
+            cur = next;
+        }
+
+        var endSpan = new TextSpan(_len, 0);
+        var endOwn = diagIndex?.Take(endSpan);
+        onMaterialized?.Invoke();
+        tokens[t] = GreenFactory.Token(SyntaxKind.EndOfFileToken, string.Empty, string.Empty, null, null, endOwn, onMaterialized);
+        spans[t] = endSpan;
+
+        System.Diagnostics.Debug.Assert(diagIndex is null || diagIndex.UnclaimedCount == 0, "A lexical diagnostic found no owning element.");
+        return new GreenLexResult(tokens, spans, hasTerminalRecovery);
+    }
+
+    private IReadOnlyList<GreenTrivia>? SliceGreenTrivia(int from, int to, LexicalDiagnosticIndex? diagIndex, Action? onMaterialized)
+    {
+        var n = to - from;
+        if (n <= 0) return null;
+        if (n == 1)
+        {
+            var e = _elements[from];
+            var text = DaxTrivia.InternText(_src, e.TriviaKind, e.Start, e.Length);
+            var single = GreenFactory.Trivia(e.TriviaKind, text, diagIndex?.Take(new TextSpan(e.Start, e.Length)));
+            onMaterialized?.Invoke();
+            return GreenFactory.SingleTriviaArray(single);
+        }
+
+        var arr = new GreenTrivia[n];
+        for (var i = 0; i < n; i++)
+        {
+            var e = _elements[from + i];
+            var text = DaxTrivia.InternText(_src, e.TriviaKind, e.Start, e.Length);
+            arr[i] = GreenFactory.Trivia(e.TriviaKind, text, diagIndex?.Take(new TextSpan(e.Start, e.Length)));
+            onMaterialized?.Invoke();
         }
         return arr;
     }

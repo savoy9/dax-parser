@@ -92,7 +92,7 @@ internal sealed partial class Parser
                         var before = _index;
                         SkipUnexpectedTokens(DaxParserDiagnosticCodes.UnexpectedTokensSkipped);
                         if (_index == before)
-                            SkipCurrentWithDiagnostic(DaxParserDiagnosticCodes.UnexpectedTokensSkipped, CurrentRaw.Span);
+                            SkipCurrentWithDiagnostic(DaxParserDiagnosticCodes.UnexpectedTokensSkipped, CurrentSpan);
                         break;
                 }
             }
@@ -216,8 +216,8 @@ internal sealed partial class Parser
                 var expr = ParseExpression();
                 GreenToken? direction = null;
                 if (CurrentKind == SyntaxKind.IdentifierToken &&
-                    (CurrentRaw.Text.Equals("ASC", StringComparison.OrdinalIgnoreCase) ||
-                     CurrentRaw.Text.Equals("DESC", StringComparison.OrdinalIgnoreCase)))
+                    (CurrentText.Equals("ASC", StringComparison.OrdinalIgnoreCase) ||
+                     CurrentText.Equals("DESC", StringComparison.OrdinalIgnoreCase)))
                 {
                     direction = Eat();
                 }
@@ -302,7 +302,7 @@ internal sealed partial class Parser
                 var before = _index;
                 SkipUnexpectedTokens(DaxParserDiagnosticCodes.UnexpectedTokensSkipped);
                 if (_index == before)
-                    SkipCurrentWithDiagnostic(DaxParserDiagnosticCodes.UnexpectedTokensSkipped, CurrentRaw.Span);
+                    SkipCurrentWithDiagnostic(DaxParserDiagnosticCodes.UnexpectedTokensSkipped, CurrentSpan);
             }
 
             return GreenFactory.Node(SyntaxKind.VisualShapeClause, withKeyword, visualKeyword, shapeKeyword, PollingList(axes), densify);
@@ -338,8 +338,8 @@ internal sealed partial class Parser
         {
             blanksToken = Eat();
             if (CurrentKind == SyntaxKind.IdentifierToken &&
-                (CurrentRaw.Text.Equals("FIRST", StringComparison.OrdinalIgnoreCase) ||
-                 CurrentRaw.Text.Equals("LAST", StringComparison.OrdinalIgnoreCase)))
+                (CurrentText.Equals("FIRST", StringComparison.OrdinalIgnoreCase) ||
+                 CurrentText.Equals("LAST", StringComparison.OrdinalIgnoreCase)))
             {
                 blanksPosToken = Eat();
             }
@@ -392,12 +392,12 @@ internal sealed partial class Parser
 
     private GreenSyntaxNode ParseUnknownStatement()
     {
-        var startPos = CurrentRaw.Span.Start;
+        var startPos = CurrentSpan.Start;
         var tokens = new List<GreenToken>();
 
         // Always consume at least one token to guarantee progress.
         tokens.Add(Eat());
-        var endPos = _lastAccepted!.Span.End;
+        var endPos = _lastAcceptedEnd;
 
         while (!AtRealEof)
         {
@@ -406,7 +406,7 @@ internal sealed partial class Parser
                 break;
 
             tokens.Add(Eat());
-            endPos = _lastAccepted!.Span.End;
+            endPos = _lastAcceptedEnd;
         }
 
         var diag = Diagnostic(DaxParserDiagnosticCodes.UnknownQueryStatement, TextSpan.FromBounds(startPos, endPos));

@@ -20,37 +20,45 @@ public sealed class DaxTrivia
     public TextSpan Span { get; }
     public bool IsTerminated { get; }
 
-    public string Text => _text ??= GetText();
+    public string Text => _text ??= InternText(_source.Text, Kind, Span.Start, Span.Length);
 
-    private string GetText()
+    internal static string InternText(string sourceText, DaxTriviaKind kind, int start, int length)
     {
-        if (Kind == DaxTriviaKind.WhitespaceTrivia)
+        if (kind == DaxTriviaKind.WhitespaceTrivia)
         {
-            if (Span.Length == 1)
+            switch (length)
             {
-                var c = _source[Span.Start];
-                if (c == ' ') return " ";
-                if (c == '\t') return "\t";
-            }
-            else if (Span.Length == 4 && _source.Text.AsSpan(Span.Start, 4).SequenceEqual("    "))
-            {
-                return "    ";
+                case 1:
+                    var c = sourceText[start];
+                    if (c == ' ') return " ";
+                    if (c == '\t') return "\t";
+                    break;
+                case 2 when sourceText[start] == ' ' && sourceText[start + 1] == ' ':
+                    return "  ";
+                case 4 when sourceText.AsSpan(start, 4).SequenceEqual("    "):
+                    return "    ";
+                case 8 when sourceText.AsSpan(start, 8).SequenceEqual("        "):
+                    return "        ";
+                case 12 when sourceText.AsSpan(start, 12).SequenceEqual("            "):
+                    return "            ";
+                case 16 when sourceText.AsSpan(start, 16).SequenceEqual("                "):
+                    return "                ";
             }
         }
-        else if (Kind == DaxTriviaKind.EndOfLineTrivia)
+        else if (kind == DaxTriviaKind.EndOfLineTrivia)
         {
-            if (Span.Length == 1)
+            if (length == 1)
             {
-                var c = _source[Span.Start];
+                var c = sourceText[start];
                 if (c == '\n') return "\n";
                 if (c == '\r') return "\r";
             }
-            else if (Span.Length == 2 && _source[Span.Start] == '\r' && _source[Span.Start + 1] == '\n')
+            else if (length == 2 && sourceText[start] == '\r' && sourceText[start + 1] == '\n')
             {
                 return "\r\n";
             }
         }
-        return _source.ToString(Span);
+        return sourceText.Substring(start, length);
     }
 
     public override string ToString() => $"{Kind} {Span}";

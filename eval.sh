@@ -183,6 +183,7 @@ summary = {
     "roundtrip_ok": True,
     "parses_per_sec": int(bench["parses_per_sec"]),
     "avg_us": float(bench["avg_us"]),
+    "alloc_bytes_per_parse": int(bench["alloc_bytes_per_parse"]),
     "quickstart_s": float(qs_s),
     "test_s": float(test_s),
     "src_files": int(src_files),

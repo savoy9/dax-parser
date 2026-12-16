@@ -33,7 +33,7 @@ internal sealed partial class Parser
 
     private GreenSyntaxNode ParseName(out bool isDotted, out TextSpan span)
     {
-        var start = CurrentRaw.Span.Start;
+        var start = CurrentSpan.Start;
         isDotted = false;
 
         switch (CurrentKind)
@@ -41,14 +41,14 @@ internal sealed partial class Parser
             case SyntaxKind.QuotedIdentifierToken:
             {
                 var token = Eat();
-                span = TextSpan.FromBounds(start, _lastAccepted!.Span.End);
+                span = TextSpan.FromBounds(start, _lastAcceptedEnd);
                 return GreenFactory.Node(SyntaxKind.QuotedName, token);
             }
 
             case SyntaxKind.BracketedIdentifierToken:
             {
                 var token = Eat();
-                span = TextSpan.FromBounds(start, _lastAccepted!.Span.End);
+                span = TextSpan.FromBounds(start, _lastAcceptedEnd);
                 return GreenFactory.Node(SyntaxKind.BracketedName, token);
             }
         }
@@ -59,7 +59,7 @@ internal sealed partial class Parser
 
         if (CurrentKind != SyntaxKind.DotToken)
         {
-            span = TextSpan.FromBounds(start, _lastAccepted?.Span.End ?? start);
+            span = TextSpan.FromBounds(start, _lastAcceptedEnd >= 0 ? _lastAcceptedEnd : start);
             return first;
         }
 
@@ -75,7 +75,7 @@ internal sealed partial class Parser
                 : InsertMissingToken(SyntaxKind.IdentifierToken, DaxParserDiagnosticCodes.EmptyDottedSegment)));
         }
 
-        span = TextSpan.FromBounds(start, _lastAccepted?.Span.End ?? start);
+        span = TextSpan.FromBounds(start, _lastAcceptedEnd >= 0 ? _lastAcceptedEnd : start);
         return GreenFactory.Node(SyntaxKind.DottedName, PollingSeparatedList(segments, separators));
     }
 }

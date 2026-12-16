@@ -95,7 +95,7 @@ internal sealed partial class Parser
 
         if (DaxSyntaxFacts.IsKeyword(kind))
         {
-            var span = CurrentRaw.Span;
+            var span = CurrentSpan;
             return (GreenToken)Eat().WithAdditionalDiagnostics(
                 Diagnostic(DaxParserDiagnosticCodes.KeywordNotPermittedAsParameterName, span));
         }
@@ -115,14 +115,14 @@ internal sealed partial class Parser
 
     private GreenSyntaxNode ParseParameterTypeClause()
     {
-        var colonEnd = CurrentRaw.Span.End;
+        var colonEnd = CurrentSpan.End;
         var colon = Eat();
 
         var words = new List<GreenToken>();
         var spans = new List<TextSpan>();
         while (CurrentKind is SyntaxKind.IdentifierToken or SyntaxKind.TableKeyword)
         {
-            spans.Add(CurrentRaw.Span);
+            spans.Add(CurrentSpan);
             words.Add(Eat());
         }
 
