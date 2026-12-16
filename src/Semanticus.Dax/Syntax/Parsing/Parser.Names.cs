@@ -1,0 +1,81 @@
+using Semanticus.Dax.Syntax.Green;
+using Semanticus.Dax.Text;
+
+namespace Semanticus.Dax.Syntax.Parsing;
+
+internal sealed partial class Parser
+{
+    private GreenSyntaxNode ParseNameOrCall()
+    {
+        var name = ParseName(out var isDotted, out var nameSpan);
+
+        if (CurrentKind == SyntaxKind.BracketedIdentifierToken)
+        {
+            if (isDotted)
+                name = WithDiagnostic(name, DaxParserDiagnosticCodes.DottedNameCannotQualify, nameSpan);
+
+            return GreenFactory.Node(SyntaxKind.QualifiedName, name, GreenFactory.Node(SyntaxKind.BracketedName, Eat()));
+        }
+
+        if (CurrentKind == SyntaxKind.OpenParenToken)
+        {
+            if (name.Kind is SyntaxKind.QuotedName or SyntaxKind.BracketedName)
+                name = WithDiagnostic(name, DaxParserDiagnosticCodes.NotCallable, nameSpan);
+
+            return GreenFactory.Node(SyntaxKind.CallExpression, name, ParseArgumentList());
+        }
+
+        if (isDotted)
+            name = WithDiagnostic(name, DaxParserDiagnosticCodes.DottedNameNotCallable, nameSpan);
+
+        return name;
+    }
+
+    private GreenSyntaxNode ParseName(out bool isDotted, out TextSpan span)
+    {
+        var start = CurrentRaw.Span.Start;
+        isDotted = false;
+
+        switch (CurrentKind)
+        {
+            case SyntaxKind.QuotedIdentifierToken:
+            {
+                var token = Eat();
+                span = TextSpan.FromBounds(start, _lastAccepted!.Span.End);
+                return GreenFactory.Node(SyntaxKind.QuotedName, token);
+            }
+
+            case SyntaxKind.BracketedIdentifierToken:
+            {
+                var token = Eat();
+                span = TextSpan.FromBounds(start, _lastAccepted!.Span.End);
+                return GreenFactory.Node(SyntaxKind.BracketedName, token);
+            }
+        }
+
+        var first = GreenFactory.Node(SyntaxKind.IdentifierName, CurrentKind == SyntaxKind.DotToken
+            ? InsertMissingToken(SyntaxKind.IdentifierToken, DaxParserDiagnosticCodes.EmptyDottedSegment)
+            : Eat());
+
+        if (CurrentKind != SyntaxKind.DotToken)
+        {
+            span = TextSpan.FromBounds(start, _lastAccepted?.Span.End ?? start);
+            return first;
+        }
+
+        isDotted = true;
+        var segments = new List<GreenNode> { first };
+        var separators = new List<GreenToken>();
+
+        while (CurrentKind == SyntaxKind.DotToken)
+        {
+            separators.Add(Eat());
+            segments.Add(GreenFactory.Node(SyntaxKind.IdentifierName, CurrentKind == SyntaxKind.IdentifierToken
+                ? Eat()
+                : InsertMissingToken(SyntaxKind.IdentifierToken, DaxParserDiagnosticCodes.EmptyDottedSegment)));
+        }
+
+        span = TextSpan.FromBounds(start, _lastAccepted?.Span.End ?? start);
+        return GreenFactory.Node(SyntaxKind.DottedName, PollingSeparatedList(segments, separators));
+    }
+}

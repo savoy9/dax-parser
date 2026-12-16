@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Zero runtime package dependencies and zero project references: pure .NET BCL only.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <RootNamespace>Semanticus.Dax</RootNamespace>
+    <AssemblyName>Semanticus.Dax</AssemblyName>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+
+    <!-- NuGet package metadata -->
+    <PackageId>Semanticus.Dax</PackageId>
+    <Version>0.1.0</Version>
+    <Authors>Kane Snyder</Authors>
+    <Description>Standalone, zero-dependency MIT C# DAX lexer and full-fidelity lossless red/green syntax parser for .NET 10.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/tenfingerseddy/dax-parser</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/tenfingerseddy/dax-parser</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageTags>dax;powerbi;fabric;parser;ast;lexer;syntax;analysis-services</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+  <!--
+    Non-public test seams are visible only to the conformance tests and the fatal-depth child probe. This
+    is not a package dependency and adds no reference to an external assembly.
+  -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Semanticus.Dax.Tests" />
+    <InternalsVisibleTo Include="Semanticus.DaxDeepProbe" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,137 @@
+using System.Text;
+
+namespace Semanticus.Dax.Syntax.Green;
+
+[Flags]
+internal enum GreenFlags
+{
+    None = 0,
+    Diagnostics = 1 << 0,
+    Missing = 1 << 1,
+    Skipped = 1 << 2,
+    StructuredTrivia = 1 << 3,
+    BadToken = 1 << 4,
+    RecoveryNode = 1 << 5,
+    Recovery = Missing | Skipped | BadToken | RecoveryNode
+}
+
+/// <summary>Positionless, immutable green tree element with precomputed width and aggregate flags.</summary>
+internal abstract class GreenNode
+{
+    private protected GreenNode(SyntaxKind kind, IReadOnlyList<DaxDiagnostic>? diagnostics)
+    {
+        Kind = kind;
+        Diagnostics = diagnostics is { Count: > 0 } ? diagnostics : null;
+    }
+
+    internal SyntaxKind Kind { get; }
+    internal IReadOnlyList<DaxDiagnostic>? Diagnostics { get; }
+    internal int FullWidth { get; private protected set; }
+    internal GreenFlags Flags { get; private protected set; }
+
+    internal abstract int SlotCount { get; }
+    internal abstract GreenNode? GetSlot(int index);
+    internal abstract GreenNode WithAdditionalDiagnostics(params DaxDiagnostic[] diagnostics);
+
+    internal virtual bool IsToken => false;
+    internal virtual bool IsTrivia => false;
+    internal virtual bool IsList => false;
+
+    internal bool ContainsDiagnostics => (Flags & GreenFlags.Diagnostics) != 0;
+    internal bool ContainsMissing => (Flags & GreenFlags.Missing) != 0;
+    internal bool ContainsSkipped => (Flags & GreenFlags.Skipped) != 0;
+    internal bool ContainsStructuredTrivia => (Flags & GreenFlags.StructuredTrivia) != 0;
+    internal bool ContainsBadToken => (Flags & GreenFlags.BadToken) != 0;
+    internal bool ContainsRecovery => (Flags & GreenFlags.Recovery) != 0;
+
+    /// <summary>Iteratively writes exact source text including all trivia (stack-safe at any depth).</summary>
+    internal void WriteTo(StringBuilder builder)
+    {
+        var stack = new Stack<object>();
+        stack.Push(this);
+
+        while (stack.Count > 0)
+        {
+            var item = stack.Pop();
+            if (item is string text) { builder.Append(text); continue; }
+
+            switch ((GreenNode)item)
+            {
+                case GreenToken token when !token.ContainsStructuredTrivia:
+                    foreach (var t in token.LeadingTrivia) builder.Append(t.Text);
+                    builder.Append(token.Text);
+                    foreach (var t in token.TrailingTrivia) builder.Append(t.Text);
+                    break;
+
+                case GreenToken token:
+                    for (var i = token.TrailingTrivia.Count - 1; i >= 0; i--) stack.Push(token.TrailingTrivia[i]);
+                    stack.Push(token.Text);
+                    for (var i = token.LeadingTrivia.Count - 1; i >= 0; i--) stack.Push(token.LeadingTrivia[i]);
+                    break;
+
+                case GreenTrivia { Structure: { } structure }:
+                    stack.Push(structure);
+                    break;
+
+                case GreenTrivia trivia:
+                    builder.Append(trivia.Text);
+                    break;
+
+                case var node:
+                    for (var i = node.SlotCount - 1; i >= 0; i--)
+                        if (node.GetSlot(i) is { } slot)
+                            stack.Push(slot);
+                    break;
+            }
+        }
+    }
+
+    internal string ToFullString()
+    {
+        var builder = new StringBuilder(FullWidth);
+        WriteTo(builder);
+        return builder.ToString();
+    }
+
+    internal GreenNode? GetFirstTerminal()
+    {
+        GreenNode? node = this;
+        while (node is not null && !node.IsToken)
+        {
+            GreenNode? next = null;
+            for (var i = 0; i < node.SlotCount; i++)
+                if (node.GetSlot(i) is { FullWidth: > 0 } child) { next = child; break; }
+            node = next;
+        }
+        return node;
+    }
+
+    internal GreenNode? GetLastTerminal()
+    {
+        GreenNode? node = this;
+        while (node is not null && !node.IsToken)
+        {
+            GreenNode? next = null;
+            for (var i = node.SlotCount - 1; i >= 0; i--)
+                if (node.GetSlot(i) is { FullWidth: > 0 } child) { next = child; break; }
+            node = next;
+        }
+        return node;
+    }
+
+    internal int GetLeadingTriviaWidth() => (GetFirstTerminal() as GreenToken)?.LeadingTriviaWidth ?? 0;
+    internal int GetTrailingTriviaWidth() => (GetLastTerminal() as GreenToken)?.TrailingTriviaWidth ?? 0;
+
+    private protected static GreenFlags FlagsFor(IReadOnlyList<DaxDiagnostic>? diagnostics)
+        => diagnostics is { Count: > 0 } ? GreenFlags.Diagnostics : GreenFlags.None;
+
+    private protected static IReadOnlyList<DaxDiagnostic>? Concat(IReadOnlyList<DaxDiagnostic>? existing, IReadOnlyList<DaxDiagnostic>? additional)
+    {
+        if (additional is not { Count: > 0 }) return existing;
+        if (existing is not { Count: > 0 }) return additional;
+        var combined = new DaxDiagnostic[existing.Count + additional.Count];
+        for (var i = 0; i < existing.Count; i++) combined[i] = existing[i];
+        for (var i = 0; i < additional.Count; i++) combined[existing.Count + i] = additional[i];
+        return combined;
+    }
+}

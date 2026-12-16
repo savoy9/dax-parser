@@ -1,0 +1,133 @@
+using System.Diagnostics;
+using Semanticus.Dax.Syntax;
+using Semanticus.Dax.Text;
+
+// Quickstart and micro-benchmark for DAX Parser.
+// Usage:
+//   dotnet run --project samples/Quickstart                (runs 2-minute quickstart example)
+//   dotnet run --project samples/Quickstart -- --bench     (runs round-trip + throughput benchmark)
+
+if (args.Length > 0 && args[0] == "--bench")
+{
+    return RunBenchmark();
+}
+
+const string dax = """
+    // Gross margin % with safe divide
+    VAR NetSales = SUM('Sales'[Amount])
+    VAR TotalCost = SUM('Sales'[Cost])
+    RETURN
+        DIVIDE(NetSales - TotalCost, NetSales, BLANK())
+    """;
+
+var tree = DaxSyntaxTree.ParseExpression(dax);
+var diagnostics = tree.GetDiagnostics();
+var roundTripped = tree.Root.ToFullString();
+
+Console.WriteLine($"Parsed {tree.Root.DescendantTokens().Count()} tokens with {diagnostics.Count} diagnostics.");
+Console.WriteLine($"Lossless round-trip: {string.Equals(dax, roundTripped, StringComparison.Ordinal)}");
+
+var functions = tree.Root
+    .DescendantNodes()
+    .OfType<CallExpressionSyntax>()
+    .Select(c => c.Name.ToString().Trim())
+    .Distinct(StringComparer.OrdinalIgnoreCase)
+    .OrderBy(n => n, StringComparer.OrdinalIgnoreCase);
+
+Console.WriteLine($"Functions called: {string.Join(", ", functions)}");
+
+return diagnostics.Count == 0 && string.Equals(dax, roundTripped, StringComparison.Ordinal) ? 0 : 1;
+
+static int RunBenchmark()
+{
+    var samples = new (DaxSourceKind Kind, string Source)[]
+    {
+        (DaxSourceKind.Expression, "SUM('Sales'[Amount])"),
+        (DaxSourceKind.Expression, """
+            VAR CurrentSales = CALCULATE(SUM('Sales'[Amount]), 'Date'[Year] = 2026)
+            VAR PriorSales = CALCULATE(SUM('Sales'[Amount]), SAMEPERIODLASTYEAR('Date'[Date]))
+            RETURN DIVIDE(CurrentSales - PriorSales, PriorSales)
+            """),
+        (DaxSourceKind.Expression, """
+            SWITCH(
+                TRUE(),
+                [Margin %] >= 0.4, "High",
+                [Margin %] >= 0.2, "Medium",
+                "Low"
+            )
+            """),
+        (DaxSourceKind.Expression, """
+            CALCULATETABLE(
+                ADDCOLUMNS(
+                    SUMMARIZE('Sales', 'Product'[Category], 'Customer'[Region]),
+                    "Total", SUM('Sales'[Amount]),
+                    "Share", DIVIDE(SUM('Sales'[Amount]), CALCULATE(SUM('Sales'[Amount]), ALL('Product')))
+                ),
+                'Date'[Year] IN { 2025, 2026 }
+            )
+            """),
+        (DaxSourceKind.UdfBody, "(amount : DECIMAL VAL, rate : DOUBLE = 0.1) => amount * (1 - rate)"),
+        (DaxSourceKind.Query, """
+            DEFINE
+                MPARAMETER TargetYear = 2026
+                MEASURE 'Sales'[Total Sales] = SUM('Sales'[Amount])
+                    FORMAT_STRING = "$#,0.00"
+                    DESCRIPTION = "Total sales amount"
+            EVALUATE
+                SUMMARIZECOLUMNS(
+                    'Date'[Year],
+                    'Product'[Category],
+                    "Sales", [Total Sales]
+                )
+            WITH VISUAL SHAPE
+                AXIS 0
+                    GROUP 'Date'[Year]
+                    TOTAL 'Date'[Year]
+                    ORDER BY 'Date'[Year] ASC
+                    BLANKS LAST
+                DENSIFY "IsTotal"
+            ORDER BY 'Date'[Year] ASC
+            """),
+    };
+
+    // Warm up JIT
+    foreach (var (kind, src) in samples)
+    {
+        var t = DaxSyntaxTree.Parse(DaxSourceText.From(src), new DaxParseOptions { SourceKind = kind });
+        if (!string.Equals(src, t.Root.ToFullString(), StringComparison.Ordinal))
+        {
+            Console.Error.WriteLine("Round-trip mismatch during warmup.");
+            return 2;
+        }
+        if (t.GetDiagnostics().Count > 0)
+        {
+            Console.Error.WriteLine($"Unexpected diagnostics during warmup: {t.GetDiagnostics()[0].Message}");
+            return 2;
+        }
+    }
+
+    const int iterations = 2_000;
+    var totalParses = iterations * samples.Length;
+    var sw = Stopwatch.StartNew();
+    long totalChars = 0;
+
+    for (var i = 0; i < iterations; i++)
+    {
+        foreach (var (kind, src) in samples)
+        {
+            var t = DaxSyntaxTree.Parse(DaxSourceText.From(src), new DaxParseOptions { SourceKind = kind });
+            if (!string.Equals(src, t.Root.ToFullString(), StringComparison.Ordinal))
+                return 2;
+            totalChars += t.Root.Span.Length;
+        }
+    }
+
+    sw.Stop();
+    var elapsedMs = Math.Max(sw.Elapsed.TotalMilliseconds, 0.001);
+    var parsesPerSec = totalParses / (elapsedMs / 1000.0);
+    var usPerParse = (elapsedMs * 1000.0) / totalParses;
+
+    Console.WriteLine(
+        $"{{\"parses\":{totalParses},\"roundtrip_ok\":true,\"elapsed_ms\":{elapsedMs:F1},\"parses_per_sec\":{parsesPerSec:F0},\"avg_us\":{usPerParse:F1},\"chars\":{totalChars}}}");
+    return 0;
+}

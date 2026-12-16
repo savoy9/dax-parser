@@ -1,0 +1,86 @@
+using Semanticus.Dax.Syntax.Green;
+using Semanticus.Dax.Text;
+
+namespace Semanticus.Dax.Syntax.Parsing;
+
+internal sealed partial class Parser
+{
+    private GreenSyntaxNode ParseVariableExpression()
+    {
+        if (!TryOpenProduction()) return MissingExpression();
+
+        var savedResync = _resync;
+        _resync = Resync.VarBlock;
+        try
+        {
+            var declarations = new List<GreenNode?>();
+
+            while (CurrentKind == SyntaxKind.VarKeyword)
+            {
+                declarations.Add(ParseVariableDeclaration());
+
+                if (CurrentKind is not (SyntaxKind.VarKeyword or SyntaxKind.ReturnKeyword) && !AtResyncPoint())
+                    SkipUnexpectedTokens(DaxParserDiagnosticCodes.UnexpectedTokensSkipped);
+            }
+
+            GreenSyntaxNode returnClause;
+            if (CurrentKind == SyntaxKind.ReturnKeyword)
+            {
+                var keyword = Eat();
+                returnClause = GreenFactory.Node(SyntaxKind.ReturnClause, keyword, ParseExpression());
+            }
+            else
+            {
+                var keyword = InsertMissingToken(SyntaxKind.ReturnKeyword, DaxParserDiagnosticCodes.ReturnExpected);
+                returnClause = GreenFactory.Node(SyntaxKind.ReturnClause, keyword, GreenFactory.EmptyMissingExpression);
+            }
+
+            return GreenFactory.Node(SyntaxKind.VariableExpression, PollingList(declarations), returnClause);
+        }
+        finally
+        {
+            _resync = savedResync;
+            CloseProduction();
+        }
+    }
+
+    private GreenSyntaxNode ParseVariableDeclaration()
+    {
+        var varKeyword = Eat();
+        var identifier = ParseVariableName();
+        var equals = Expect(SyntaxKind.EqualsToken, DaxParserDiagnosticCodes.VariableEqualsExpected);
+        var initializer = ParseExpression();
+        return GreenFactory.Node(SyntaxKind.VariableDeclaration, varKeyword, identifier, equals, initializer);
+    }
+
+    private GreenToken ParseVariableName()
+    {
+        var kind = CurrentKind;
+
+        if (kind == SyntaxKind.IdentifierToken && PeekKind(1) != SyntaxKind.DotToken) return Eat();
+
+        if (DaxSyntaxFacts.IsKeyword(kind))
+        {
+            var span = CurrentRaw.Span;
+            return (GreenToken)Eat().WithAdditionalDiagnostics(
+                Diagnostic(DaxParserDiagnosticCodes.KeywordNotPermittedAsVariableName, span));
+        }
+
+        if (kind is SyntaxKind.QuotedIdentifierToken or SyntaxKind.BracketedIdentifierToken or SyntaxKind.DotToken ||
+            (kind == SyntaxKind.IdentifierToken && PeekKind(1) == SyntaxKind.DotToken))
+        {
+            var runStart = _index;
+            while (CurrentKind is SyntaxKind.QuotedIdentifierToken or SyntaxKind.BracketedIdentifierToken or
+                   SyntaxKind.DotToken or SyntaxKind.IdentifierToken)
+                SkipCurrent();
+
+            return GreenFactory.MissingToken(
+                SyntaxKind.IdentifierToken,
+                [Diagnostic(
+                    DaxParserDiagnosticCodes.VariableNameCannotBeDelimited,
+                    TextSpan.FromBounds(_raw[runStart].Span.Start, _raw[_index - 1].Span.End))]);
+        }
+
+        return InsertMissingToken(SyntaxKind.IdentifierToken, DaxParserDiagnosticCodes.VariableNameExpected);
+    }
+}

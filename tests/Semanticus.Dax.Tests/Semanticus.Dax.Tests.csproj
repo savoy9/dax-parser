@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Syntax conformance and deep-formula tests. References Semanticus.Dax (+ xunit). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Semanticus.Dax\Semanticus.Dax.csproj" />
+
+    <!--
+      Out-of-process depth probe: ReferenceOutputAssembly is false because tests spawn it as a child
+      process so a stack overflow kills the child rather than the test host.
+    -->
+    <ProjectReference Include="..\..\tools\dax-deep-probe\Semanticus.DaxDeepProbe\Semanticus.DaxDeepProbe.csproj"
+                      ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+</Project>

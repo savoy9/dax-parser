@@ -1,0 +1,17 @@
+node_modules/
+dist/
+build/
+bin/
+obj/
+.cache/
+.pytest_cache/
+.semanticus/
+.agents/
+.claude/
+AGENTS.md
+__pycache__/
+*.pyc
+*.user
+*.suo
+*.nupkg
+.DS_Store

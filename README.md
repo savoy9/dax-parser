@@ -1,0 +1,74 @@
+# DAX Parser
+
+A standalone, zero-dependency C# DAX lexer and full-fidelity syntax parser for .NET 10.
+
+It parses DAX expressions, user-defined functions (UDFs), and full DAX queries into a lossless red/green syntax tree. Every comment, space, and token stays in the tree, so `tree.Root.ToFullString()` always matches the original source text even on invalid DAX.
+
+## 2-minute quickstart
+
+Requirements: [.NET 10 SDK](https://dotnet.microsoft.com/download).
+
+1. Clone this repository and run the quickstart sample:
+
+```bash
+dotnet run --project samples/Quickstart
+```
+
+2. Use `DaxSyntaxTree` in your own C# code:
+
+```csharp
+using Semanticus.Dax.Syntax;
+
+const string dax = """
+    // Gross margin % with safe divide
+    VAR NetSales = SUM('Sales'[Amount])
+    VAR TotalCost = SUM('Sales'[Cost])
+    RETURN
+        DIVIDE(NetSales - TotalCost, NetSales, BLANK())
+    """;
+
+var tree = DaxSyntaxTree.ParseExpression(dax);
+
+// Always lossless, even on broken DAX
+Console.WriteLine(tree.Root.ToFullString() == dax); // True
+
+// Inspect diagnostics with exact spans
+foreach (var diag in tree.GetDiagnostics())
+{
+    Console.WriteLine($"{diag.Code} at {diag.Span}: {diag.Message}");
+}
+
+// Query the syntax tree without recursion
+var functions = tree.Root
+    .DescendantNodes()
+    .OfType<CallExpressionSyntax>()
+    .Select(c => c.Name.ToString().Trim())
+    .Distinct(StringComparer.OrdinalIgnoreCase);
+
+Console.WriteLine(string.Join(", ", functions));
+```
+
+## What is included
+
+- **Zero runtime dependencies:** Pure .NET BCL only. No TOM, ANTLR, or Power BI client libraries required.
+- **Full DAX grammar:** Expressions, `VAR`/`RETURN` blocks, table and row constructors, UDFs (with parameter type hints and defaults), and complete DAX queries (`DEFINE`, `MEASURE`, `COLUMN`, `TABLE`, `VAR`, `FUNCTION`, `MPARAMETER`, `ENTITY`, definition annotations, `EVALUATE`, `WITH VISUAL SHAPE`, `ORDER BY`, `START AT`).
+- **Roslyn-style API:** Immutable red/green tree with `DaxSyntaxVisitor`, `DaxSyntaxWalker`, and `DaxSyntaxRewriter`.
+- **Safe on huge inputs:** Configurable nesting depth, cancellation tokens, and iterative token/trivia walks tested up to 200,000-term generated chains.
+
+## Run tests and eval
+
+```bash
+./eval.sh
+```
+
+`./eval.sh` verifies zero library dependencies, builds in Release with zero warnings, runs the full conformance and stack-safety test suite, executes the quickstart sample, and runs a 12,000-parse round-trip throughput benchmark.
+
+## Build a NuGet package locally
+
+```bash
+dotnet pack src/Semanticus.Dax/Semanticus.Dax.csproj -c Release -o dist
+```
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).

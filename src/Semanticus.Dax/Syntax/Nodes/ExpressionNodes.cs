@@ -1,0 +1,222 @@
+using Semanticus.Dax.Syntax.Green;
+
+namespace Semanticus.Dax.Syntax;
+
+public sealed class ParenthesizedExpressionSyntax : ExpressionSyntax
+{
+    internal ParenthesizedExpressionSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
+        : base(green, parent, position, tree) { }
+
+    public SyntaxToken OpenParenToken => GetToken(0);
+    public ExpressionSyntax Expression => (ExpressionSyntax)GetRequiredNode(1);
+    public SyntaxToken CloseParenToken => GetToken(2);
+
+    public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitParenthesizedExpression(this);
+    public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitParenthesizedExpression(this);
+
+    public ParenthesizedExpressionSyntax Update(SyntaxToken openParenToken, ExpressionSyntax expression, SyntaxToken closeParenToken)
+        => openParenToken == OpenParenToken && expression == Expression && closeParenToken == CloseParenToken
+            ? this
+            : Detached<ParenthesizedExpressionSyntax>(RequiredGreen(openParenToken, nameof(openParenToken)), RequiredGreen(expression, nameof(expression)), RequiredGreen(closeParenToken, nameof(closeParenToken)));
+
+    public ParenthesizedExpressionSyntax WithOpenParenToken(SyntaxToken openParenToken) => Update(openParenToken, Expression, CloseParenToken);
+    public ParenthesizedExpressionSyntax WithExpression(ExpressionSyntax expression) => Update(OpenParenToken, expression, CloseParenToken);
+    public ParenthesizedExpressionSyntax WithCloseParenToken(SyntaxToken closeParenToken) => Update(OpenParenToken, Expression, closeParenToken);
+}
+
+public sealed class PrefixUnaryExpressionSyntax : ExpressionSyntax
+{
+    internal PrefixUnaryExpressionSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
+        : base(green, parent, position, tree) { }
+
+    public SyntaxToken OperatorToken => GetToken(0);
+    public ExpressionSyntax Operand => (ExpressionSyntax)GetRequiredNode(1);
+
+    public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitPrefixUnaryExpression(this);
+    public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitPrefixUnaryExpression(this);
+
+    public PrefixUnaryExpressionSyntax Update(SyntaxToken operatorToken, ExpressionSyntax operand)
+        => operatorToken == OperatorToken && operand == Operand
+            ? this
+            : Detached<PrefixUnaryExpressionSyntax>(RequiredGreen(operatorToken, nameof(operatorToken)), RequiredGreen(operand, nameof(operand)));
+
+    public PrefixUnaryExpressionSyntax WithOperatorToken(SyntaxToken operatorToken) => Update(operatorToken, Operand);
+    public PrefixUnaryExpressionSyntax WithOperand(ExpressionSyntax operand) => Update(OperatorToken, operand);
+}
+
+public sealed class BinaryExpressionSyntax : ExpressionSyntax
+{
+    internal BinaryExpressionSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
+        : base(green, parent, position, tree) { }
+
+    public ExpressionSyntax Left => (ExpressionSyntax)GetRequiredNode(0);
+    public SyntaxToken OperatorToken => GetToken(1);
+    public ExpressionSyntax Right => (ExpressionSyntax)GetRequiredNode(2);
+
+    public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitBinaryExpression(this);
+    public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitBinaryExpression(this);
+
+    public BinaryExpressionSyntax Update(ExpressionSyntax left, SyntaxToken operatorToken, ExpressionSyntax right)
+        => left == Left && operatorToken == OperatorToken && right == Right
+            ? this
+            : Detached<BinaryExpressionSyntax>(RequiredGreen(left, nameof(left)), RequiredGreen(operatorToken, nameof(operatorToken)), RequiredGreen(right, nameof(right)));
+
+    public BinaryExpressionSyntax WithLeft(ExpressionSyntax left) => Update(left, OperatorToken, Right);
+    public BinaryExpressionSyntax WithOperatorToken(SyntaxToken operatorToken) => Update(Left, operatorToken, Right);
+    public BinaryExpressionSyntax WithRight(ExpressionSyntax right) => Update(Left, OperatorToken, right);
+}
+
+public sealed class MembershipExpressionSyntax : ExpressionSyntax
+{
+    internal MembershipExpressionSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
+        : base(green, parent, position, tree) { }
+
+    public ExpressionSyntax Left => (ExpressionSyntax)GetRequiredNode(0);
+    public SyntaxToken InKeyword => GetToken(1);
+    public ExpressionSyntax Right => (ExpressionSyntax)GetRequiredNode(2);
+
+    public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitMembershipExpression(this);
+    public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitMembershipExpression(this);
+
+    public MembershipExpressionSyntax Update(ExpressionSyntax left, SyntaxToken inKeyword, ExpressionSyntax right)
+        => left == Left && inKeyword == InKeyword && right == Right
+            ? this
+            : Detached<MembershipExpressionSyntax>(RequiredGreen(left, nameof(left)), RequiredGreen(inKeyword, nameof(inKeyword)), RequiredGreen(right, nameof(right)));
+
+    public MembershipExpressionSyntax WithLeft(ExpressionSyntax left) => Update(left, InKeyword, Right);
+    public MembershipExpressionSyntax WithInKeyword(SyntaxToken inKeyword) => Update(Left, inKeyword, Right);
+    public MembershipExpressionSyntax WithRight(ExpressionSyntax right) => Update(Left, InKeyword, right);
+}
+
+public sealed class CallExpressionSyntax : ExpressionSyntax
+{
+    internal CallExpressionSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
+        : base(green, parent, position, tree) { }
+
+    public NameSyntax Name => (NameSyntax)GetRequiredNode(0);
+    public ArgumentListSyntax ArgumentList => (ArgumentListSyntax)GetRequiredNode(1);
+
+    public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitCallExpression(this);
+    public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitCallExpression(this);
+
+    public CallExpressionSyntax Update(NameSyntax name, ArgumentListSyntax argumentList)
+        => name == Name && argumentList == ArgumentList
+            ? this
+            : Detached<CallExpressionSyntax>(RequiredGreen(name, nameof(name)), RequiredGreen(argumentList, nameof(argumentList)));
+
+    public CallExpressionSyntax WithName(NameSyntax name) => Update(name, ArgumentList);
+    public CallExpressionSyntax WithArgumentList(ArgumentListSyntax argumentList) => Update(Name, argumentList);
+}
+
+public sealed class LiteralExpressionSyntax : ExpressionSyntax
+{
+    internal LiteralExpressionSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
+        : base(green, parent, position, tree) { }
+
+    public SyntaxToken Token => GetToken(0);
+
+    public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitLiteralExpression(this);
+    public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitLiteralExpression(this);
+
+    public LiteralExpressionSyntax Update(SyntaxToken token)
+        => token == Token ? this : Detached<LiteralExpressionSyntax>(RequiredGreen(token, nameof(token)));
+
+    public LiteralExpressionSyntax WithToken(SyntaxToken token) => Update(token);
+}
+
+public sealed class VariableExpressionSyntax : ExpressionSyntax
+{
+    internal VariableExpressionSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
+        : base(green, parent, position, tree) { }
+
+    public SyntaxList<VariableDeclarationSyntax> Declarations => GetList<VariableDeclarationSyntax>(0);
+    public ReturnClauseSyntax Return => (ReturnClauseSyntax)GetRequiredNode(1);
+
+    public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitVariableExpression(this);
+    public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitVariableExpression(this);
+
+    public VariableExpressionSyntax Update(SyntaxList<VariableDeclarationSyntax> declarations, ReturnClauseSyntax returnClause)
+        => ReferenceEquals(declarations.Green, Declarations.Green) && returnClause == Return
+            ? this
+            : Detached<VariableExpressionSyntax>(declarations.Green, RequiredGreen(returnClause, nameof(returnClause)));
+
+    public VariableExpressionSyntax WithDeclarations(SyntaxList<VariableDeclarationSyntax> declarations) => Update(declarations, Return);
+    public VariableExpressionSyntax WithReturn(ReturnClauseSyntax returnClause) => Update(Declarations, returnClause);
+}
+
+public sealed class TableConstructorExpressionSyntax : ExpressionSyntax
+{
+    internal TableConstructorExpressionSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
+        : base(green, parent, position, tree) { }
+
+    public SyntaxToken OpenBraceToken => GetToken(0);
+    public SeparatedSyntaxList<ExpressionSyntax> Elements => GetSeparatedList<ExpressionSyntax>(1);
+    public SyntaxToken CloseBraceToken => GetToken(2);
+
+    public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitTableConstructorExpression(this);
+    public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitTableConstructorExpression(this);
+
+    public TableConstructorExpressionSyntax Update(SyntaxToken openBraceToken, SeparatedSyntaxList<ExpressionSyntax> elements, SyntaxToken closeBraceToken)
+        => openBraceToken == OpenBraceToken && ReferenceEquals(elements.Green, Elements.Green) && closeBraceToken == CloseBraceToken
+            ? this
+            : Detached<TableConstructorExpressionSyntax>(RequiredGreen(openBraceToken, nameof(openBraceToken)), elements.Green, RequiredGreen(closeBraceToken, nameof(closeBraceToken)));
+
+    public TableConstructorExpressionSyntax WithOpenBraceToken(SyntaxToken openBraceToken) => Update(openBraceToken, Elements, CloseBraceToken);
+    public TableConstructorExpressionSyntax WithElements(SeparatedSyntaxList<ExpressionSyntax> elements) => Update(OpenBraceToken, elements, CloseBraceToken);
+    public TableConstructorExpressionSyntax WithCloseBraceToken(SyntaxToken closeBraceToken) => Update(OpenBraceToken, Elements, closeBraceToken);
+}
+
+public sealed class RowConstructorExpressionSyntax : ExpressionSyntax
+{
+    internal RowConstructorExpressionSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
+        : base(green, parent, position, tree) { }
+
+    public SyntaxToken OpenParenToken => GetToken(0);
+    public SeparatedSyntaxList<ExpressionSyntax> Fields => GetSeparatedList<ExpressionSyntax>(1);
+    public SyntaxToken CloseParenToken => GetToken(2);
+
+    public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitRowConstructorExpression(this);
+    public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitRowConstructorExpression(this);
+
+    public RowConstructorExpressionSyntax Update(SyntaxToken openParenToken, SeparatedSyntaxList<ExpressionSyntax> fields, SyntaxToken closeParenToken)
+        => openParenToken == OpenParenToken && ReferenceEquals(fields.Green, Fields.Green) && closeParenToken == CloseParenToken
+            ? this
+            : Detached<RowConstructorExpressionSyntax>(RequiredGreen(openParenToken, nameof(openParenToken)), fields.Green, RequiredGreen(closeParenToken, nameof(closeParenToken)));
+
+    public RowConstructorExpressionSyntax WithOpenParenToken(SyntaxToken openParenToken) => Update(openParenToken, Fields, CloseParenToken);
+    public RowConstructorExpressionSyntax WithFields(SeparatedSyntaxList<ExpressionSyntax> fields) => Update(OpenParenToken, fields, CloseParenToken);
+    public RowConstructorExpressionSyntax WithCloseParenToken(SyntaxToken closeParenToken) => Update(OpenParenToken, Fields, closeParenToken);
+}
+
+public sealed class LambdaExpressionSyntax : ExpressionSyntax
+{
+    internal LambdaExpressionSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
+        : base(green, parent, position, tree) { }
+
+    public ParameterListSyntax ParameterList => (ParameterListSyntax)GetRequiredNode(0);
+    public SyntaxToken ArrowToken => GetToken(1);
+    public ExpressionSyntax Body => (ExpressionSyntax)GetRequiredNode(2);
+
+    public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitLambdaExpression(this);
+    public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitLambdaExpression(this);
+
+    public LambdaExpressionSyntax Update(ParameterListSyntax parameterList, SyntaxToken arrowToken, ExpressionSyntax body)
+        => parameterList == ParameterList && arrowToken == ArrowToken && body == Body
+            ? this
+            : Detached<LambdaExpressionSyntax>(RequiredGreen(parameterList, nameof(parameterList)), RequiredGreen(arrowToken, nameof(arrowToken)), RequiredGreen(body, nameof(body)));
+
+    public LambdaExpressionSyntax WithParameterList(ParameterListSyntax parameterList) => Update(parameterList, ArrowToken, Body);
+    public LambdaExpressionSyntax WithArrowToken(SyntaxToken arrowToken) => Update(ParameterList, arrowToken, Body);
+    public LambdaExpressionSyntax WithBody(ExpressionSyntax body) => Update(ParameterList, ArrowToken, body);
+}
+
+public sealed class MissingExpressionSyntax : ExpressionSyntax
+{
+    internal MissingExpressionSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
+        : base(green, parent, position, tree) { }
+
+    public override bool IsRecoveryNode => true;
+
+    public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitMissingExpression(this);
+    public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitMissingExpression(this);
+}

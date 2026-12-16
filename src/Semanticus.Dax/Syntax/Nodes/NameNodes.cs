@@ -1,0 +1,108 @@
+using Semanticus.Dax.Syntax.Green;
+
+namespace Semanticus.Dax.Syntax;
+
+public sealed class IdentifierNameSyntax : NameSyntax
+{
+    internal IdentifierNameSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
+        : base(green, parent, position, tree) { }
+
+    public SyntaxToken Identifier => GetToken(0);
+
+    public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitIdentifierName(this);
+    public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitIdentifierName(this);
+
+    public IdentifierNameSyntax Update(SyntaxToken identifier)
+        => identifier == Identifier ? this : Detached<IdentifierNameSyntax>(RequiredGreen(identifier, nameof(identifier)));
+
+    public IdentifierNameSyntax WithIdentifier(SyntaxToken identifier) => Update(identifier);
+
+    public static IdentifierNameSyntax Create(SyntaxToken identifier, DaxSyntaxTree? syntaxTree = null)
+    {
+        var green = RequiredGreen(identifier, nameof(identifier));
+        var tree = syntaxTree ?? identifier.Tree ?? throw new ArgumentNullException(nameof(syntaxTree));
+        return (IdentifierNameSyntax)new GreenSyntaxNode(SyntaxKind.IdentifierName, green).CreateRed(null, 0, tree);
+    }
+}
+
+public sealed class QuotedNameSyntax : NameSyntax
+{
+    internal QuotedNameSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
+        : base(green, parent, position, tree) { }
+
+    public SyntaxToken Identifier => GetToken(0);
+
+    public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitQuotedName(this);
+    public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitQuotedName(this);
+
+    public QuotedNameSyntax Update(SyntaxToken identifier)
+        => identifier == Identifier ? this : Detached<QuotedNameSyntax>(RequiredGreen(identifier, nameof(identifier)));
+
+    public QuotedNameSyntax WithIdentifier(SyntaxToken identifier) => Update(identifier);
+
+    public static QuotedNameSyntax Create(SyntaxToken identifier, DaxSyntaxTree? syntaxTree = null)
+    {
+        var green = RequiredGreen(identifier, nameof(identifier));
+        var tree = syntaxTree ?? identifier.Tree ?? throw new ArgumentNullException(nameof(syntaxTree));
+        return (QuotedNameSyntax)new GreenSyntaxNode(SyntaxKind.QuotedName, green).CreateRed(null, 0, tree);
+    }
+}
+
+public sealed class BracketedNameSyntax : NameSyntax
+{
+    internal BracketedNameSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
+        : base(green, parent, position, tree) { }
+
+    public SyntaxToken Identifier => GetToken(0);
+
+    public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitBracketedName(this);
+    public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitBracketedName(this);
+
+    public BracketedNameSyntax Update(SyntaxToken identifier)
+        => identifier == Identifier ? this : Detached<BracketedNameSyntax>(RequiredGreen(identifier, nameof(identifier)));
+
+    public BracketedNameSyntax WithIdentifier(SyntaxToken identifier) => Update(identifier);
+
+    public static BracketedNameSyntax Create(SyntaxToken identifier, DaxSyntaxTree? syntaxTree = null)
+    {
+        var green = RequiredGreen(identifier, nameof(identifier));
+        var tree = syntaxTree ?? identifier.Tree ?? throw new ArgumentNullException(nameof(syntaxTree));
+        return (BracketedNameSyntax)new GreenSyntaxNode(SyntaxKind.BracketedName, green).CreateRed(null, 0, tree);
+    }
+}
+
+public sealed class QualifiedNameSyntax : NameSyntax
+{
+    internal QualifiedNameSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
+        : base(green, parent, position, tree) { }
+
+    public NameSyntax Qualifier => (NameSyntax)GetRequiredNode(0);
+    public BracketedNameSyntax Name => (BracketedNameSyntax)GetRequiredNode(1);
+
+    public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitQualifiedName(this);
+    public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitQualifiedName(this);
+
+    public QualifiedNameSyntax Update(NameSyntax qualifier, BracketedNameSyntax name)
+        => qualifier == Qualifier && name == Name
+            ? this
+            : Detached<QualifiedNameSyntax>(RequiredGreen(qualifier, nameof(qualifier)), RequiredGreen(name, nameof(name)));
+
+    public QualifiedNameSyntax WithQualifier(NameSyntax qualifier) => Update(qualifier, Name);
+    public QualifiedNameSyntax WithName(BracketedNameSyntax name) => Update(Qualifier, name);
+}
+
+public sealed class DottedNameSyntax : NameSyntax
+{
+    internal DottedNameSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
+        : base(green, parent, position, tree) { }
+
+    public SeparatedSyntaxList<IdentifierNameSyntax> Segments => GetSeparatedList<IdentifierNameSyntax>(0);
+
+    public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitDottedName(this);
+    public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitDottedName(this);
+
+    public DottedNameSyntax Update(SeparatedSyntaxList<IdentifierNameSyntax> segments)
+        => ReferenceEquals(segments.Green, Segments.Green) ? this : Detached<DottedNameSyntax>(segments.Green);
+
+    public DottedNameSyntax WithSegments(SeparatedSyntaxList<IdentifierNameSyntax> segments) => Update(segments);
+}
