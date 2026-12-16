@@ -2,13 +2,24 @@ namespace Semanticus.Dax.Syntax;
 
 /// <summary>
 /// Syntax rewriter returning the original node when no child changed, preserving identity, trivia, and diagnostics.
+/// Flattens deep left-associative binary expression chains iteratively so large generated formulas never overflow the stack.
 /// </summary>
 public abstract class DaxSyntaxRewriter : DaxSyntaxVisitor<SyntaxNode?>
 {
     private readonly bool _visitIntoStructuredTrivia;
+    private readonly bool _canFlattenBinarySpine;
 
-    protected DaxSyntaxRewriter(bool visitIntoStructuredTrivia = false) => _visitIntoStructuredTrivia = visitIntoStructuredTrivia;
+    /// <summary>Initializes a new syntax rewriter.</summary>
+    protected DaxSyntaxRewriter(bool visitIntoStructuredTrivia = false)
+    {
+        _visitIntoStructuredTrivia = visitIntoStructuredTrivia;
+        var type = GetType();
+        _canFlattenBinarySpine =
+            type.GetMethod(nameof(VisitBinaryExpression))?.DeclaringType == typeof(DaxSyntaxRewriter) &&
+            type.GetMethod(nameof(Visit))?.DeclaringType == typeof(DaxSyntaxVisitor<SyntaxNode?>);
+    }
 
+    /// <summary>Whether the rewriter descends into structured trivia nodes attached to tokens.</summary>
     protected bool VisitIntoStructuredTrivia => _visitIntoStructuredTrivia;
 
     public virtual SyntaxToken VisitToken(SyntaxToken token)
@@ -182,7 +193,31 @@ public abstract class DaxSyntaxRewriter : DaxSyntaxVisitor<SyntaxNode?>
         => node.Update(VisitToken(node.OperatorToken), (ExpressionSyntax)Visit(node.Operand)!);
 
     public override SyntaxNode? VisitBinaryExpression(BinaryExpressionSyntax node)
-        => node.Update((ExpressionSyntax)Visit(node.Left)!, VisitToken(node.OperatorToken), (ExpressionSyntax)Visit(node.Right)!);
+    {
+        if (!_canFlattenBinarySpine || node.Left is not BinaryExpressionSyntax)
+            return node.Update((ExpressionSyntax)Visit(node.Left)!, VisitToken(node.OperatorToken), (ExpressionSyntax)Visit(node.Right)!);
+
+        var spine = new Stack<BinaryExpressionSyntax>();
+        var current = node;
+        while (current.Left is BinaryExpressionSyntax leftBinary)
+        {
+            spine.Push(current);
+            current = leftBinary;
+        }
+
+        var acc = (ExpressionSyntax)current.Update(
+            (ExpressionSyntax)Visit(current.Left)!,
+            VisitToken(current.OperatorToken),
+            (ExpressionSyntax)Visit(current.Right)!);
+
+        while (spine.Count > 0)
+        {
+            var parent = spine.Pop();
+            acc = parent.Update(acc, VisitToken(parent.OperatorToken), (ExpressionSyntax)Visit(parent.Right)!);
+        }
+
+        return acc;
+    }
 
     public override SyntaxNode? VisitMembershipExpression(MembershipExpressionSyntax node)
         => node.Update((ExpressionSyntax)Visit(node.Left)!, VisitToken(node.InKeyword), (ExpressionSyntax)Visit(node.Right)!);

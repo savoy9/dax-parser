@@ -105,7 +105,9 @@ assert len(pkgs) == 1, f"expected 1 nupkg, got {pkgs}"
 with zipfile.ZipFile(pkgs[0]) as z:
     names = set(z.namelist())
     assert "lib/net8.0/Semanticus.Dax.dll" in names, "missing lib/net8.0/Semanticus.Dax.dll"
+    assert "lib/net8.0/Semanticus.Dax.xml" in names, "missing lib/net8.0/Semanticus.Dax.xml"
     assert "lib/net10.0/Semanticus.Dax.dll" in names, "missing lib/net10.0/Semanticus.Dax.dll"
+    assert "lib/net10.0/Semanticus.Dax.xml" in names, "missing lib/net10.0/Semanticus.Dax.xml"
     nuspec = [n for n in names if n.endswith(".nuspec")][0]
     xml = z.read(nuspec).decode("utf-8")
     assert '<license type="expression">MIT</license>' in xml, "missing MIT license in nuspec"

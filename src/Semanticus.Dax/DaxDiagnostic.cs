@@ -2,6 +2,7 @@ using Semanticus.Dax.Text;
 
 namespace Semanticus.Dax;
 
+/// <summary>Severity level of a <see cref="DaxDiagnostic"/>.</summary>
 public enum DaxDiagnosticSeverity
 {
     Hidden,

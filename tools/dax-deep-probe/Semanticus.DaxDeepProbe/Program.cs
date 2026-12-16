@@ -44,6 +44,7 @@ internal static class Program
             case "last-token": return LastToken(terms);
             case "structured-trivia": return StructuredTrivia(terms);
             case "visitor": return Visitor(terms);
+            case "void-visitor": return VoidVisitor(terms);
             case "walker": return Walker(terms);
             case "rewriter": return Rewriter(terms);
             case "render": return Render(terms);
@@ -231,6 +232,17 @@ internal static class Program
             return Fail($"visitor: generic counted {resultVisitor.Literals} literals, expected {terms}");
 
         Console.WriteLine($"visitor terms={terms} literals={voidVisitor.Literals}");
+        return 0;
+    }
+
+    private static int VoidVisitor(int terms)
+    {
+        var (tree, _) = PlusChain(terms);
+        var voidVisitor = new LiteralCountingVisitor();
+        voidVisitor.Visit(tree.Root);
+        if (voidVisitor.Literals != terms)
+            return Fail($"void-visitor: counted {voidVisitor.Literals} literals, expected {terms}");
+        Console.WriteLine($"void-visitor terms={terms} literals={voidVisitor.Literals}");
         return 0;
     }
 

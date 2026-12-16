@@ -1,12 +1,51 @@
+using System.Runtime.CompilerServices;
+
 namespace Semanticus.Dax.Syntax;
 
-/// <summary>Void syntax visitor. Every method is virtual and defaults to descending.</summary>
+/// <summary>
+/// Void syntax visitor. Every <c>Visit*</c> method is virtual and defaults to descending iteratively
+/// via a heap work stack so deep flat chains never overflow the CLR call stack.
+/// </summary>
 public abstract class DaxSyntaxVisitor
 {
-    public virtual void Visit(SyntaxNode? node) => node?.Accept(this);
+    private Stack<SyntaxNode>? _pending;
 
+    /// <summary>Dispatches <paramref name="node"/> to its typed <c>Visit*</c> method.</summary>
+    public virtual void Visit(SyntaxNode? node)
+    {
+        if (node is null) return;
+        if (_pending is not null)
+        {
+            RuntimeHelpers.EnsureSufficientExecutionStack();
+            node.Accept(this);
+            return;
+        }
+
+        var pending = new Stack<SyntaxNode>();
+        _pending = pending;
+        try
+        {
+            node.Accept(this);
+            while (pending.Count > 0)
+                Visit(pending.Pop());
+        }
+        finally
+        {
+            _pending = null;
+        }
+    }
+
+    /// <summary>Visits all child nodes of <paramref name="node"/> in source order.</summary>
     protected virtual void DefaultVisit(SyntaxNode node)
     {
+        if (_pending is { } pending)
+        {
+            var children = new List<SyntaxNode>();
+            foreach (var child in node.ChildNodes()) children.Add(child);
+            for (var i = children.Count - 1; i >= 0; i--) pending.Push(children[i]);
+            return;
+        }
+
         foreach (var child in node.ChildNodes()) Visit(child);
     }
 
@@ -80,11 +119,18 @@ public abstract class DaxSyntaxVisitor
     public virtual void VisitUnknownStatement(UnknownStatementSyntax node) => DefaultVisit(node);
 }
 
-/// <summary>Value-returning syntax visitor. Defaults to <c>default</c> and never throws.</summary>
+/// <summary>Value-returning syntax visitor. Defaults to <c>default</c> and guards execution stack depth.</summary>
 public abstract class DaxSyntaxVisitor<TResult>
 {
-    public virtual TResult? Visit(SyntaxNode? node) => node is null ? default : node.Accept(this);
+    /// <summary>Dispatches <paramref name="node"/> to its typed <c>Visit*</c> method.</summary>
+    public virtual TResult? Visit(SyntaxNode? node)
+    {
+        if (node is null) return default;
+        RuntimeHelpers.EnsureSufficientExecutionStack();
+        return node.Accept(this);
+    }
 
+    /// <summary>Default handler invoked by <c>Visit*</c> methods that are not overridden.</summary>
     protected virtual TResult? DefaultVisit(SyntaxNode node) => default;
 
     // Roots
@@ -157,24 +203,91 @@ public abstract class DaxSyntaxVisitor<TResult>
     public virtual TResult? VisitUnknownStatement(UnknownStatementSyntax node) => DefaultVisit(node);
 }
 
+/// <summary>Controls how deeply <see cref="DaxSyntaxWalker"/> descends into nodes, tokens, and trivia.</summary>
 public enum SyntaxWalkerDepth
 {
+    /// <summary>Visit syntax nodes only.</summary>
     Nodes,
+    /// <summary>Visit syntax nodes and tokens.</summary>
     Tokens,
+    /// <summary>Visit syntax nodes, tokens, and trivia.</summary>
     Trivia,
+    /// <summary>Visit syntax nodes, tokens, trivia, and structured trivia trees.</summary>
     StructuredTrivia
 }
 
+/// <summary>
+/// Depth-configurable syntax tree walker that traverses nodes, tokens, trivia, and structured trivia
+/// iteratively using an explicit heap stack so deep flat chains never overflow the CLR call stack.
+/// </summary>
 public abstract class DaxSyntaxWalker : DaxSyntaxVisitor
 {
     private readonly SyntaxWalkerDepth _depth;
+    private Stack<WalkStep>? _walkPending;
 
+    /// <summary>Initializes a new walker with the specified traversal <paramref name="depth"/>.</summary>
     protected DaxSyntaxWalker(SyntaxWalkerDepth depth = SyntaxWalkerDepth.Nodes) => _depth = depth;
 
+    /// <summary>The configured traversal depth for this walker.</summary>
     protected SyntaxWalkerDepth Depth => _depth;
 
+    /// <inheritdoc />
+    public override void Visit(SyntaxNode? node)
+    {
+        if (node is null) return;
+        if (_walkPending is not null)
+        {
+            RuntimeHelpers.EnsureSufficientExecutionStack();
+            node.Accept(this);
+            return;
+        }
+
+        var pending = new Stack<WalkStep>();
+        _walkPending = pending;
+        try
+        {
+            node.Accept(this);
+            while (pending.Count > 0)
+            {
+                var step = pending.Pop();
+                switch (step.Kind)
+                {
+                    case WalkStepKind.Node:
+                        Visit(step.Node);
+                        break;
+                    case WalkStepKind.Token:
+                        VisitToken(step.Token);
+                        break;
+                    case WalkStepKind.Trivia:
+                        VisitTrivia(step.Trivia);
+                        break;
+                }
+            }
+        }
+        finally
+        {
+            _walkPending = null;
+        }
+    }
+
+    /// <inheritdoc />
     protected override void DefaultVisit(SyntaxNode node)
     {
+        if (_walkPending is { } pending)
+        {
+            var items = new List<SyntaxNodeOrToken>();
+            foreach (var child in node.ChildNodesAndTokens()) items.Add(child);
+            for (var i = items.Count - 1; i >= 0; i--)
+            {
+                var child = items[i];
+                if (child.AsNode() is { } childNode)
+                    pending.Push(WalkStep.ForNode(childNode));
+                else if (_depth >= SyntaxWalkerDepth.Tokens)
+                    pending.Push(WalkStep.ForToken(child.AsToken()));
+            }
+            return;
+        }
+
         foreach (var child in node.ChildNodesAndTokens())
         {
             if (child.AsNode() is { } childNode) Visit(childNode);
@@ -182,16 +295,64 @@ public abstract class DaxSyntaxWalker : DaxSyntaxVisitor
         }
     }
 
+    /// <summary>Visits a syntax token and, when configured, its leading and trailing trivia.</summary>
     public virtual void VisitToken(SyntaxToken token)
     {
         if (_depth < SyntaxWalkerDepth.Trivia) return;
+
+        if (_depth >= SyntaxWalkerDepth.StructuredTrivia && _walkPending is { } pending)
+        {
+            var trailing = token.TrailingTrivia;
+            for (var i = trailing.Count - 1; i >= 0; i--)
+                pending.Push(WalkStep.ForTrivia(trailing[i]));
+
+            var leading = token.LeadingTrivia;
+            for (var i = leading.Count - 1; i >= 0; i--)
+                pending.Push(WalkStep.ForTrivia(leading[i]));
+            return;
+        }
+
         foreach (var trivia in token.LeadingTrivia) VisitTrivia(trivia);
         foreach (var trivia in token.TrailingTrivia) VisitTrivia(trivia);
     }
 
+    /// <summary>Visits a syntax trivia item and, when configured, its structured trivia subtree.</summary>
     public virtual void VisitTrivia(SyntaxTrivia trivia)
     {
         if (_depth < SyntaxWalkerDepth.StructuredTrivia) return;
-        if (trivia.GetStructure() is { } structure) Visit(structure);
+        if (trivia.GetStructure() is { } structure)
+        {
+            if (_walkPending is { } pending)
+                pending.Push(WalkStep.ForNode(structure));
+            else
+                Visit(structure);
+        }
+    }
+
+    private enum WalkStepKind : byte
+    {
+        Node,
+        Token,
+        Trivia
+    }
+
+    private readonly struct WalkStep
+    {
+        internal readonly WalkStepKind Kind;
+        internal readonly SyntaxNode? Node;
+        internal readonly SyntaxToken Token;
+        internal readonly SyntaxTrivia Trivia;
+
+        private WalkStep(WalkStepKind kind, SyntaxNode? node, SyntaxToken token, SyntaxTrivia trivia)
+        {
+            Kind = kind;
+            Node = node;
+            Token = token;
+            Trivia = trivia;
+        }
+
+        internal static WalkStep ForNode(SyntaxNode node) => new(WalkStepKind.Node, node, default, default);
+        internal static WalkStep ForToken(SyntaxToken token) => new(WalkStepKind.Token, null, token, default);
+        internal static WalkStep ForTrivia(SyntaxTrivia trivia) => new(WalkStepKind.Trivia, null, default, trivia);
     }
 }

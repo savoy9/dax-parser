@@ -2,6 +2,7 @@ using Semanticus.Dax.Syntax.Green;
 
 namespace Semanticus.Dax.Syntax;
 
+/// <summary>A parenthesized list of call arguments, such as <c>(a, b)</c>.</summary>
 public sealed class ArgumentListSyntax : SyntaxNode
 {
     internal ArgumentListSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
@@ -24,6 +25,7 @@ public sealed class ArgumentListSyntax : SyntaxNode
     public ArgumentListSyntax WithCloseParenToken(SyntaxToken closeParenToken) => Update(OpenParenToken, Arguments, closeParenToken);
 }
 
+/// <summary>A present argument expression inside an <see cref="ArgumentListSyntax"/>.</summary>
 public sealed class ArgumentSyntax : BaseArgumentSyntax
 {
     internal ArgumentSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
@@ -40,6 +42,7 @@ public sealed class ArgumentSyntax : BaseArgumentSyntax
     public ArgumentSyntax WithExpression(ExpressionSyntax expression) => Update(expression);
 }
 
+/// <summary>An omitted positional argument between commas, such as the middle slot in <c>F(a, , c)</c>.</summary>
 public sealed class OmittedArgumentSyntax : BaseArgumentSyntax
 {
     internal OmittedArgumentSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
@@ -49,6 +52,7 @@ public sealed class OmittedArgumentSyntax : BaseArgumentSyntax
     public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitOmittedArgument(this);
 }
 
+/// <summary>A <c>VAR name = expression</c> binding inside a <see cref="VariableExpressionSyntax"/>.</summary>
 public sealed class VariableDeclarationSyntax : SyntaxNode
 {
     internal VariableDeclarationSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
@@ -73,6 +77,7 @@ public sealed class VariableDeclarationSyntax : SyntaxNode
     public VariableDeclarationSyntax WithInitializer(ExpressionSyntax initializer) => Update(VarKeyword, Identifier, EqualsToken, initializer);
 }
 
+/// <summary>The <c>RETURN expression</c> clause concluding a <see cref="VariableExpressionSyntax"/>.</summary>
 public sealed class ReturnClauseSyntax : SyntaxNode
 {
     internal ReturnClauseSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
@@ -93,6 +98,7 @@ public sealed class ReturnClauseSyntax : SyntaxNode
     public ReturnClauseSyntax WithExpression(ExpressionSyntax expression) => Update(ReturnKeyword, expression);
 }
 
+/// <summary>A parenthesized UDF parameter list, such as <c>(x : INT64 VAL = 0)</c>.</summary>
 public sealed class ParameterListSyntax : SyntaxNode
 {
     internal ParameterListSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
@@ -115,6 +121,7 @@ public sealed class ParameterListSyntax : SyntaxNode
     public ParameterListSyntax WithCloseParenToken(SyntaxToken closeParenToken) => Update(OpenParenToken, Parameters, closeParenToken);
 }
 
+/// <summary>A single UDF parameter declaration with optional type hints and default value.</summary>
 public sealed class ParameterSyntax : SyntaxNode
 {
     internal ParameterSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
@@ -137,6 +144,7 @@ public sealed class ParameterSyntax : SyntaxNode
     public ParameterSyntax WithDefault(DefaultValueClauseSyntax? defaultValue) => Update(Identifier, TypeClause, defaultValue);
 }
 
+/// <summary>The <c>: hints</c> type annotation clause attached to a <see cref="ParameterSyntax"/>.</summary>
 public sealed class ParameterTypeClauseSyntax : SyntaxNode
 {
     internal ParameterTypeClauseSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
@@ -167,6 +175,7 @@ public sealed class ParameterTypeClauseSyntax : SyntaxNode
     }
 }
 
+/// <summary>A primary UDF parameter type hint such as <c>INT64</c>, <c>DECIMAL</c>, or <c>TABLE</c>.</summary>
 public sealed class TypeHintSyntax : ParameterHintSyntax
 {
     internal TypeHintSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
@@ -183,6 +192,7 @@ public sealed class TypeHintSyntax : ParameterHintSyntax
     public TypeHintSyntax WithToken(SyntaxToken token) => Update(token);
 }
 
+/// <summary>A UDF parameter subtype hint such as <c>SCALAR</c> or <c>VARIANT</c>.</summary>
 public sealed class SubtypeHintSyntax : ParameterHintSyntax
 {
     internal SubtypeHintSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
@@ -199,6 +209,7 @@ public sealed class SubtypeHintSyntax : ParameterHintSyntax
     public SubtypeHintSyntax WithToken(SyntaxToken token) => Update(token);
 }
 
+/// <summary>A UDF parameter passing-mode hint such as <c>VAL</c> or <c>EXPR</c>.</summary>
 public sealed class PassingModeHintSyntax : ParameterHintSyntax
 {
     internal PassingModeHintSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
@@ -215,6 +226,7 @@ public sealed class PassingModeHintSyntax : ParameterHintSyntax
     public PassingModeHintSyntax WithToken(SyntaxToken token) => Update(token);
 }
 
+/// <summary>The <c>= expression</c> default value clause on a <see cref="ParameterSyntax"/>.</summary>
 public sealed class DefaultValueClauseSyntax : SyntaxNode
 {
     internal DefaultValueClauseSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
@@ -235,6 +247,7 @@ public sealed class DefaultValueClauseSyntax : SyntaxNode
     public DefaultValueClauseSyntax WithExpression(ExpressionSyntax expression) => Update(EqualsToken, expression);
 }
 
+/// <summary>Structured trivia node holding unexpected tokens skipped during error recovery.</summary>
 public sealed class SkippedTokensSyntax : SyntaxNode
 {
     internal SkippedTokensSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)

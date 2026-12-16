@@ -2,6 +2,7 @@ using Semanticus.Dax.Syntax.Green;
 
 namespace Semanticus.Dax.Syntax;
 
+/// <summary>An unquoted identifier name such as <c>Sales</c> or <c>NetSales</c>.</summary>
 public sealed class IdentifierNameSyntax : NameSyntax
 {
     internal IdentifierNameSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
@@ -25,6 +26,7 @@ public sealed class IdentifierNameSyntax : NameSyntax
     }
 }
 
+/// <summary>A single-quoted table or object name such as <c>'Sales Data'</c>.</summary>
 public sealed class QuotedNameSyntax : NameSyntax
 {
     internal QuotedNameSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
@@ -48,6 +50,7 @@ public sealed class QuotedNameSyntax : NameSyntax
     }
 }
 
+/// <summary>A bracketed column or measure name such as <c>[Total Amount]</c>.</summary>
 public sealed class BracketedNameSyntax : NameSyntax
 {
     internal BracketedNameSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
@@ -71,6 +74,7 @@ public sealed class BracketedNameSyntax : NameSyntax
     }
 }
 
+/// <summary>A table-qualified column or measure reference such as <c>'Sales'[Amount]</c>.</summary>
 public sealed class QualifiedNameSyntax : NameSyntax
 {
     internal QualifiedNameSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
@@ -91,6 +95,7 @@ public sealed class QualifiedNameSyntax : NameSyntax
     public QualifiedNameSyntax WithName(BracketedNameSyntax name) => Update(Qualifier, name);
 }
 
+/// <summary>A dot-separated qualified name such as <c>PERCENTILE.INC</c> or <c>MyTeam.Margin</c>.</summary>
 public sealed class DottedNameSyntax : NameSyntax
 {
     internal DottedNameSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)

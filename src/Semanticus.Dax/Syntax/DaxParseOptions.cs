@@ -1,5 +1,6 @@
 namespace Semanticus.Dax.Syntax;
 
+/// <summary>Identifies the DAX syntactic root kind expected when parsing a source buffer.</summary>
 public enum DaxSourceKind
 {
     Expression,
@@ -17,6 +18,7 @@ public enum DaxSourceKind
     FormulaDefinition
 }
 
+/// <summary>Target DAX grammar version used when configuring <see cref="DaxParseOptions"/>.</summary>
 public enum DaxLanguageVersion
 {
     V1,
@@ -43,6 +45,7 @@ public sealed class DaxTargetCapabilities
     public bool Has(string capability) => Capabilities.Contains(capability);
 }
 
+/// <summary>Configuration options controlling how <see cref="DaxSyntaxTree"/> parses DAX source text.</summary>
 public sealed class DaxParseOptions
 {
     public static DaxParseOptions Default { get; } = new();

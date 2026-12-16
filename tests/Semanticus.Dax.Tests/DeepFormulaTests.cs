@@ -176,9 +176,10 @@ public class DeepFormulaTests
     public void C1_token_walks_survive_a_deep_flat_chain(string probe, int terms)
         => AssertProbeSurvives(probe, terms);
 
-    [Theory(Skip = "T182 steps 2-3 remain open: walker and rewriter need a catchable net and replacement API, not a step 1 implementation change.")]
-    [InlineData("walker", 3_000)]
-    [InlineData("rewriter", 5_000)]
+    [Theory]
+    [InlineData("void-visitor", 50_000)]
+    [InlineData("walker", 50_000)]
+    [InlineData("rewriter", 50_000)]
     public void A_recursive_callback_walker_survives_a_deep_flat_chain(string probe, int terms)
         => AssertProbeSurvives(probe, terms);
 
@@ -244,9 +245,10 @@ public class DeepFormulaTests
     [InlineData("descendant-trivia", 200_000)]
     [InlineData("first-token", 200_000)]
     [InlineData("last-token", 200_000)]
+    [InlineData("void-visitor", 50_000)]
+    [InlineData("walker", 50_000)]
+    [InlineData("rewriter", 50_000)]
     [InlineData("visitor", 2_000)]
-    [InlineData("walker", 2_000)]
-    [InlineData("rewriter", 2_000)]
     public void A_public_walker_survives_up_to_its_published_limit(string probe, int terms)
         => AssertProbeSurvives(probe, terms);
 

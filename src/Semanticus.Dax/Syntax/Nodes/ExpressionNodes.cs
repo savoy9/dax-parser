@@ -2,6 +2,7 @@ using Semanticus.Dax.Syntax.Green;
 
 namespace Semanticus.Dax.Syntax;
 
+/// <summary>An expression wrapped in parentheses, such as <c>(a + b)</c>.</summary>
 public sealed class ParenthesizedExpressionSyntax : ExpressionSyntax
 {
     internal ParenthesizedExpressionSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
@@ -24,6 +25,7 @@ public sealed class ParenthesizedExpressionSyntax : ExpressionSyntax
     public ParenthesizedExpressionSyntax WithCloseParenToken(SyntaxToken closeParenToken) => Update(OpenParenToken, Expression, closeParenToken);
 }
 
+/// <summary>A prefix unary operator expression such as <c>-x</c>, <c>+x</c>, or <c>NOT x</c>.</summary>
 public sealed class PrefixUnaryExpressionSyntax : ExpressionSyntax
 {
     internal PrefixUnaryExpressionSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
@@ -44,6 +46,7 @@ public sealed class PrefixUnaryExpressionSyntax : ExpressionSyntax
     public PrefixUnaryExpressionSyntax WithOperand(ExpressionSyntax operand) => Update(OperatorToken, operand);
 }
 
+/// <summary>A binary operator expression such as <c>a + b</c>, <c>a &amp;&amp; b</c>, or <c>a == b</c>.</summary>
 public sealed class BinaryExpressionSyntax : ExpressionSyntax
 {
     internal BinaryExpressionSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
@@ -66,6 +69,7 @@ public sealed class BinaryExpressionSyntax : ExpressionSyntax
     public BinaryExpressionSyntax WithRight(ExpressionSyntax right) => Update(Left, OperatorToken, right);
 }
 
+/// <summary>A DAX <c>IN</c> membership test expression such as <c>'Sales'[Year] IN { 2025, 2026 }</c>.</summary>
 public sealed class MembershipExpressionSyntax : ExpressionSyntax
 {
     internal MembershipExpressionSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
@@ -88,6 +92,7 @@ public sealed class MembershipExpressionSyntax : ExpressionSyntax
     public MembershipExpressionSyntax WithRight(ExpressionSyntax right) => Update(Left, InKeyword, right);
 }
 
+/// <summary>A function or UDF invocation expression such as <c>SUM('Sales'[Amount])</c>.</summary>
 public sealed class CallExpressionSyntax : ExpressionSyntax
 {
     internal CallExpressionSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
@@ -108,6 +113,7 @@ public sealed class CallExpressionSyntax : ExpressionSyntax
     public CallExpressionSyntax WithArgumentList(ArgumentListSyntax argumentList) => Update(Name, argumentList);
 }
 
+/// <summary>A literal expression (integer, decimal, scientific, string, or date literal).</summary>
 public sealed class LiteralExpressionSyntax : ExpressionSyntax
 {
     internal LiteralExpressionSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
@@ -124,6 +130,7 @@ public sealed class LiteralExpressionSyntax : ExpressionSyntax
     public LiteralExpressionSyntax WithToken(SyntaxToken token) => Update(token);
 }
 
+/// <summary>A <c>VAR ... RETURN ...</c> expression block.</summary>
 public sealed class VariableExpressionSyntax : ExpressionSyntax
 {
     internal VariableExpressionSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
@@ -144,6 +151,7 @@ public sealed class VariableExpressionSyntax : ExpressionSyntax
     public VariableExpressionSyntax WithReturn(ReturnClauseSyntax returnClause) => Update(Declarations, returnClause);
 }
 
+/// <summary>A DAX table constructor expression enclosed in braces, such as <c>{ 1, 2, 3 }</c>.</summary>
 public sealed class TableConstructorExpressionSyntax : ExpressionSyntax
 {
     internal TableConstructorExpressionSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
@@ -166,6 +174,7 @@ public sealed class TableConstructorExpressionSyntax : ExpressionSyntax
     public TableConstructorExpressionSyntax WithCloseBraceToken(SyntaxToken closeBraceToken) => Update(OpenBraceToken, Elements, closeBraceToken);
 }
 
+/// <summary>A parenthesized row tuple inside a table constructor, such as <c>(1, "A")</c>.</summary>
 public sealed class RowConstructorExpressionSyntax : ExpressionSyntax
 {
     internal RowConstructorExpressionSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
@@ -188,6 +197,7 @@ public sealed class RowConstructorExpressionSyntax : ExpressionSyntax
     public RowConstructorExpressionSyntax WithCloseParenToken(SyntaxToken closeParenToken) => Update(OpenParenToken, Fields, closeParenToken);
 }
 
+/// <summary>A UDF lambda expression of the form <c>(params) =&gt; body</c>.</summary>
 public sealed class LambdaExpressionSyntax : ExpressionSyntax
 {
     internal LambdaExpressionSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
@@ -210,6 +220,7 @@ public sealed class LambdaExpressionSyntax : ExpressionSyntax
     public LambdaExpressionSyntax WithBody(ExpressionSyntax body) => Update(ParameterList, ArrowToken, body);
 }
 
+/// <summary>A zero-width recovery placeholder inserted when an expected expression is missing.</summary>
 public sealed class MissingExpressionSyntax : ExpressionSyntax
 {
     internal MissingExpressionSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
