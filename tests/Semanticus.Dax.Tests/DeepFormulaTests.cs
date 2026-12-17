@@ -171,6 +171,7 @@ public class DeepFormulaTests
     [InlineData("descendant-nodes-and-tokens", 200_000)]
     [InlineData("descendant-tokens", 200_000)]
     [InlineData("descendant-trivia", 200_000)]
+    [InlineData("find-token", 200_000)]
     [InlineData("first-token", 200_000)]
     [InlineData("last-token", 200_000)]
     public void C1_token_walks_survive_a_deep_flat_chain(string probe, int terms)

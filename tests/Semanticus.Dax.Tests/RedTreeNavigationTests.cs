@@ -1,0 +1,123 @@
+using Semanticus.Dax.Syntax;
+using Semanticus.Dax.Text;
+using Xunit;
+
+namespace Semanticus.Dax.Tests;
+
+public sealed class RedTreeNavigationTests
+{
+    [Fact]
+    public void Ancestors_and_AncestorsAndSelf_walk_bottom_up_to_root()
+    {
+        const string source = "CALCULATE(SUM('Sales'[Amount]), 'Date'[Year] = 2026)";
+        var tree = DaxSyntaxTree.ParseExpression(source);
+        var amount = tree.Root.DescendantNodes().OfType<BracketedNameSyntax>().First(b => b.Identifier.ValueText == "Amount");
+
+        var ancestors = amount.Ancestors().ToArray();
+        var ancestorsAndSelf = amount.AncestorsAndSelf().ToArray();
+
+        Assert.Equal(ancestors.Length + 1, ancestorsAndSelf.Length);
+        Assert.Same(amount, ancestorsAndSelf[0]);
+        Assert.Same(tree.Root, ancestors[^1]);
+        Assert.IsType<QualifiedNameSyntax>(ancestors[0]);
+        Assert.Empty(tree.Root.Ancestors());
+        Assert.Single(tree.Root.AncestorsAndSelf(), tree.Root);
+    }
+
+    [Fact]
+    public void FirstAncestorOrSelf_finds_nearest_matching_node_or_null()
+    {
+        const string source = "CALCULATE(SUM('Sales'[Amount]), FILTER('Sales', 'Sales'[Qty] > 0))";
+        var tree = DaxSyntaxTree.ParseExpression(source);
+        var qty = tree.Root.DescendantNodes().OfType<BracketedNameSyntax>().First(b => b.Identifier.ValueText == "Qty");
+
+        var self = qty.FirstAncestorOrSelf<BracketedNameSyntax>();
+        var innerCall = qty.FirstAncestorOrSelf<CallExpressionSyntax>();
+        var outerCalculate = qty.FirstAncestorOrSelf<CallExpressionSyntax>(c => c.Name.ToString().Equals("CALCULATE", StringComparison.OrdinalIgnoreCase));
+        var missingVar = qty.FirstAncestorOrSelf<VariableExpressionSyntax>();
+
+        Assert.Same(qty, self);
+        Assert.NotNull(innerCall);
+        Assert.Equal("FILTER", innerCall!.Name.ToString());
+        Assert.NotNull(outerCalculate);
+        Assert.Equal("CALCULATE", outerCalculate!.Name.ToString());
+        Assert.Null(missingVar);
+    }
+
+    [Theory]
+    [InlineData("SUM('Sales'[Amount]) + 1", DaxSourceKind.Expression)]
+    [InlineData("VAR x = 10 RETURN DIVIDE(x, 2, 0)", DaxSourceKind.Expression)]
+    [InlineData("(x : INT64 VAL = 1) => x * 2", DaxSourceKind.UdfBody)]
+    [InlineData("DEFINE MEASURE 'Sales'[M] = SUM('Sales'[Amount]) EVALUATE { [M] } ORDER BY [Value] ASC", DaxSourceKind.Query)]
+    public void FindToken_covers_every_character_offset_and_eof(string source, DaxSourceKind kind)
+    {
+        var tree = DaxSyntaxTree.Parse(DaxSourceText.From(source), new DaxParseOptions { SourceKind = kind });
+
+        for (var pos = 0; pos < source.Length; pos++)
+        {
+            var token = tree.Root.FindToken(pos);
+            Assert.NotEqual(SyntaxKind.None, token.Kind);
+            Assert.True(token.FullSpan.Contains(pos), $"FindToken({pos}) returned {token.Kind} with FullSpan {token.FullSpan}.");
+        }
+
+        var eof = tree.Root.FindToken(source.Length);
+        Assert.Equal(SyntaxKind.EndOfFileToken, eof.Kind);
+        Assert.Equal(new TextSpan(source.Length, 0), eof.Span);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => tree.Root.FindToken(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => tree.Root.FindToken(source.Length + 1));
+    }
+
+    [Fact]
+    public void FindToken_descends_into_structured_trivia_only_when_requested()
+    {
+        const string source = "SUM('Sales'[Amount]) ) stray";
+        var tree = DaxSyntaxTree.ParseExpression(source);
+        var strayOffset = source.IndexOf("stray", StringComparison.Ordinal);
+
+        var surfaceToken = tree.Root.FindToken(strayOffset, findInsideTrivia: false);
+        var triviaToken = tree.Root.FindToken(strayOffset, findInsideTrivia: true);
+
+        Assert.Equal(SyntaxKind.EndOfFileToken, surfaceToken.Kind);
+        Assert.Equal(SyntaxKind.IdentifierToken, triviaToken.Kind);
+        Assert.Equal("stray", triviaToken.Text);
+        Assert.IsType<SkippedTokensSyntax>(triviaToken.Parent);
+    }
+
+    [Fact]
+    public void FindToken_handles_empty_source()
+    {
+        var tree = DaxSyntaxTree.ParseExpression(string.Empty);
+        var token = tree.Root.FindToken(0);
+
+        Assert.Equal(SyntaxKind.EndOfFileToken, token.Kind);
+        Assert.Equal(new TextSpan(0, 0), token.Span);
+    }
+
+    [Fact]
+    public void FindNode_resolves_cursor_and_span_and_respects_tie_and_subtree_bounds()
+    {
+        const string source = "CALCULATE(SUM('Sales'[Amount]), 'Date'[Year] = 2026)";
+        var tree = DaxSyntaxTree.ParseExpression(source);
+
+        var amountStart = source.IndexOf("[Amount]", StringComparison.Ordinal);
+        var amountNode = tree.Root.FindNode(new TextSpan(amountStart + 1, 0), getInnermostNodeForTie: true);
+        Assert.IsType<BracketedNameSyntax>(amountNode);
+        Assert.Equal("Amount", ((BracketedNameSyntax)amountNode).Identifier.ValueText);
+
+        var qualifiedStart = source.IndexOf("'Sales'[Amount]", StringComparison.Ordinal);
+        var qualifiedSpan = new TextSpan(qualifiedStart, "'Sales'[Amount]".Length);
+        var innerTie = tree.Root.FindNode(qualifiedSpan, getInnermostNodeForTie: true);
+        var outerTie = tree.Root.FindNode(qualifiedSpan, getInnermostNodeForTie: false);
+        Assert.IsType<QualifiedNameSyntax>(innerTie);
+        Assert.IsType<ArgumentSyntax>(outerTie);
+
+        // Subtree-scoped FindNode never climbs past the starting node.
+        var sumCall = tree.Root.DescendantNodes().OfType<CallExpressionSyntax>().First(c => c.Name.ToString() == "SUM");
+        var bounded = sumCall.FindNode(sumCall.FullSpan, getInnermostNodeForTie: false);
+        Assert.Same(sumCall, bounded);
+
+        // Out-of-bounds span throws ArgumentOutOfRangeException.
+        Assert.Throws<ArgumentOutOfRangeException>(() => sumCall.FindNode(new TextSpan(0, 3)));
+    }
+}

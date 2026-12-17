@@ -52,8 +52,36 @@ Console.WriteLine(string.Join(", ", functions));
 
 - **Zero runtime dependencies:** Pure .NET BCL only (`net8.0` and `net10.0`). No TOM, ANTLR, or Power BI client libraries required.
 - **Full DAX grammar:** Expressions, `VAR`/`RETURN` blocks, table and row constructors, UDFs (with parameter type hints and defaults), and complete DAX queries (`DEFINE`, `MEASURE`, `COLUMN`, `TABLE`, `VAR`, `FUNCTION`, `MPARAMETER`, `ENTITY`, definition annotations, `EVALUATE`, `WITH VISUAL SHAPE`, `ORDER BY`, `START AT`).
-- **Roslyn-style API:** Immutable red/green tree with `DaxSyntaxVisitor`, `DaxSyntaxWalker`, and `DaxSyntaxRewriter`.
+- **Roslyn-style API:** Immutable red/green tree with `DescendantNodes`, `DescendantTokens`, `Ancestors`, `FirstAncestorOrSelf<T>`, `FindToken`, `FindNode`, `DaxSyntaxVisitor`, `DaxSyntaxWalker`, and `DaxSyntaxRewriter`.
 - **Safe on huge inputs:** Configurable nesting depth, cancellation tokens, iterative `DescendantNodes`/`DescendantTokens`/`DescendantTrivia` walks tested up to 200,000-term generated chains, and stack-safe `DaxSyntaxVisitor`, `DaxSyntaxWalker`, and `DaxSyntaxRewriter` tested up to 50,000 terms.
+
+## Cookbook examples
+
+### Flag `IFERROR` calls with exact line numbers
+
+```csharp
+var tree = DaxSyntaxTree.ParseExpression("IFERROR(SUM('Sales'[Amount]) / SUM('Sales'[Qty]), 0)");
+foreach (var call in tree.Root.DescendantNodes().OfType<CallExpressionSyntax>())
+{
+    if (call.Name.ToString().Equals("IFERROR", StringComparison.OrdinalIgnoreCase))
+    {
+        var line = tree.GetLinePosition(call.Span.Start).Line + 1;
+        Console.WriteLine($"Line {line}: prefer DIVIDE() or explicit checks over IFERROR.");
+    }
+}
+```
+
+### Find the enclosing function call at a cursor offset
+
+```csharp
+var source = "CALCULATE(SUM('Sales'[Amount]), 'Date'[Year] = 2026)";
+var tree = DaxSyntaxTree.ParseExpression(source);
+var cursor = source.IndexOf("[Amount]", StringComparison.Ordinal) + 1;
+
+var token = tree.Root.FindToken(cursor);
+var enclosingCall = token.Parent?.FirstAncestorOrSelf<CallExpressionSyntax>();
+Console.WriteLine(enclosingCall?.Name); // SUM
+```
 
 ## Run tests and eval
 

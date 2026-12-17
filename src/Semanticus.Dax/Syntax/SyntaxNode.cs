@@ -38,6 +38,152 @@ public abstract class SyntaxNode
     public bool ContainsRecovery => Green.ContainsRecovery;
     public virtual bool IsRecoveryNode => false;
 
+    /// <summary>Enumerates all ancestor nodes starting with <see cref="Parent"/> up to the syntax tree root.</summary>
+    public IEnumerable<SyntaxNode> Ancestors()
+    {
+        for (var current = Parent; current is not null; current = current.Parent)
+            yield return current;
+    }
+
+    /// <summary>Enumerates this node followed by all ancestor nodes up to the syntax tree root.</summary>
+    public IEnumerable<SyntaxNode> AncestorsAndSelf()
+    {
+        for (var current = this; current is not null; current = current.Parent)
+            yield return current;
+    }
+
+    /// <summary>
+    /// Returns the nearest ancestor of type <typeparamref name="TNode"/> (including this node) matching
+    /// an optional <paramref name="predicate"/>, or <c>null</c> if none is found.
+    /// </summary>
+    public TNode? FirstAncestorOrSelf<TNode>(Func<TNode, bool>? predicate = null) where TNode : SyntaxNode
+    {
+        for (var current = this; current is not null; current = current.Parent)
+        {
+            if (current is TNode typed && (predicate is null || predicate(typed)))
+                return typed;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Finds the syntax token covering the UTF-16 <paramref name="position"/> within <see cref="FullSpan"/>
+    /// without recursion (stack-safe at arbitrary depth).
+    /// </summary>
+    public SyntaxToken FindToken(int position, bool findInsideTrivia = false)
+    {
+        var fullSpan = FullSpan;
+        if (position < fullSpan.Start || position > fullSpan.End)
+            throw new ArgumentOutOfRangeException(nameof(position), position, $"Position must lie within {fullSpan}.");
+
+        if (position == fullSpan.End)
+            return GetLastToken(includeZeroWidth: true);
+
+        SyntaxNode currentOwner = this;
+        GreenNode currentGreen = Green;
+        var currentPos = Position;
+
+        while (true)
+        {
+            if (currentGreen is GreenToken greenToken)
+            {
+                var token = new SyntaxToken(greenToken, currentOwner, currentPos, _tree);
+                if (findInsideTrivia && greenToken.ContainsStructuredTrivia &&
+                    TryFindStructuredTriviaNode(token, position, out var structure))
+                {
+                    currentOwner = structure;
+                    currentGreen = structure.Green;
+                    currentPos = structure.Position;
+                    continue;
+                }
+                return token;
+            }
+
+            var childPos = currentPos;
+            GreenNode? matched = null;
+            var matchedSlot = -1;
+            var slotCount = currentGreen.SlotCount;
+            for (var i = 0; i < slotCount; i++)
+            {
+                var slot = currentGreen.GetSlot(i);
+                if (slot is null) continue;
+                var slotEnd = childPos + slot.FullWidth;
+                if (position < slotEnd)
+                {
+                    matched = slot;
+                    matchedSlot = i;
+                    break;
+                }
+                childPos = slotEnd;
+            }
+
+            if (matched is null)
+                return GetLastToken(includeZeroWidth: true);
+
+            if (matched is GreenToken matchedToken)
+            {
+                currentGreen = matchedToken;
+                currentPos = childPos;
+                continue;
+            }
+
+            if (!matched.IsList)
+            {
+                currentOwner = !currentGreen.IsList
+                    ? currentOwner.GetNode(matchedSlot)!
+                    : ((GreenSyntaxNode)matched).CreateRed(currentOwner, childPos, _tree);
+            }
+
+            currentGreen = matched;
+            currentPos = childPos;
+        }
+    }
+
+    /// <summary>
+    /// Finds the syntax node within this subtree whose <see cref="FullSpan"/> contains <paramref name="span"/>.
+    /// </summary>
+    public SyntaxNode FindNode(TextSpan span, bool findInsideTrivia = false, bool getInnermostNodeForTie = false)
+    {
+        if (!FullSpan.Contains(span))
+            throw new ArgumentOutOfRangeException(nameof(span), span, $"Span must lie within {FullSpan}.");
+
+        var token = FindToken(span.Start, findInsideTrivia);
+        var node = token.Parent ?? this;
+
+        while (!ReferenceEquals(node, this) && node.Parent is not null && !node.FullSpan.Contains(span))
+            node = node.Parent;
+
+        if (!getInnermostNodeForTie)
+        {
+            while (!ReferenceEquals(node, this) && node.Parent is { } parent && parent.FullSpan == node.FullSpan)
+                node = parent;
+        }
+
+        return node;
+    }
+
+    private static bool TryFindStructuredTriviaNode(SyntaxToken token, int position, out SyntaxNode structure)
+    {
+        foreach (var trivia in token.LeadingTrivia)
+        {
+            if (trivia.HasStructure && trivia.Span.Contains(position) && trivia.GetStructure() is { } s)
+            {
+                structure = s;
+                return true;
+            }
+        }
+        foreach (var trivia in token.TrailingTrivia)
+        {
+            if (trivia.HasStructure && trivia.Span.Contains(position) && trivia.GetStructure() is { } s)
+            {
+                structure = s;
+                return true;
+            }
+        }
+        structure = null!;
+        return false;
+    }
+
     public IEnumerable<SyntaxNode> ChildNodes()
     {
         foreach (var child in ChildNodesAndTokens())

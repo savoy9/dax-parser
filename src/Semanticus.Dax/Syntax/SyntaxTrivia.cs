@@ -4,10 +4,10 @@ using Semanticus.Dax.Text;
 namespace Semanticus.Dax.Syntax;
 
 /// <summary>
-/// One trivia item owned by a token (A0 §7.4). Only <see cref="SyntaxKind.SkippedTokensTrivia"/> has
+/// One trivia item owned by a token. Only <see cref="SyntaxKind.SkippedTokensTrivia"/> has
 /// structure: its structured node holds the original skipped tokens in source order, with their own
-/// trivia. Structured-trivia tokens are NOT emitted by the normal surface-token walk; a consumer asks for
-/// them explicitly with <c>descendIntoStructuredTrivia: true</c>.
+/// trivia. Structured-trivia tokens are not emitted by the normal surface-token walk; pass
+/// <c>descendIntoStructuredTrivia: true</c> to include them.
 /// </summary>
 public readonly struct SyntaxTrivia : IEquatable<SyntaxTrivia>
 {
@@ -24,7 +24,7 @@ public readonly struct SyntaxTrivia : IEquatable<SyntaxTrivia>
 
     public SyntaxKind Kind => Green?.Kind ?? SyntaxKind.None;
 
-    /// <summary>The token that owns this trivia (A0 §5.2 gives trivia to tokens, never to productions).</summary>
+    /// <summary>The token that owns this trivia.</summary>
     public SyntaxToken Token { get; }
 
     public int Position { get; }

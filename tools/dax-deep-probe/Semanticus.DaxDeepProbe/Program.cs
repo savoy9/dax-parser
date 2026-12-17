@@ -40,6 +40,7 @@ internal static class Program
             case "descendant-nodes-and-tokens": return DescendantNodesAndTokens(terms);
             case "descendant-tokens": return DescendantTokens(terms);
             case "descendant-trivia": return DescendantTrivia(terms);
+            case "find-token": return FindTokenProbe(terms);
             case "first-token": return FirstToken(terms);
             case "last-token": return LastToken(terms);
             case "structured-trivia": return StructuredTrivia(terms);
@@ -109,6 +110,22 @@ internal static class Program
         var (tree, _) = PlusChain(terms);
         var count = tree.Root.DescendantTrivia().Count();
         Console.WriteLine($"descendant-trivia terms={terms} trivia={count}");
+        return 0;
+    }
+
+    private static int FindTokenProbe(int terms)
+    {
+        var (tree, source) = PlusChain(terms);
+        var first = tree.Root.FindToken(0);
+        var last = tree.Root.FindToken(source.Length - 1);
+        var eof = tree.Root.FindToken(source.Length);
+        if (first.Kind != SyntaxKind.IntegerLiteralToken || first.Span.Start != 0)
+            return Fail($"find-token: unexpected first token {first.Kind} at {first.Span}");
+        if (last.Kind != SyntaxKind.IntegerLiteralToken || last.Span.End != source.Length)
+            return Fail($"find-token: unexpected last token {last.Kind} at {last.Span}");
+        if (eof.Kind != SyntaxKind.EndOfFileToken)
+            return Fail($"find-token: unexpected eof token {eof.Kind}");
+        Console.WriteLine($"find-token terms={terms} ok first={first.Span} last={last.Span}");
         return 0;
     }
 
