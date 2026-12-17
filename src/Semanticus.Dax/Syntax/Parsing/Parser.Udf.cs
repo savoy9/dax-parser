@@ -44,25 +44,38 @@ internal sealed partial class Parser
         _listDepth++;
         try
         {
-            var parameters = new List<GreenNode>();
-            var separators = new List<GreenToken>();
-
-            if (CurrentKind != SyntaxKind.CloseParenToken)
+            GreenSyntaxList paramList;
+            if (CurrentKind == SyntaxKind.CloseParenToken)
             {
-                while (true)
+                paramList = GreenSyntaxList.Empty;
+            }
+            else
+            {
+                var scratch = Scratch;
+                var mark = scratch.Count;
+                try
                 {
-                    parameters.Add(ParseParameter());
+                    while (true)
+                    {
+                        scratch.Add(ParseParameter());
 
-                    if (CurrentKind is not (SyntaxKind.CommaToken or SyntaxKind.CloseParenToken))
-                        SkipUnexpectedTokens(DaxParserDiagnosticCodes.UnexpectedTokensSkipped);
+                        if (CurrentKind is not (SyntaxKind.CommaToken or SyntaxKind.CloseParenToken))
+                            SkipUnexpectedTokens(DaxParserDiagnosticCodes.UnexpectedTokensSkipped);
 
-                    if (CurrentKind != SyntaxKind.CommaToken) break;
-                    separators.Add(Eat());
+                        if (CurrentKind != SyntaxKind.CommaToken) break;
+                        scratch.Add(Eat());
+                    }
+                    paramList = FinishScratchList(mark);
+                }
+                catch
+                {
+                    if (scratch.Count > mark) scratch.RemoveRange(mark, scratch.Count - mark);
+                    throw;
                 }
             }
 
             var close = Expect(SyntaxKind.CloseParenToken, DaxParserDiagnosticCodes.CloseParenExpected);
-            return GreenFactory.Node(SyntaxKind.ParameterList, open, PollingSeparatedList(parameters, separators), close);
+            return GreenFactory.Node(SyntaxKind.ParameterList, open, paramList, close);
         }
         finally
         {
@@ -135,51 +148,60 @@ internal sealed partial class Parser
                 GreenSyntaxList.Empty);
         }
 
-        var hints = new List<GreenNode?>(Math.Min(words.Count, MaximumHints));
-        var occupied = new bool[3];
+        var scratch = Scratch;
+        var mark = scratch.Count;
+        Span<bool> occupied = stackalloc bool[3];
         var highestSeen = -1;
         var outOfOrderReported = false;
 
-        var emitted = Math.Min(words.Count, MaximumHints);
-        for (var i = 0; i < emitted; i++)
+        try
         {
-            List<DaxDiagnostic>? diagnostics = null;
-            var category = Classify(words[i]);
-
-            if (category < 0)
+            var emitted = Math.Min(words.Count, MaximumHints);
+            for (var i = 0; i < emitted; i++)
             {
-                category = FirstFreeCategory(occupied);
-                (diagnostics ??= new List<DaxDiagnostic>()).Add(Diagnostic(DaxParserDiagnosticCodes.UnrecognizedParameterHint, spans[i]));
-            }
-            else
-            {
-                if (occupied[category])
-                    (diagnostics ??= new List<DaxDiagnostic>()).Add(Diagnostic(DaxParserDiagnosticCodes.DuplicateParameterHint, spans[i]));
+                List<DaxDiagnostic>? diagnostics = null;
+                var category = Classify(words[i]);
 
-                if (category < highestSeen && !outOfOrderReported)
+                if (category < 0)
                 {
-                    (diagnostics ??= new List<DaxDiagnostic>()).Add(Diagnostic(DaxParserDiagnosticCodes.ParameterHintsOutOfOrder, spans[i]));
-                    outOfOrderReported = true;
+                    category = FirstFreeCategory(occupied);
+                    (diagnostics ??= new List<DaxDiagnostic>()).Add(Diagnostic(DaxParserDiagnosticCodes.UnrecognizedParameterHint, spans[i]));
                 }
+                else
+                {
+                    if (occupied[category])
+                        (diagnostics ??= new List<DaxDiagnostic>()).Add(Diagnostic(DaxParserDiagnosticCodes.DuplicateParameterHint, spans[i]));
+
+                    if (category < highestSeen && !outOfOrderReported)
+                    {
+                        (diagnostics ??= new List<DaxDiagnostic>()).Add(Diagnostic(DaxParserDiagnosticCodes.ParameterHintsOutOfOrder, spans[i]));
+                        outOfOrderReported = true;
+                    }
+                }
+
+                occupied[category] = true;
+                if (category > highestSeen) highestSeen = category;
+
+                var hintKind = category switch { 0 => SyntaxKind.TypeHint, 1 => SyntaxKind.SubtypeHint, _ => SyntaxKind.PassingModeHint };
+                scratch.Add(GreenFactory.Node(hintKind, diagnostics, words[i]));
             }
 
-            occupied[category] = true;
-            if (category > highestSeen) highestSeen = category;
+            if (words.Count > MaximumHints)
+            {
+                var skipped = _pendingSkipped ??= new List<GreenToken>();
+                for (var i = MaximumHints; i < words.Count; i++) skipped.Add(words[i]);
+                (_pendingSkippedDiagnostics ??= new List<DaxDiagnostic>()).Add(Diagnostic(
+                    DaxParserDiagnosticCodes.TooManyParameterHints,
+                    TextSpan.FromBounds(spans[MaximumHints].Start, spans[^1].End)));
+            }
 
-            var hintKind = category switch { 0 => SyntaxKind.TypeHint, 1 => SyntaxKind.SubtypeHint, _ => SyntaxKind.PassingModeHint };
-            hints.Add(GreenFactory.Node(hintKind, diagnostics, words[i]));
+            return GreenFactory.Node(SyntaxKind.ParameterTypeClause, colon, FinishScratchList(mark));
         }
-
-        if (words.Count > MaximumHints)
+        catch
         {
-            var skipped = _pendingSkipped ??= new List<GreenToken>();
-            for (var i = MaximumHints; i < words.Count; i++) skipped.Add(words[i]);
-            (_pendingSkippedDiagnostics ??= new List<DaxDiagnostic>()).Add(Diagnostic(
-                DaxParserDiagnosticCodes.TooManyParameterHints,
-                TextSpan.FromBounds(spans[MaximumHints].Start, spans[^1].End)));
+            if (scratch.Count > mark) scratch.RemoveRange(mark, scratch.Count - mark);
+            throw;
         }
-
-        return GreenFactory.Node(SyntaxKind.ParameterTypeClause, colon, PollingList(hints));
     }
 
     private static int Classify(GreenToken word)
@@ -190,7 +212,7 @@ internal sealed partial class Parser
         return -1;
     }
 
-    private static int FirstFreeCategory(bool[] occupied)
+    private static int FirstFreeCategory(ReadOnlySpan<bool> occupied)
     {
         for (var i = 0; i < occupied.Length; i++)
             if (!occupied[i]) return i;

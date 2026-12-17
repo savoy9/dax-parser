@@ -67,6 +67,24 @@ public sealed class StackSafetyTests
         Assert.IsType<InsufficientExecutionStackException>(caught);
     }
 
+    [Theory]
+    [InlineData("'Sales''Data'", "Sales'Data")]
+    [InlineData("[Amount]]Net]", "Amount]Net")]
+    [InlineData("\"Hello \"\"World\"\"\"", "Hello \"World\"")]
+    [InlineData("dt\"2026-12-17\"", "2026-12-17")]
+    [InlineData("\"unterminated", "unterminated")]
+    [InlineData("'unterminated", "unterminated")]
+    [InlineData("[unterminated", "unterminated")]
+    public void Lazy_ValueText_decodes_terminated_and_unterminated_tokens_accurately(string source, string expectedValueText)
+    {
+        var tree = DaxSyntaxTree.ParseExpression(source);
+        var token = tree.Root.GetFirstToken();
+
+        Assert.Equal(expectedValueText, token.ValueText);
+        Assert.Equal(expectedValueText, token.ValueText); // cached second read matches
+        Assert.Equal(source, tree.Root.ToFullString());
+    }
+
     private sealed class StructuredOrderWalker : DaxSyntaxWalker
     {
         public StructuredOrderWalker() : base(SyntaxWalkerDepth.StructuredTrivia) { }

@@ -64,18 +64,26 @@ internal sealed partial class Parser
         }
 
         isDotted = true;
-        var segments = new List<GreenNode> { first };
-        var separators = new List<GreenToken>();
-
-        while (CurrentKind == SyntaxKind.DotToken)
+        var scratch = Scratch;
+        var mark = scratch.Count;
+        try
         {
-            separators.Add(Eat());
-            segments.Add(GreenFactory.Node(SyntaxKind.IdentifierName, CurrentKind == SyntaxKind.IdentifierToken
-                ? Eat()
-                : InsertMissingToken(SyntaxKind.IdentifierToken, DaxParserDiagnosticCodes.EmptyDottedSegment)));
-        }
+            scratch.Add(first);
+            while (CurrentKind == SyntaxKind.DotToken)
+            {
+                scratch.Add(Eat());
+                scratch.Add(GreenFactory.Node(SyntaxKind.IdentifierName, CurrentKind == SyntaxKind.IdentifierToken
+                    ? Eat()
+                    : InsertMissingToken(SyntaxKind.IdentifierToken, DaxParserDiagnosticCodes.EmptyDottedSegment)));
+            }
 
-        span = TextSpan.FromBounds(start, _lastAcceptedEnd >= 0 ? _lastAcceptedEnd : start);
-        return GreenFactory.Node(SyntaxKind.DottedName, PollingSeparatedList(segments, separators));
+            span = TextSpan.FromBounds(start, _lastAcceptedEnd >= 0 ? _lastAcceptedEnd : start);
+            return GreenFactory.Node(SyntaxKind.DottedName, FinishScratchList(mark));
+        }
+        catch
+        {
+            if (scratch.Count > mark) scratch.RemoveRange(mark, scratch.Count - mark);
+            throw;
+        }
     }
 }

@@ -627,9 +627,10 @@ internal sealed class Scanner
                 var trailing = SliceGreenTrivia(trailFrom, trailTo, diagIndex, onMaterialized);
                 onMaterialized?.Invoke();
 
-                var text = DaxToken.FixedTokenText(e.TokenKind) ?? _src.Substring(e.Start, e.Length);
-                var valueText = ValueTextDecoder.Decode(e.TokenKind, text, e.IsTerminated);
-                tokens[t] = GreenFactory.Token(SyntaxKindFacts.FromTokenKind(e.TokenKind), text, valueText, leading, trailing, own, onMaterialized);
+                var text = InternTokenText(e.TokenKind, _src, e.Start, e.Length);
+                var syntaxKind = SyntaxKindFacts.FromTokenKind(e.TokenKind);
+                string? valueText = NeedsLazyDecode(e.TokenKind) ? null : text;
+                tokens[t] = GreenFactory.Token(syntaxKind, text, valueText, leading, trailing, own, onMaterialized, e.IsTerminated);
                 spans[t] = span;
                 if (next >= count) hasTerminalRecovery = e.IsTerminalRecovery;
                 t++;
@@ -689,5 +690,47 @@ internal sealed class Scanner
         for (var i = e.Start; i < end; i++)
             if (CharInfo.IsLineEndingStart(_src[i])) return true;
         return false;
+    }
+
+    private static bool NeedsLazyDecode(DaxTokenKind kind) => kind is
+        DaxTokenKind.QuotedIdentifierToken or
+        DaxTokenKind.BracketedIdentifierToken or
+        DaxTokenKind.StringLiteralToken or
+        DaxTokenKind.DateLiteralToken;
+
+    private static string InternTokenText(DaxTokenKind kind, string src, int start, int length)
+    {
+        if (DaxToken.FixedTokenText(kind) is { } fixedText) return fixedText;
+
+        var keyword = kind switch
+        {
+            DaxTokenKind.DefineKeyword => "DEFINE",
+            DaxTokenKind.EvaluateKeyword => "EVALUATE",
+            DaxTokenKind.OrderKeyword => "ORDER",
+            DaxTokenKind.ByKeyword => "BY",
+            DaxTokenKind.StartKeyword => "START",
+            DaxTokenKind.AtKeyword => "AT",
+            DaxTokenKind.VarKeyword => "VAR",
+            DaxTokenKind.ReturnKeyword => "RETURN",
+            DaxTokenKind.MeasureKeyword => "MEASURE",
+            DaxTokenKind.ColumnKeyword => "COLUMN",
+            DaxTokenKind.TableKeyword => "TABLE",
+            DaxTokenKind.FunctionKeyword => "FUNCTION",
+            DaxTokenKind.WithKeyword => "WITH",
+            DaxTokenKind.VisualKeyword => "VISUAL",
+            DaxTokenKind.ShapeKeyword => "SHAPE",
+            DaxTokenKind.AxisKeyword => "AXIS",
+            DaxTokenKind.GroupKeyword => "GROUP",
+            DaxTokenKind.TotalKeyword => "TOTAL",
+            DaxTokenKind.DensifyKeyword => "DENSIFY",
+            DaxTokenKind.InKeyword => "IN",
+            DaxTokenKind.NotKeyword => "NOT",
+            _ => null
+        };
+
+        if (keyword is not null && src.AsSpan(start, length).SequenceEqual(keyword))
+            return keyword;
+
+        return src.Substring(start, length);
     }
 }

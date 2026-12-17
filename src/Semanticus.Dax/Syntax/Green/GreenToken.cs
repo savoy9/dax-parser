@@ -1,23 +1,26 @@
 namespace Semanticus.Dax.Syntax.Green;
 
-/// <summary>Positionless green token storing raw text, decoded value text, and owned trivia.</summary>
+/// <summary>Positionless green token storing raw text, lazy decoded value text, and owned trivia.</summary>
 internal sealed class GreenToken : GreenNode
 {
     private static readonly GreenTrivia[] NoTrivia = Array.Empty<GreenTrivia>();
 
+    private string? _valueText;
+
     internal GreenToken(
         SyntaxKind kind,
         string text,
-        string valueText,
+        string? valueText,
         bool isMissing = false,
         IReadOnlyList<GreenTrivia>? leadingTrivia = null,
         IReadOnlyList<GreenTrivia>? trailingTrivia = null,
         IReadOnlyList<DaxDiagnostic>? diagnostics = null,
-        Action? onTriviaVisit = null)
+        Action? onTriviaVisit = null,
+        bool isTerminated = true)
         : base(kind, diagnostics)
     {
         Text = text;
-        ValueText = valueText;
+        _valueText = valueText;
         IsMissing = isMissing;
         LeadingTrivia = leadingTrivia ?? NoTrivia;
         TrailingTrivia = trailingTrivia ?? NoTrivia;
@@ -25,6 +28,7 @@ internal sealed class GreenToken : GreenNode
         var flags = FlagsFor(diagnostics);
         if (isMissing) flags |= GreenFlags.Missing;
         if (kind == SyntaxKind.BadToken) flags |= GreenFlags.BadToken;
+        if (!isTerminated) flags |= GreenFlags.Unterminated;
 
         var width = text.Length;
         for (var i = 0; i < LeadingTrivia.Count; i++)
@@ -52,7 +56,7 @@ internal sealed class GreenToken : GreenNode
         : base(template.Kind, diagnostics)
     {
         Text = template.Text;
-        ValueText = template.ValueText;
+        _valueText = template._valueText;
         IsMissing = template.IsMissing;
         LeadingTrivia = template.LeadingTrivia;
         TrailingTrivia = template.TrailingTrivia;
@@ -63,7 +67,7 @@ internal sealed class GreenToken : GreenNode
     }
 
     internal string Text { get; }
-    internal string ValueText { get; }
+    internal string ValueText => _valueText ??= ValueTextDecoder.Decode(Kind, Text, (Flags & GreenFlags.Unterminated) == 0);
     internal bool IsMissing { get; }
     internal IReadOnlyList<GreenTrivia> LeadingTrivia { get; }
     internal IReadOnlyList<GreenTrivia> TrailingTrivia { get; }
@@ -78,5 +82,5 @@ internal sealed class GreenToken : GreenNode
         => new GreenToken(this, Concat(Diagnostics, diagnostics));
 
     internal GreenToken WithTrivia(IReadOnlyList<GreenTrivia>? leading, IReadOnlyList<GreenTrivia>? trailing, Action? onTriviaVisit = null)
-        => new(Kind, Text, ValueText, IsMissing, leading, trailing, Diagnostics, onTriviaVisit);
+        => new(Kind, Text, _valueText, IsMissing, leading, trailing, Diagnostics, onTriviaVisit, (Flags & GreenFlags.Unterminated) == 0);
 }

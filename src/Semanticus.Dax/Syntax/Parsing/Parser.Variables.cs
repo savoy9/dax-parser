@@ -11,17 +11,19 @@ internal sealed partial class Parser
 
         var savedResync = _resync;
         _resync = Resync.VarBlock;
+        var scratch = Scratch;
+        var mark = scratch.Count;
         try
         {
-            var declarations = new List<GreenNode?>();
-
             while (CurrentKind == SyntaxKind.VarKeyword)
             {
-                declarations.Add(ParseVariableDeclaration());
+                scratch.Add(ParseVariableDeclaration());
 
                 if (CurrentKind is not (SyntaxKind.VarKeyword or SyntaxKind.ReturnKeyword) && !AtResyncPoint())
                     SkipUnexpectedTokens(DaxParserDiagnosticCodes.UnexpectedTokensSkipped);
             }
+
+            var declList = FinishScratchList(mark);
 
             GreenSyntaxNode returnClause;
             if (CurrentKind == SyntaxKind.ReturnKeyword)
@@ -35,7 +37,12 @@ internal sealed partial class Parser
                 returnClause = GreenFactory.Node(SyntaxKind.ReturnClause, keyword, GreenFactory.EmptyMissingExpression);
             }
 
-            return GreenFactory.Node(SyntaxKind.VariableExpression, PollingList(declarations), returnClause);
+            return GreenFactory.Node(SyntaxKind.VariableExpression, declList, returnClause);
+        }
+        catch
+        {
+            if (scratch.Count > mark) scratch.RemoveRange(mark, scratch.Count - mark);
+            throw;
         }
         finally
         {

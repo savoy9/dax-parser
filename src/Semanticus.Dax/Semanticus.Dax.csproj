@@ -13,10 +13,13 @@
     <RootNamespace>Semanticus.Dax</RootNamespace>
     <AssemblyName>Semanticus.Dax</AssemblyName>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <Deterministic>true</Deterministic>
+    <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
 
     <!-- NuGet package metadata -->
     <PackageId>Semanticus.Dax</PackageId>
-    <Version>0.5.0</Version>
+    <Version>0.6.0</Version>
     <Authors>Kane Snyder</Authors>
     <Description>Standalone, zero-dependency MIT C# DAX lexer and full-fidelity lossless red/green syntax parser for .NET 8 and .NET 10.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

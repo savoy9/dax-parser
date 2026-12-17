@@ -17,28 +17,38 @@ internal sealed partial class Parser
             GreenSyntaxNode? defineSection = CurrentKind == SyntaxKind.DefineKeyword ? ParseDefineSection() : null;
             GreenSyntaxNode? visualShape = CurrentKind == SyntaxKind.WithKeyword ? ParseVisualShapeClause(insideEvaluate: false) : null;
 
-            var statements = new List<GreenNode?>();
+            var scratch = Scratch;
+            var mark = scratch.Count;
             var hasEvaluate = false;
-
-            while (!AtRealEof)
+            try
             {
-                if (CurrentKind == SyntaxKind.EvaluateKeyword)
+                while (!AtRealEof)
                 {
-                    hasEvaluate = true;
-                    statements.Add(ParseEvaluateStatement());
+                    if (CurrentKind == SyntaxKind.EvaluateKeyword)
+                    {
+                        hasEvaluate = true;
+                        scratch.Add(ParseEvaluateStatement());
+                    }
+                    else
+                    {
+                        scratch.Add(ParseUnknownStatement());
+                    }
                 }
-                else
-                {
-                    statements.Add(ParseUnknownStatement());
-                }
+
+                var statementCount = scratch.Count - mark;
+                var stmtList = FinishScratchList(mark);
+                var endOfFile = Eat();
+                IReadOnlyList<DaxDiagnostic>? rootDiags = !hasEvaluate && statementCount == 0
+                    ? [Diagnostic(DaxParserDiagnosticCodes.EvaluateStatementExpected, InsertionSpan)]
+                    : null;
+
+                return GreenFactory.Node(SyntaxKind.QueryCompilationUnit, rootDiags, defineSection, visualShape, stmtList, endOfFile);
             }
-
-            var endOfFile = Eat();
-            IReadOnlyList<DaxDiagnostic>? rootDiags = !hasEvaluate && statements.Count == 0
-                ? [Diagnostic(DaxParserDiagnosticCodes.EvaluateStatementExpected, InsertionSpan)]
-                : null;
-
-            return GreenFactory.Node(SyntaxKind.QueryCompilationUnit, rootDiags, defineSection, visualShape, PollingList(statements), endOfFile);
+            catch
+            {
+                if (scratch.Count > mark) scratch.RemoveRange(mark, scratch.Count - mark);
+                throw;
+            }
         }
         finally
         {
@@ -56,49 +66,57 @@ internal sealed partial class Parser
         try
         {
             var defineKeyword = Eat();
-            var definitions = new List<GreenNode?>();
-
-            while (!AtRealEof)
+            var scratch = Scratch;
+            var mark = scratch.Count;
+            try
             {
-                switch (CurrentKind)
+                while (!AtRealEof)
                 {
-                    case SyntaxKind.MeasureKeyword:
-                        definitions.Add(ParseNamedDefinition(SyntaxKind.MeasureDefinition, allowQualified: true));
-                        break;
-                    case SyntaxKind.ColumnKeyword:
-                        definitions.Add(ParseNamedDefinition(SyntaxKind.ColumnDefinition, allowQualified: true));
-                        break;
-                    case SyntaxKind.TableKeyword:
-                        definitions.Add(ParseNamedDefinition(SyntaxKind.TableDefinition, allowQualified: false));
-                        break;
-                    case SyntaxKind.VarKeyword:
-                        definitions.Add(ParseQueryVariableDefinition());
-                        break;
-                    case SyntaxKind.FunctionKeyword:
-                        definitions.Add(ParseFunctionDefinition());
-                        break;
-                    case SyntaxKind.IdentifierToken when IsContextualKeyword("MPARAMETER"):
-                        definitions.Add(ParseNamedDefinition(SyntaxKind.MParameterDefinition, allowQualified: false));
-                        break;
-                    case SyntaxKind.IdentifierToken when IsContextualKeyword("ENTITY"):
-                        definitions.Add(ParseNamedDefinition(SyntaxKind.EntityDefinition, allowQualified: false));
-                        break;
-                    case SyntaxKind.EvaluateKeyword:
-                    case SyntaxKind.DefineKeyword:
-                        goto done;
-                    case SyntaxKind.WithKeyword when PeekKind(1) == SyntaxKind.VisualKeyword:
-                        goto done;
-                    default:
-                        var before = _index;
-                        SkipUnexpectedTokens(DaxParserDiagnosticCodes.UnexpectedTokensSkipped);
-                        if (_index == before)
-                            SkipCurrentWithDiagnostic(DaxParserDiagnosticCodes.UnexpectedTokensSkipped, CurrentSpan);
-                        break;
+                    switch (CurrentKind)
+                    {
+                        case SyntaxKind.MeasureKeyword:
+                            scratch.Add(ParseNamedDefinition(SyntaxKind.MeasureDefinition, allowQualified: true));
+                            break;
+                        case SyntaxKind.ColumnKeyword:
+                            scratch.Add(ParseNamedDefinition(SyntaxKind.ColumnDefinition, allowQualified: true));
+                            break;
+                        case SyntaxKind.TableKeyword:
+                            scratch.Add(ParseNamedDefinition(SyntaxKind.TableDefinition, allowQualified: false));
+                            break;
+                        case SyntaxKind.VarKeyword:
+                            scratch.Add(ParseQueryVariableDefinition());
+                            break;
+                        case SyntaxKind.FunctionKeyword:
+                            scratch.Add(ParseFunctionDefinition());
+                            break;
+                        case SyntaxKind.IdentifierToken when IsContextualKeyword("MPARAMETER"):
+                            scratch.Add(ParseNamedDefinition(SyntaxKind.MParameterDefinition, allowQualified: false));
+                            break;
+                        case SyntaxKind.IdentifierToken when IsContextualKeyword("ENTITY"):
+                            scratch.Add(ParseNamedDefinition(SyntaxKind.EntityDefinition, allowQualified: false));
+                            break;
+                        case SyntaxKind.EvaluateKeyword:
+                        case SyntaxKind.DefineKeyword:
+                            goto done;
+                        case SyntaxKind.WithKeyword when PeekKind(1) == SyntaxKind.VisualKeyword:
+                            goto done;
+                        default:
+                            var before = _index;
+                            SkipUnexpectedTokens(DaxParserDiagnosticCodes.UnexpectedTokensSkipped);
+                            if (_index == before)
+                                SkipCurrentWithDiagnostic(DaxParserDiagnosticCodes.UnexpectedTokensSkipped, CurrentSpan);
+                            break;
+                    }
                 }
-            }
 
-        done:
-            return GreenFactory.Node(SyntaxKind.DefineSection, defineKeyword, PollingList(definitions));
+            done:
+                return GreenFactory.Node(SyntaxKind.DefineSection, defineKeyword, FinishScratchList(mark));
+            }
+            catch
+            {
+                if (scratch.Count > mark) scratch.RemoveRange(mark, scratch.Count - mark);
+                throw;
+            }
         }
         finally
         {
@@ -140,15 +158,24 @@ internal sealed partial class Parser
     {
         if (!IsDefinitionAnnotationStart()) return GreenSyntaxList.Empty;
 
-        var annotations = new List<GreenNode?>();
-        while (IsDefinitionAnnotationStart())
+        var scratch = Scratch;
+        var mark = scratch.Count;
+        try
         {
-            var nameToken = Eat();
-            var equalsToken = Eat();
-            var valueExpr = ParseExpression();
-            annotations.Add(GreenFactory.Node(SyntaxKind.DefinitionAnnotation, nameToken, equalsToken, valueExpr));
+            while (IsDefinitionAnnotationStart())
+            {
+                var nameToken = Eat();
+                var equalsToken = Eat();
+                var valueExpr = ParseExpression();
+                scratch.Add(GreenFactory.Node(SyntaxKind.DefinitionAnnotation, nameToken, equalsToken, valueExpr));
+            }
+            return FinishScratchList(mark);
         }
-        return PollingList(annotations);
+        catch
+        {
+            if (scratch.Count > mark) scratch.RemoveRange(mark, scratch.Count - mark);
+            throw;
+        }
     }
 
     private GreenSyntaxNode ParseDefinitionTargetName(bool allowQualified, bool allowDotted)
@@ -208,27 +235,34 @@ internal sealed partial class Parser
         {
             var orderKeyword = Eat();
             var byKeyword = Expect(SyntaxKind.ByKeyword, DaxParserDiagnosticCodes.ByExpected);
-            var items = new List<GreenNode>();
-            var separators = new List<GreenToken>();
-
-            while (true)
+            var scratch = Scratch;
+            var mark = scratch.Count;
+            try
             {
-                var expr = ParseExpression();
-                GreenToken? direction = null;
-                if (CurrentKind == SyntaxKind.IdentifierToken &&
-                    (CurrentText.Equals("ASC", StringComparison.OrdinalIgnoreCase) ||
-                     CurrentText.Equals("DESC", StringComparison.OrdinalIgnoreCase)))
+                while (true)
                 {
-                    direction = Eat();
+                    var expr = ParseExpression();
+                    GreenToken? direction = null;
+                    if (CurrentKind == SyntaxKind.IdentifierToken &&
+                        (CurrentText.Equals("ASC", StringComparison.OrdinalIgnoreCase) ||
+                         CurrentText.Equals("DESC", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        direction = Eat();
+                    }
+
+                    scratch.Add(GreenFactory.Node(SyntaxKind.OrderByItem, expr, direction));
+
+                    if (CurrentKind != SyntaxKind.CommaToken) break;
+                    scratch.Add(Eat());
                 }
 
-                items.Add(GreenFactory.Node(SyntaxKind.OrderByItem, expr, direction));
-
-                if (CurrentKind != SyntaxKind.CommaToken) break;
-                separators.Add(Eat());
+                return GreenFactory.Node(SyntaxKind.OrderByClause, orderKeyword, byKeyword, FinishScratchList(mark));
             }
-
-            return GreenFactory.Node(SyntaxKind.OrderByClause, orderKeyword, byKeyword, PollingSeparatedList(items, separators));
+            catch
+            {
+                if (scratch.Count > mark) scratch.RemoveRange(mark, scratch.Count - mark);
+                throw;
+            }
         }
         finally
         {
@@ -246,17 +280,24 @@ internal sealed partial class Parser
         {
             var startKeyword = Eat();
             var atKeyword = Expect(SyntaxKind.AtKeyword, DaxParserDiagnosticCodes.AtExpected);
-            var values = new List<GreenNode>();
-            var separators = new List<GreenToken>();
-
-            while (true)
+            var scratch = Scratch;
+            var mark = scratch.Count;
+            try
             {
-                values.Add(ParseExpression());
-                if (CurrentKind != SyntaxKind.CommaToken) break;
-                separators.Add(Eat());
-            }
+                while (true)
+                {
+                    scratch.Add(ParseExpression());
+                    if (CurrentKind != SyntaxKind.CommaToken) break;
+                    scratch.Add(Eat());
+                }
 
-            return GreenFactory.Node(SyntaxKind.StartAtClause, startKeyword, atKeyword, PollingSeparatedList(values, separators));
+                return GreenFactory.Node(SyntaxKind.StartAtClause, startKeyword, atKeyword, FinishScratchList(mark));
+            }
+            catch
+            {
+                if (scratch.Count > mark) scratch.RemoveRange(mark, scratch.Count - mark);
+                throw;
+            }
         }
         finally
         {
@@ -277,35 +318,43 @@ internal sealed partial class Parser
             var visualKeyword = Expect(SyntaxKind.VisualKeyword, DaxParserDiagnosticCodes.VisualShapeKeywordExpected);
             var shapeKeyword = Expect(SyntaxKind.ShapeKeyword, DaxParserDiagnosticCodes.VisualShapeKeywordExpected);
 
-            var axes = new List<GreenNode?>();
+            var scratch = Scratch;
+            var mark = scratch.Count;
             GreenSyntaxNode? densify = null;
-
-            while (!AtRealEof)
+            try
             {
-                var kind = CurrentKind;
-                if (kind == SyntaxKind.AxisKeyword)
+                while (!AtRealEof)
                 {
-                    axes.Add(ParseVisualAxisClause());
-                    continue;
+                    var kind = CurrentKind;
+                    if (kind == SyntaxKind.AxisKeyword)
+                    {
+                        scratch.Add(ParseVisualAxisClause());
+                        continue;
+                    }
+
+                    if (kind == SyntaxKind.DensifyKeyword)
+                    {
+                        densify = ParseVisualDensifyClause();
+                        break;
+                    }
+
+                    if (kind is SyntaxKind.EvaluateKeyword or SyntaxKind.DefineKeyword) break;
+                    if (insideEvaluate && kind is SyntaxKind.StartKeyword or SyntaxKind.OrderKeyword) break;
+                    if (kind == SyntaxKind.WithKeyword && PeekKind(1) == SyntaxKind.VisualKeyword) break;
+
+                    var before = _index;
+                    SkipUnexpectedTokens(DaxParserDiagnosticCodes.UnexpectedTokensSkipped);
+                    if (_index == before)
+                        SkipCurrentWithDiagnostic(DaxParserDiagnosticCodes.UnexpectedTokensSkipped, CurrentSpan);
                 }
 
-                if (kind == SyntaxKind.DensifyKeyword)
-                {
-                    densify = ParseVisualDensifyClause();
-                    break;
-                }
-
-                if (kind is SyntaxKind.EvaluateKeyword or SyntaxKind.DefineKeyword) break;
-                if (insideEvaluate && kind is SyntaxKind.StartKeyword or SyntaxKind.OrderKeyword) break;
-                if (kind == SyntaxKind.WithKeyword && PeekKind(1) == SyntaxKind.VisualKeyword) break;
-
-                var before = _index;
-                SkipUnexpectedTokens(DaxParserDiagnosticCodes.UnexpectedTokensSkipped);
-                if (_index == before)
-                    SkipCurrentWithDiagnostic(DaxParserDiagnosticCodes.UnexpectedTokensSkipped, CurrentSpan);
+                return GreenFactory.Node(SyntaxKind.VisualShapeClause, withKeyword, visualKeyword, shapeKeyword, FinishScratchList(mark), densify);
             }
-
-            return GreenFactory.Node(SyntaxKind.VisualShapeClause, withKeyword, visualKeyword, shapeKeyword, PollingList(axes), densify);
+            catch
+            {
+                if (scratch.Count > mark) scratch.RemoveRange(mark, scratch.Count - mark);
+                throw;
+            }
         }
         finally
         {
@@ -318,16 +367,26 @@ internal sealed partial class Parser
     {
         var axisKeyword = Eat();
         var axisId = ParseVisualAxisId();
-        var clauses = new List<GreenNode?>();
-
-        while (!AtRealEof)
+        var scratch = Scratch;
+        var mark = scratch.Count;
+        GreenSyntaxList clauseList;
+        try
         {
-            if (CurrentKind == SyntaxKind.GroupKeyword)
-                clauses.Add(ParseVisualItemListClause(SyntaxKind.VisualGroupClause));
-            else if (CurrentKind == SyntaxKind.TotalKeyword)
-                clauses.Add(ParseVisualItemListClause(SyntaxKind.VisualTotalClause));
-            else
-                break;
+            while (!AtRealEof)
+            {
+                if (CurrentKind == SyntaxKind.GroupKeyword)
+                    scratch.Add(ParseVisualItemListClause(SyntaxKind.VisualGroupClause));
+                else if (CurrentKind == SyntaxKind.TotalKeyword)
+                    scratch.Add(ParseVisualItemListClause(SyntaxKind.VisualTotalClause));
+                else
+                    break;
+            }
+            clauseList = FinishScratchList(mark);
+        }
+        catch
+        {
+            if (scratch.Count > mark) scratch.RemoveRange(mark, scratch.Count - mark);
+            throw;
         }
 
         GreenSyntaxNode? orderBy = CurrentKind == SyntaxKind.OrderKeyword ? ParseOrderByClause() : null;
@@ -345,7 +404,7 @@ internal sealed partial class Parser
             }
         }
 
-        return GreenFactory.Node(SyntaxKind.VisualAxisClause, axisKeyword, axisId, PollingList(clauses), orderBy, blanksToken, blanksPosToken);
+        return GreenFactory.Node(SyntaxKind.VisualAxisClause, axisKeyword, axisId, clauseList, orderBy, blanksToken, blanksPosToken);
     }
 
     private GreenSyntaxNode ParseVisualAxisId() => CurrentKind switch
@@ -364,17 +423,24 @@ internal sealed partial class Parser
         try
         {
             var keyword = Eat();
-            var items = new List<GreenNode>();
-            var separators = new List<GreenToken>();
-
-            while (true)
+            var scratch = Scratch;
+            var mark = scratch.Count;
+            try
             {
-                items.Add(ParseExpression());
-                if (CurrentKind != SyntaxKind.CommaToken) break;
-                separators.Add(Eat());
-            }
+                while (true)
+                {
+                    scratch.Add(ParseExpression());
+                    if (CurrentKind != SyntaxKind.CommaToken) break;
+                    scratch.Add(Eat());
+                }
 
-            return GreenFactory.Node(clauseKind, keyword, PollingSeparatedList(items, separators));
+                return GreenFactory.Node(clauseKind, keyword, FinishScratchList(mark));
+            }
+            catch
+            {
+                if (scratch.Count > mark) scratch.RemoveRange(mark, scratch.Count - mark);
+                throw;
+            }
         }
         finally
         {

@@ -34,8 +34,12 @@ internal static class GreenFactory
     private static readonly GreenToken BareOpenParen = new(SyntaxKind.OpenParenToken, "(", "(");
     private static readonly GreenToken BareCloseParen = new(SyntaxKind.CloseParenToken, ")", ")");
     private static readonly GreenToken CloseParenSpace = new(SyntaxKind.CloseParenToken, ")", ")", trailingTrivia: SpaceTriviaArray);
+    private static readonly GreenToken CloseParenLf = new(SyntaxKind.CloseParenToken, ")", ")", trailingTrivia: LfTriviaArray);
+    private static readonly GreenToken CloseParenCrLf = new(SyntaxKind.CloseParenToken, ")", ")", trailingTrivia: CrLfTriviaArray);
     private static readonly GreenToken BareComma = new(SyntaxKind.CommaToken, ",", ",");
     private static readonly GreenToken CommaSpace = new(SyntaxKind.CommaToken, ",", ",", trailingTrivia: SpaceTriviaArray);
+    private static readonly GreenToken CommaLf = new(SyntaxKind.CommaToken, ",", ",", trailingTrivia: LfTriviaArray);
+    private static readonly GreenToken CommaCrLf = new(SyntaxKind.CommaToken, ",", ",", trailingTrivia: CrLfTriviaArray);
     private static readonly GreenToken BareOpenBrace = new(SyntaxKind.OpenBraceToken, "{", "{");
     private static readonly GreenToken OpenBraceSpace = new(SyntaxKind.OpenBraceToken, "{", "{", trailingTrivia: SpaceTriviaArray);
     private static readonly GreenToken BareCloseBrace = new(SyntaxKind.CloseBraceToken, "}", "}");
@@ -115,11 +119,12 @@ internal static class GreenFactory
     internal static GreenToken Token(
         SyntaxKind kind,
         string text,
-        string valueText,
+        string? valueText,
         IReadOnlyList<GreenTrivia>? leadingTrivia = null,
         IReadOnlyList<GreenTrivia>? trailingTrivia = null,
         IReadOnlyList<DaxDiagnostic>? diagnostics = null,
-        Action? onTriviaVisit = null)
+        Action? onTriviaVisit = null,
+        bool isTerminated = true)
     {
         if (diagnostics is null && onTriviaVisit is null && leadingTrivia is null)
         {
@@ -162,8 +167,18 @@ internal static class GreenFactory
                     case SyntaxKind.LambdaArrowToken: return LambdaArrowSpace;
                 }
             }
+            else if (ReferenceEquals(trailingTrivia, LfTriviaArray))
+            {
+                if (kind == SyntaxKind.CommaToken) return CommaLf;
+                if (kind == SyntaxKind.CloseParenToken) return CloseParenLf;
+            }
+            else if (ReferenceEquals(trailingTrivia, CrLfTriviaArray))
+            {
+                if (kind == SyntaxKind.CommaToken) return CommaCrLf;
+                if (kind == SyntaxKind.CloseParenToken) return CloseParenCrLf;
+            }
         }
-        return new(kind, text, valueText, false, leadingTrivia, trailingTrivia, diagnostics, onTriviaVisit);
+        return new(kind, text, valueText, false, leadingTrivia, trailingTrivia, diagnostics, onTriviaVisit, isTerminated);
     }
 
     internal static GreenToken Token(

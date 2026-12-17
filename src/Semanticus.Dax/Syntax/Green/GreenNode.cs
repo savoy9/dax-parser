@@ -12,6 +12,7 @@ internal enum GreenFlags
     StructuredTrivia = 1 << 3,
     BadToken = 1 << 4,
     RecoveryNode = 1 << 5,
+    Unterminated = 1 << 6,
     Recovery = Missing | Skipped | BadToken | RecoveryNode
 }
 

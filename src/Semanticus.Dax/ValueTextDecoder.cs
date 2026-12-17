@@ -1,4 +1,5 @@
 using System.Text;
+using Semanticus.Dax.Syntax;
 
 namespace Semanticus.Dax;
 
@@ -14,6 +15,16 @@ internal static class ValueTextDecoder
         DaxTokenKind.BracketedIdentifierToken => Delimited(raw, openLen: 1, esc: ']', isTerminated),
         DaxTokenKind.StringLiteralToken => Delimited(raw, openLen: 1, esc: '"', isTerminated),
         DaxTokenKind.DateLiteralToken => Delimited(raw, openLen: 3, esc: '"', isTerminated),
+        _ => raw,
+    };
+
+    public static string Decode(SyntaxKind kind, string raw, bool isTerminated) => kind switch
+    {
+        SyntaxKind.EndOfFileToken => string.Empty,
+        SyntaxKind.QuotedIdentifierToken => Delimited(raw, openLen: 1, esc: '\'', isTerminated),
+        SyntaxKind.BracketedIdentifierToken => Delimited(raw, openLen: 1, esc: ']', isTerminated),
+        SyntaxKind.StringLiteralToken => Delimited(raw, openLen: 1, esc: '"', isTerminated),
+        SyntaxKind.DateLiteralToken => Delimited(raw, openLen: 3, esc: '"', isTerminated),
         _ => raw,
     };
 
