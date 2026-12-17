@@ -122,19 +122,39 @@ public sealed class DaxSyntaxTree
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unmapped DaxSourceKind.")
     };
 
+    private static readonly DaxParseOptions UdfBodyDefault = new() { SourceKind = DaxSourceKind.UdfBody };
+    private static readonly DaxParseOptions QueryDefault = new() { SourceKind = DaxSourceKind.Query };
+    private static readonly DaxParseOptions VisualCalculationDefault = new() { SourceKind = DaxSourceKind.VisualCalculation };
+    private static readonly DaxParseOptions FormulaDefinitionDefault = new() { SourceKind = DaxSourceKind.FormulaDefinition };
+
     private static DaxSyntaxTree ParseWithKind(string text, DaxSourceKind kind, DaxParseOptions? options, CancellationToken cancellationToken)
     {
         if (text is null) throw new ArgumentNullException(nameof(text));
-        var effective = options ?? DaxParseOptions.Default;
-        if (effective.SourceKind != kind)
+        DaxParseOptions effective;
+        if (options is null)
+        {
+            effective = kind switch
+            {
+                DaxSourceKind.UdfBody => UdfBodyDefault,
+                DaxSourceKind.Query => QueryDefault,
+                DaxSourceKind.VisualCalculation => VisualCalculationDefault,
+                DaxSourceKind.FormulaDefinition => FormulaDefinitionDefault,
+                _ => new DaxParseOptions { SourceKind = kind }
+            };
+        }
+        else if (options.SourceKind == kind)
+        {
+            effective = options;
+        }
+        else
         {
             effective = new DaxParseOptions
             {
-                LanguageVersion = effective.LanguageVersion,
+                LanguageVersion = options.LanguageVersion,
                 SourceKind = kind,
-                AllowLeadingEquals = effective.AllowLeadingEquals,
-                TargetCapabilities = effective.TargetCapabilities,
-                MaximumNestingDepth = effective.MaximumNestingDepth
+                AllowLeadingEquals = options.AllowLeadingEquals,
+                TargetCapabilities = options.TargetCapabilities,
+                MaximumNestingDepth = options.MaximumNestingDepth
             };
         }
         return Parse(DaxSourceText.From(text), effective, cancellationToken);

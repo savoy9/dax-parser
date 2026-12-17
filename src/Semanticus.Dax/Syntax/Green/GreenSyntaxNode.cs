@@ -191,6 +191,18 @@ internal sealed class GreenSyntaxList : GreenSyntaxNode
         onSlotVisit?.Invoke();
     }
 
+    internal GreenSyntaxList(GreenNode? s0, GreenNode? s1, Action? onSlotVisit = null)
+        : base(SyntaxKind.None, s0, s1)
+    {
+        if (onSlotVisit is not null) { onSlotVisit(); onSlotVisit(); }
+    }
+
+    internal GreenSyntaxList(GreenNode? s0, GreenNode? s1, GreenNode? s2, Action? onSlotVisit = null)
+        : base(SyntaxKind.None, s0, s1, s2)
+    {
+        if (onSlotVisit is not null) { onSlotVisit(); onSlotVisit(); onSlotVisit(); }
+    }
+
     internal override bool IsList => true;
 
     private protected override GreenSyntaxNode Rebuild(IReadOnlyList<DaxDiagnostic>? diagnostics)

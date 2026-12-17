@@ -33,13 +33,30 @@ internal static class GreenFactory
     private static readonly GreenToken BareEof = new(SyntaxKind.EndOfFileToken, string.Empty, string.Empty);
     private static readonly GreenToken BareOpenParen = new(SyntaxKind.OpenParenToken, "(", "(");
     private static readonly GreenToken BareCloseParen = new(SyntaxKind.CloseParenToken, ")", ")");
+    private static readonly GreenToken CloseParenSpace = new(SyntaxKind.CloseParenToken, ")", ")", trailingTrivia: SpaceTriviaArray);
     private static readonly GreenToken BareComma = new(SyntaxKind.CommaToken, ",", ",");
     private static readonly GreenToken CommaSpace = new(SyntaxKind.CommaToken, ",", ",", trailingTrivia: SpaceTriviaArray);
     private static readonly GreenToken BareOpenBrace = new(SyntaxKind.OpenBraceToken, "{", "{");
+    private static readonly GreenToken OpenBraceSpace = new(SyntaxKind.OpenBraceToken, "{", "{", trailingTrivia: SpaceTriviaArray);
     private static readonly GreenToken BareCloseBrace = new(SyntaxKind.CloseBraceToken, "}", "}");
     private static readonly GreenToken BareDot = new(SyntaxKind.DotToken, ".", ".");
+    private static readonly GreenToken BareColon = new(SyntaxKind.ColonToken, ":", ":");
+    private static readonly GreenToken ColonSpace = new(SyntaxKind.ColonToken, ":", ":", trailingTrivia: SpaceTriviaArray);
     private static readonly GreenToken BareEquals = new(SyntaxKind.EqualsToken, "=", "=");
     private static readonly GreenToken EqualsSpace = new(SyntaxKind.EqualsToken, "=", "=", trailingTrivia: SpaceTriviaArray);
+    private static readonly GreenToken PlusSpace = new(SyntaxKind.PlusToken, "+", "+", trailingTrivia: SpaceTriviaArray);
+    private static readonly GreenToken MinusSpace = new(SyntaxKind.MinusToken, "-", "-", trailingTrivia: SpaceTriviaArray);
+    private static readonly GreenToken StarSpace = new(SyntaxKind.StarToken, "*", "*", trailingTrivia: SpaceTriviaArray);
+    private static readonly GreenToken SlashSpace = new(SyntaxKind.SlashToken, "/", "/", trailingTrivia: SpaceTriviaArray);
+    private static readonly GreenToken GreaterThanSpace = new(SyntaxKind.GreaterThanToken, ">", ">", trailingTrivia: SpaceTriviaArray);
+    private static readonly GreenToken GreaterThanOrEqualsSpace = new(SyntaxKind.GreaterThanOrEqualsToken, ">=", ">=", trailingTrivia: SpaceTriviaArray);
+    private static readonly GreenToken LessThanSpace = new(SyntaxKind.LessThanToken, "<", "<", trailingTrivia: SpaceTriviaArray);
+    private static readonly GreenToken LessThanOrEqualsSpace = new(SyntaxKind.LessThanOrEqualsToken, "<=", "<=", trailingTrivia: SpaceTriviaArray);
+    private static readonly GreenToken NotEqualsSpace = new(SyntaxKind.NotEqualsToken, "<>", "<>", trailingTrivia: SpaceTriviaArray);
+    private static readonly GreenToken StrictEqualsSpace = new(SyntaxKind.StrictEqualsToken, "==", "==", trailingTrivia: SpaceTriviaArray);
+    private static readonly GreenToken AndAndSpace = new(SyntaxKind.AndAndToken, "&&", "&&", trailingTrivia: SpaceTriviaArray);
+    private static readonly GreenToken OrOrSpace = new(SyntaxKind.OrOrToken, "||", "||", trailingTrivia: SpaceTriviaArray);
+    private static readonly GreenToken LambdaArrowSpace = new(SyntaxKind.LambdaArrowToken, "=>", "=>", trailingTrivia: SpaceTriviaArray);
 
     internal static IReadOnlyList<GreenTrivia> SingleTriviaArray(GreenTrivia trivia)
         => ReferenceEquals(trivia, SpaceTrivia) ? SpaceTriviaArray
@@ -117,13 +134,33 @@ internal static class GreenFactory
                     case SyntaxKind.OpenBraceToken: return BareOpenBrace;
                     case SyntaxKind.CloseBraceToken: return BareCloseBrace;
                     case SyntaxKind.DotToken: return BareDot;
+                    case SyntaxKind.ColonToken: return BareColon;
                     case SyntaxKind.EqualsToken: return BareEquals;
                 }
             }
             else if (ReferenceEquals(trailingTrivia, SpaceTriviaArray))
             {
-                if (kind == SyntaxKind.CommaToken) return CommaSpace;
-                if (kind == SyntaxKind.EqualsToken) return EqualsSpace;
+                switch (kind)
+                {
+                    case SyntaxKind.CommaToken: return CommaSpace;
+                    case SyntaxKind.CloseParenToken: return CloseParenSpace;
+                    case SyntaxKind.OpenBraceToken: return OpenBraceSpace;
+                    case SyntaxKind.ColonToken: return ColonSpace;
+                    case SyntaxKind.EqualsToken: return EqualsSpace;
+                    case SyntaxKind.PlusToken: return PlusSpace;
+                    case SyntaxKind.MinusToken: return MinusSpace;
+                    case SyntaxKind.StarToken: return StarSpace;
+                    case SyntaxKind.SlashToken: return SlashSpace;
+                    case SyntaxKind.GreaterThanToken: return GreaterThanSpace;
+                    case SyntaxKind.GreaterThanOrEqualsToken: return GreaterThanOrEqualsSpace;
+                    case SyntaxKind.LessThanToken: return LessThanSpace;
+                    case SyntaxKind.LessThanOrEqualsToken: return LessThanOrEqualsSpace;
+                    case SyntaxKind.NotEqualsToken: return NotEqualsSpace;
+                    case SyntaxKind.StrictEqualsToken: return StrictEqualsSpace;
+                    case SyntaxKind.AndAndToken: return AndAndSpace;
+                    case SyntaxKind.OrOrToken: return OrOrSpace;
+                    case SyntaxKind.LambdaArrowToken: return LambdaArrowSpace;
+                }
             }
         }
         return new(kind, text, valueText, false, leadingTrivia, trailingTrivia, diagnostics, onTriviaVisit);
@@ -149,6 +186,39 @@ internal static class GreenFactory
         return new GreenSyntaxList(single, onVisit);
     }
 
+    internal static GreenSyntaxList SeparatedPair(GreenNode first, GreenToken separator, GreenNode second, Action? onVisit = null)
+    {
+        if (onVisit is not null) { onVisit(); onVisit(); onVisit(); }
+        return new GreenSyntaxList(first, separator, second, onVisit);
+    }
+
+    internal static GreenSyntaxList ListFromSlice(List<GreenNode?> scratch, int start, int count, Action? onVisit = null)
+    {
+        if (count == 0) return GreenSyntaxList.Empty;
+        if (count == 1)
+        {
+            onVisit?.Invoke();
+            return new GreenSyntaxList(scratch[start], onVisit);
+        }
+        if (count == 2)
+        {
+            if (onVisit is not null) { onVisit(); onVisit(); }
+            return new GreenSyntaxList(scratch[start], scratch[start + 1], onVisit);
+        }
+        if (count == 3)
+        {
+            if (onVisit is not null) { onVisit(); onVisit(); onVisit(); }
+            return new GreenSyntaxList(scratch[start], scratch[start + 1], scratch[start + 2], onVisit);
+        }
+        var slots = new GreenNode?[count];
+        for (var i = 0; i < count; i++)
+        {
+            slots[i] = scratch[start + i];
+            onVisit?.Invoke();
+        }
+        return new GreenSyntaxList(slots, diagnostics: null, onVisit);
+    }
+
     internal static GreenSyntaxList List(IReadOnlyList<GreenNode?> children, Action? onVisit = null)
         => CopyList(children, onVisit);
 
@@ -159,6 +229,7 @@ internal static class GreenFactory
     {
         if (items.Count == 0 && separators.Count == 0) return GreenSyntaxList.Empty;
         if (items.Count == 1 && separators.Count == 0) return SingleList(items[0], onVisit);
+        if (items.Count == 2 && separators.Count == 1) return SeparatedPair(items[0], separators[0], items[1], onVisit);
 
         var slots = new GreenNode?[items.Count + separators.Count];
         int i = 0, s = 0, w = 0;
@@ -172,9 +243,25 @@ internal static class GreenFactory
 
     private static GreenSyntaxList CopyList<T>(IReadOnlyList<T> children, Action? onVisit) where T : GreenNode?
     {
-        if (children.Count == 0) return GreenSyntaxList.Empty;
-        var slots = new GreenNode?[children.Count];
-        for (var i = 0; i < children.Count; i++)
+        var count = children.Count;
+        if (count == 0) return GreenSyntaxList.Empty;
+        if (count == 1)
+        {
+            onVisit?.Invoke();
+            return new GreenSyntaxList(children[0], onVisit);
+        }
+        if (count == 2)
+        {
+            if (onVisit is not null) { onVisit(); onVisit(); }
+            return new GreenSyntaxList(children[0], children[1], onVisit);
+        }
+        if (count == 3)
+        {
+            if (onVisit is not null) { onVisit(); onVisit(); onVisit(); }
+            return new GreenSyntaxList(children[0], children[1], children[2], onVisit);
+        }
+        var slots = new GreenNode?[count];
+        for (var i = 0; i < count; i++)
         {
             slots[i] = children[i];
             onVisit?.Invoke();

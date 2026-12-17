@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Diagnostics;
 using Semanticus.Dax.Syntax.Green;
 using Semanticus.Dax.Text;
@@ -8,13 +9,14 @@ namespace Semanticus.Dax.Syntax.Parsing;
 /// Handwritten recursive-descent parser over A1's flat token stream. Never re-lexes or merges tokens.
 /// Reads <see cref="DaxParseOptions.TargetCapabilities"/> zero times.
 /// </summary>
-internal sealed partial class Parser
+internal sealed partial class Parser : IDisposable
 {
     private const int CancellationPollBound = 256;
 
     private readonly DaxParseOptions _options;
-    private readonly TextSpan[] _spans;
-    private readonly GreenToken[] _tokens;
+    private TextSpan[] _spans;
+    private GreenToken[] _tokens;
+    private readonly int _tokenCount;
     private readonly int _logicalEofIndex;
     private readonly CancellationToken _ct;
     private readonly Action<int>? _checkpointObserver;
@@ -42,6 +44,7 @@ internal sealed partial class Parser
 
     private List<GreenToken>? _pendingSkipped;
     private List<DaxDiagnostic>? _pendingSkippedDiagnostics;
+    private List<GreenNode?>? _scratch;
 
     internal Parser(DaxSourceText text, DaxParseOptions options, CancellationToken cancellationToken, Action<int>? checkpointObserver, Action<int>? materializationCheckpointObserver = null)
     {
@@ -54,14 +57,30 @@ internal sealed partial class Parser
         var lexed = DaxLexer.LexToGreen(text, cancellationToken, _onMaterialized);
         _tokens = lexed.Tokens;
         _spans = lexed.Spans;
-        _logicalEofIndex = lexed.HasTerminalRecovery && _tokens.Length >= 2 ? _tokens.Length - 2 : _tokens.Length - 1;
+        _tokenCount = lexed.Count;
+        _logicalEofIndex = lexed.HasTerminalRecovery && _tokenCount >= 2 ? _tokenCount - 2 : _tokenCount - 1;
+    }
+
+    public void Dispose()
+    {
+        if (_tokens.Length > 0)
+        {
+            Array.Clear(_tokens, 0, _tokenCount);
+            ArrayPool<GreenToken>.Shared.Return(_tokens, clearArray: false);
+            _tokens = Array.Empty<GreenToken>();
+        }
+        if (_spans.Length > 0)
+        {
+            ArrayPool<TextSpan>.Shared.Return(_spans, clearArray: false);
+            _spans = Array.Empty<TextSpan>();
+        }
     }
 
     // ---- token access ----
 
     private TextSpan CurrentSpan => _spans[_index];
     private string CurrentText => _tokens[_index].Text;
-    private bool AtRealEof => _index == _tokens.Length - 1;
+    private bool AtRealEof => _index == _tokenCount - 1;
 
     private SyntaxKind CurrentKind => _index >= _logicalEofIndex ? SyntaxKind.EndOfFileToken : _tokens[_index].Kind;
 
@@ -84,7 +103,7 @@ internal sealed partial class Parser
 
     private void Advance()
     {
-        if (_index < _tokens.Length - 1) _index++;
+        if (_index < _tokenCount - 1) _index++;
     }
 
     private GreenToken Expect(SyntaxKind kind, string code)
@@ -369,6 +388,17 @@ internal sealed partial class Parser
     }
 
     private void CloseProduction() => _depth--;
+
+    private List<GreenNode?> Scratch => _scratch ??= new List<GreenNode?>(8);
+
+    private GreenSyntaxList FinishScratchList(int mark)
+    {
+        var scratch = _scratch!;
+        var count = scratch.Count - mark;
+        var list = GreenFactory.ListFromSlice(scratch, mark, count, _onMaterialized);
+        scratch.RemoveRange(mark, count);
+        return list;
+    }
 
     private GreenSyntaxList PollingList(IReadOnlyList<GreenNode?> children)
         => GreenFactory.List(children, _onMaterialized);

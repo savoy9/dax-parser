@@ -142,11 +142,114 @@ internal abstract class GreenNode
 
     internal string ToFullString()
     {
+        if (FullWidth == 0) return string.Empty;
         if (this is GreenToken tok && tok.LeadingTrivia.Count == 0 && tok.TrailingTrivia.Count == 0)
             return tok.Text;
-        var builder = new StringBuilder(FullWidth);
-        WriteTo(builder);
-        return builder.ToString();
+        return string.Create(FullWidth, this, static (span, root) =>
+        {
+            var offset = 0;
+            WriteToSpanFast(root, span, ref offset, 0);
+        });
+    }
+
+    private static void WriteToSpanFast(GreenNode node, Span<char> destination, ref int offset, int depth)
+    {
+        if (depth >= 64)
+        {
+            WriteToSpanIterative(node, destination, ref offset);
+            return;
+        }
+
+        if (node is GreenToken token)
+        {
+            var leading = token.LeadingTrivia;
+            if (!token.ContainsStructuredTrivia)
+            {
+                for (var i = 0; i < leading.Count; i++) CopyString(leading[i].Text, destination, ref offset);
+                CopyString(token.Text, destination, ref offset);
+                var trailing = token.TrailingTrivia;
+                for (var i = 0; i < trailing.Count; i++) CopyString(trailing[i].Text, destination, ref offset);
+            }
+            else
+            {
+                for (var i = 0; i < leading.Count; i++) WriteTriviaToSpanFast(leading[i], destination, ref offset, depth + 1);
+                CopyString(token.Text, destination, ref offset);
+                var trailing = token.TrailingTrivia;
+                for (var i = 0; i < trailing.Count; i++) WriteTriviaToSpanFast(trailing[i], destination, ref offset, depth + 1);
+            }
+            return;
+        }
+
+        if (node is GreenTrivia trivia)
+        {
+            WriteTriviaToSpanFast(trivia, destination, ref offset, depth);
+            return;
+        }
+
+        var count = node.SlotCount;
+        for (var i = 0; i < count; i++)
+        {
+            if (node.GetSlot(i) is { } slot)
+                WriteToSpanFast(slot, destination, ref offset, depth + 1);
+        }
+    }
+
+    private static void WriteTriviaToSpanFast(GreenTrivia trivia, Span<char> destination, ref int offset, int depth)
+    {
+        if (trivia.Structure is { } structure)
+            WriteToSpanFast(structure, destination, ref offset, depth + 1);
+        else
+            CopyString(trivia.Text, destination, ref offset);
+    }
+
+    private static void WriteToSpanIterative(GreenNode root, Span<char> destination, ref int offset)
+    {
+        var stack = new Stack<object>();
+        stack.Push(root);
+
+        while (stack.Count > 0)
+        {
+            var item = stack.Pop();
+            if (item is string text) { CopyString(text, destination, ref offset); continue; }
+
+            switch ((GreenNode)item)
+            {
+                case GreenToken token when !token.ContainsStructuredTrivia:
+                    var leading = token.LeadingTrivia;
+                    for (var i = 0; i < leading.Count; i++) CopyString(leading[i].Text, destination, ref offset);
+                    CopyString(token.Text, destination, ref offset);
+                    var trailing = token.TrailingTrivia;
+                    for (var i = 0; i < trailing.Count; i++) CopyString(trailing[i].Text, destination, ref offset);
+                    break;
+
+                case GreenToken token:
+                    for (var i = token.TrailingTrivia.Count - 1; i >= 0; i--) stack.Push(token.TrailingTrivia[i]);
+                    stack.Push(token.Text);
+                    for (var i = token.LeadingTrivia.Count - 1; i >= 0; i--) stack.Push(token.LeadingTrivia[i]);
+                    break;
+
+                case GreenTrivia { Structure: { } structure }:
+                    stack.Push(structure);
+                    break;
+
+                case GreenTrivia trivia:
+                    CopyString(trivia.Text, destination, ref offset);
+                    break;
+
+                case var node:
+                    for (var i = node.SlotCount - 1; i >= 0; i--)
+                        if (node.GetSlot(i) is { } slot)
+                            stack.Push(slot);
+                    break;
+            }
+        }
+    }
+
+    private static void CopyString(string text, Span<char> destination, ref int offset)
+    {
+        if (text.Length == 0) return;
+        text.AsSpan().CopyTo(destination.Slice(offset, text.Length));
+        offset += text.Length;
     }
 
     internal GreenNode? GetFirstTerminal()

@@ -151,21 +151,27 @@ internal sealed partial class Parser
             }
 
             _listDepth++;
+            var scratch = Scratch;
+            var mark = scratch.Count;
             try
             {
-                var fields = new List<GreenNode> { first };
-                var separators = new List<GreenToken>();
-
+                scratch.Add(first);
                 while (CurrentKind == SyntaxKind.CommaToken)
                 {
-                    separators.Add(Eat());
-                    fields.Add(ParseExpression());
+                    scratch.Add(Eat());
+                    scratch.Add(ParseExpression());
                     if (CurrentKind is not (SyntaxKind.CommaToken or SyntaxKind.CloseParenToken))
                         SkipUnexpectedTokens(DaxParserDiagnosticCodes.UnexpectedTokensSkipped);
                 }
 
+                var list = FinishScratchList(mark);
                 var close = Expect(SyntaxKind.CloseParenToken, DaxParserDiagnosticCodes.CloseParenExpected);
-                return GreenFactory.Node(SyntaxKind.RowConstructorExpression, open, PollingSeparatedList(fields, separators), close);
+                return GreenFactory.Node(SyntaxKind.RowConstructorExpression, open, list, close);
+            }
+            catch
+            {
+                if (scratch.Count > mark) scratch.RemoveRange(mark, scratch.Count - mark);
+                throw;
             }
             finally { _listDepth--; }
         }
@@ -206,16 +212,39 @@ internal sealed partial class Parser
                 }
                 else
                 {
-                    var elements = new List<GreenNode> { first };
-                    var separators = new List<GreenToken>();
-                    while (CurrentKind == SyntaxKind.CommaToken)
+                    var sep1 = Eat();
+                    var second = ParseExpression();
+                    if (CurrentKind is not (SyntaxKind.CommaToken or SyntaxKind.CloseBraceToken))
+                        SkipUnexpectedTokens(DaxParserDiagnosticCodes.UnexpectedTokensSkipped);
+
+                    if (CurrentKind != SyntaxKind.CommaToken)
                     {
-                        separators.Add(Eat());
-                        elements.Add(ParseExpression());
-                        if (CurrentKind is not (SyntaxKind.CommaToken or SyntaxKind.CloseBraceToken))
-                            SkipUnexpectedTokens(DaxParserDiagnosticCodes.UnexpectedTokensSkipped);
+                        list = GreenFactory.SeparatedPair(first, sep1, second, _onMaterialized);
                     }
-                    list = PollingSeparatedList(elements, separators);
+                    else
+                    {
+                        var scratch = Scratch;
+                        var mark = scratch.Count;
+                        try
+                        {
+                            scratch.Add(first);
+                            scratch.Add(sep1);
+                            scratch.Add(second);
+                            while (CurrentKind == SyntaxKind.CommaToken)
+                            {
+                                scratch.Add(Eat());
+                                scratch.Add(ParseExpression());
+                                if (CurrentKind is not (SyntaxKind.CommaToken or SyntaxKind.CloseBraceToken))
+                                    SkipUnexpectedTokens(DaxParserDiagnosticCodes.UnexpectedTokensSkipped);
+                            }
+                            list = FinishScratchList(mark);
+                        }
+                        catch
+                        {
+                            if (scratch.Count > mark) scratch.RemoveRange(mark, scratch.Count - mark);
+                            throw;
+                        }
+                    }
                 }
             }
 
@@ -272,18 +301,43 @@ internal sealed partial class Parser
                 }
                 else
                 {
-                    var arguments = new List<GreenNode> { first };
-                    var separators = new List<GreenToken>();
-                    while (CurrentKind == SyntaxKind.CommaToken)
+                    var sep1 = Eat();
+                    var second = CurrentKind is SyntaxKind.CommaToken or SyntaxKind.CloseParenToken
+                        ? GreenFactory.EmptyOmittedArgument
+                        : GreenFactory.Node(SyntaxKind.Argument, ParseExpression());
+                    if (CurrentKind is not (SyntaxKind.CommaToken or SyntaxKind.CloseParenToken))
+                        SkipUnexpectedTokens(DaxParserDiagnosticCodes.UnexpectedTokensSkipped);
+
+                    if (CurrentKind != SyntaxKind.CommaToken)
                     {
-                        separators.Add(Eat());
-                        arguments.Add(CurrentKind is SyntaxKind.CommaToken or SyntaxKind.CloseParenToken
-                            ? GreenFactory.EmptyOmittedArgument
-                            : GreenFactory.Node(SyntaxKind.Argument, ParseExpression()));
-                        if (CurrentKind is not (SyntaxKind.CommaToken or SyntaxKind.CloseParenToken))
-                            SkipUnexpectedTokens(DaxParserDiagnosticCodes.UnexpectedTokensSkipped);
+                        list = GreenFactory.SeparatedPair(first, sep1, second, _onMaterialized);
                     }
-                    list = PollingSeparatedList(arguments, separators);
+                    else
+                    {
+                        var scratch = Scratch;
+                        var mark = scratch.Count;
+                        try
+                        {
+                            scratch.Add(first);
+                            scratch.Add(sep1);
+                            scratch.Add(second);
+                            while (CurrentKind == SyntaxKind.CommaToken)
+                            {
+                                scratch.Add(Eat());
+                                scratch.Add(CurrentKind is SyntaxKind.CommaToken or SyntaxKind.CloseParenToken
+                                    ? GreenFactory.EmptyOmittedArgument
+                                    : GreenFactory.Node(SyntaxKind.Argument, ParseExpression()));
+                                if (CurrentKind is not (SyntaxKind.CommaToken or SyntaxKind.CloseParenToken))
+                                    SkipUnexpectedTokens(DaxParserDiagnosticCodes.UnexpectedTokensSkipped);
+                            }
+                            list = FinishScratchList(mark);
+                        }
+                        catch
+                        {
+                            if (scratch.Count > mark) scratch.RemoveRange(mark, scratch.Count - mark);
+                            throw;
+                        }
+                    }
                 }
             }
 
