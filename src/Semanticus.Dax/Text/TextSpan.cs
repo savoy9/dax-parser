@@ -1,9 +1,8 @@
 namespace Semanticus.Dax.Text;
 
 /// <summary>
-/// A zero-based, half-open <c>[Start, End)</c> range of UTF-16 code units (spec §1: "zero-based,
-/// half-open UTF-16 spans"). All offsets/lengths count code units, not glyphs; a surrogate pair is
-/// width two, an unpaired surrogate width one.
+/// A zero-based, half-open <c>[Start, End)</c> range of UTF-16 code units.
+/// All offsets and lengths count code units, not glyphs; a surrogate pair is width two and an unpaired surrogate is width one.
 /// </summary>
 public readonly struct TextSpan : IEquatable<TextSpan>
 {

@@ -52,8 +52,8 @@ Console.WriteLine(string.Join(", ", functions));
 
 - **Zero runtime dependencies:** Pure .NET BCL only (`net8.0` and `net10.0`). No TOM, ANTLR, or Power BI client libraries required.
 - **Full DAX grammar:** Expressions, `VAR`/`RETURN` blocks, table and row constructors, UDFs (with parameter type hints and defaults), and complete DAX queries (`DEFINE`, `MEASURE`, `COLUMN`, `TABLE`, `VAR`, `FUNCTION`, `MPARAMETER`, `ENTITY`, definition annotations, `EVALUATE`, `WITH VISUAL SHAPE`, `ORDER BY`, `START AT`).
-- **Roslyn-style API:** Immutable red/green tree with `DescendantNodes`, `DescendantTokens`, `Ancestors`, `FirstAncestorOrSelf<T>`, `FindToken`, `FindNode`, `DaxSyntaxVisitor`, `DaxSyntaxWalker`, and `DaxSyntaxRewriter`.
-- **Safe on huge inputs:** Configurable nesting depth, cancellation tokens, iterative `DescendantNodes`/`DescendantTokens`/`DescendantTrivia` walks tested up to 200,000-term generated chains, and stack-safe `DaxSyntaxVisitor`, `DaxSyntaxWalker`, and `DaxSyntaxRewriter` tested up to 50,000 terms.
+- **Roslyn-style API:** Immutable red/green tree with `DescendantNodes`, `DescendantTokens`, `Ancestors`, `FirstAncestorOrSelf<T>`, `FindToken`, `FindNode`, `GetNextToken`, `GetPreviousToken`, `DaxSyntaxFacts` quoting helpers, `DaxSyntaxVisitor`, `DaxSyntaxWalker`, and `DaxSyntaxRewriter`.
+- **Safe on huge inputs:** Configurable nesting depth, cancellation tokens, iterative `DescendantNodes`/`DescendantTokens`/`DescendantTrivia`/`FindToken` walks tested up to 200,000-term generated chains, and stack-safe `GetNextToken`/`GetPreviousToken`, `DaxSyntaxVisitor`, `DaxSyntaxWalker`, and `DaxSyntaxRewriter` tested up to 50,000 terms.
 
 ## Cookbook examples
 

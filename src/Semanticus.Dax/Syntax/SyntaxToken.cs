@@ -46,10 +46,10 @@ public readonly struct SyntaxToken : IEquatable<SyntaxToken>
 
     public TextSpan FullSpan => new(Position, Green?.FullWidth ?? 0);
 
-    /// <summary>Exact source spelling (A0 §5.3). Empty for a missing token, for EOF, and for a default token.</summary>
+    /// <summary>Exact source spelling. Empty for a missing token, for EOF, and for a default token.</summary>
     public string Text => Green?.Text ?? string.Empty;
 
-    /// <summary>Decoded convenience text (A0 §5.3). It never replaces <see cref="Text"/> in the tree.</summary>
+    /// <summary>Decoded convenience text. It never replaces <see cref="Text"/> in the tree.</summary>
     public string ValueText => Green?.ValueText ?? string.Empty;
 
     public bool IsMissing => Green?.IsMissing ?? false;
@@ -71,6 +71,20 @@ public readonly struct SyntaxToken : IEquatable<SyntaxToken>
         DiagnosticCollector.Collect(Green, collected);
         return DiagnosticCollector.Sorted(collected);
     }
+
+    /// <summary>
+    /// Returns the next token in source order within the syntax tree, or a default <see cref="SyntaxToken"/>
+    /// when this token is the last token or is detached. Runs iteratively (stack-safe at arbitrary depth).
+    /// </summary>
+    public SyntaxToken GetNextToken(bool includeZeroWidth = false)
+        => Green is null || Parent is null ? default : Parent.GetAdjacentToken(Green, Position, forward: true, includeZeroWidth);
+
+    /// <summary>
+    /// Returns the previous token in source order within the syntax tree, or a default <see cref="SyntaxToken"/>
+    /// when this token is the first token or is detached. Runs iteratively (stack-safe at arbitrary depth).
+    /// </summary>
+    public SyntaxToken GetPreviousToken(bool includeZeroWidth = false)
+        => Green is null || Parent is null ? default : Parent.GetAdjacentToken(Green, Position, forward: false, includeZeroWidth);
 
     /// <summary>
     /// A DETACHED copy carrying different leading trivia: it has no parent and no position until it is put

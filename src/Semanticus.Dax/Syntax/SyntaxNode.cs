@@ -450,6 +450,245 @@ public abstract class SyntaxNode
         return default;
     }
 
+    /// <summary>
+    /// Iteratively locates the token immediately following or preceding <paramref name="childGreen"/> at
+    /// <paramref name="childPos"/> inside the syntax tree (stack-safe at arbitrary depth).
+    /// </summary>
+    internal SyntaxToken GetAdjacentToken(GreenNode childGreen, int childPos, bool forward, bool includeZeroWidth)
+    {
+        SyntaxNode? current = this;
+        var targetGreen = childGreen;
+        var targetPos = childPos;
+
+        while (current is not null)
+        {
+            var foundIndex = -1;
+            var foundListIndex = -1;
+            var pos = current.Position;
+            var slotCount = current.Green.SlotCount;
+
+            for (var i = 0; i < slotCount; i++)
+            {
+                var slot = current.Green.GetSlot(i);
+                if (slot is null) continue;
+
+                if (slot.IsList)
+                {
+                    var elemPos = pos;
+                    for (var j = 0; j < slot.SlotCount; j++)
+                    {
+                        var elem = slot.GetSlot(j);
+                        if (elem is null) continue;
+                        if (ReferenceEquals(elem, targetGreen) && elemPos == targetPos)
+                        {
+                            foundIndex = i;
+                            foundListIndex = j;
+                            break;
+                        }
+                        elemPos += elem.FullWidth;
+                    }
+                    if (foundIndex >= 0) break;
+                }
+                else if (ReferenceEquals(slot, targetGreen) && pos == targetPos)
+                {
+                    foundIndex = i;
+                    break;
+                }
+
+                pos += slot.FullWidth;
+            }
+
+            if (foundIndex >= 0)
+            {
+                var adjacent = forward
+                    ? FindSiblingTokenForward(current, foundIndex, foundListIndex, includeZeroWidth)
+                    : FindSiblingTokenBackward(current, foundIndex, foundListIndex, includeZeroWidth);
+                if (adjacent.Kind != SyntaxKind.None)
+                    return adjacent;
+            }
+
+            targetGreen = current.Green;
+            targetPos = current.Position;
+            current = current.Parent;
+        }
+
+        return default;
+    }
+
+    private SyntaxToken FindSiblingTokenForward(SyntaxNode owner, int startSlot, int startListIndex, bool includeZeroWidth)
+    {
+        var slotPos = owner.GetSlotOffset(startSlot);
+        var slotCount = owner.Green.SlotCount;
+
+        for (var i = startSlot; i < slotCount; i++)
+        {
+            var slot = owner.Green.GetSlot(i);
+            if (slot is null) continue;
+
+            if (slot.IsList)
+            {
+                var firstElem = i == startSlot ? startListIndex + 1 : 0;
+                var elemPos = slotPos;
+                for (var j = 0; j < slot.SlotCount; j++)
+                {
+                    var elem = slot.GetSlot(j);
+                    if (elem is null) continue;
+                    if (j >= firstElem)
+                    {
+                        var token = FirstTokenInSlot(owner, elem, elemPos, directSlotIndex: -1, includeZeroWidth);
+                        if (token.Kind != SyntaxKind.None) return token;
+                    }
+                    elemPos += elem.FullWidth;
+                }
+            }
+            else if (i > startSlot)
+            {
+                var token = FirstTokenInSlot(owner, slot, slotPos, directSlotIndex: i, includeZeroWidth);
+                if (token.Kind != SyntaxKind.None) return token;
+            }
+
+            slotPos += slot.FullWidth;
+        }
+
+        return default;
+    }
+
+    private SyntaxToken FindSiblingTokenBackward(SyntaxNode owner, int startSlot, int startListIndex, bool includeZeroWidth)
+    {
+        var slotPos = owner.GetSlotOffset(startSlot);
+
+        for (var i = startSlot; i >= 0; i--)
+        {
+            var slot = owner.Green.GetSlot(i);
+            if (slot is null)
+            {
+                if (i > 0) slotPos -= owner.Green.GetSlot(i - 1)?.FullWidth ?? 0;
+                continue;
+            }
+
+            if (slot.IsList)
+            {
+                var lastElem = i == startSlot ? startListIndex - 1 : slot.SlotCount - 1;
+                if (lastElem >= 0)
+                {
+                    var elemPos = slotPos + slot.FullWidth;
+                    for (var j = slot.SlotCount - 1; j >= 0; j--)
+                    {
+                        var elem = slot.GetSlot(j);
+                        if (elem is null) continue;
+                        elemPos -= elem.FullWidth;
+                        if (j <= lastElem)
+                        {
+                            var token = LastTokenInSlot(owner, elem, elemPos, directSlotIndex: -1, includeZeroWidth);
+                            if (token.Kind != SyntaxKind.None) return token;
+                        }
+                    }
+                }
+            }
+            else if (i < startSlot)
+            {
+                var token = LastTokenInSlot(owner, slot, slotPos, directSlotIndex: i, includeZeroWidth);
+                if (token.Kind != SyntaxKind.None) return token;
+            }
+
+            if (i > 0) slotPos -= owner.Green.GetSlot(i - 1)?.FullWidth ?? 0;
+        }
+
+        return default;
+    }
+
+    private SyntaxToken FirstTokenInSlot(SyntaxNode owner, GreenNode slot, int pos, int directSlotIndex, bool includeZeroWidth)
+    {
+        if (!includeZeroWidth && slot.FullWidth == 0) return default;
+        if (slot is GreenToken tok) return new SyntaxToken(tok, owner, pos, _tree);
+        var node = directSlotIndex >= 0
+            ? owner.GetNode(directSlotIndex)!
+            : ((GreenSyntaxNode)slot).CreateRed(owner, pos, _tree);
+        if (includeZeroWidth) return node.GetFirstToken(includeZeroWidth: true);
+
+        // Any node with FullWidth > 0 contains at least one non-zero-width token, so direct descent needs no stack.
+        SyntaxNode currentOwner = node;
+        GreenNode currentGreen = node.Green;
+        var currentPos = node.Position;
+        while (true)
+        {
+            if (currentGreen is GreenToken found)
+                return new SyntaxToken(found, currentOwner, currentPos, _tree);
+
+            var childPos = currentPos;
+            var slotCount = currentGreen.SlotCount;
+            GreenNode? next = null;
+            var nextSlot = -1;
+            for (var i = 0; i < slotCount; i++)
+            {
+                var child = currentGreen.GetSlot(i);
+                if (child is null) continue;
+                if (child.FullWidth > 0)
+                {
+                    next = child;
+                    nextSlot = i;
+                    break;
+                }
+                childPos += child.FullWidth;
+            }
+            if (next is null) return default;
+            if (!next.IsList && next is GreenSyntaxNode nextNode)
+            {
+                currentOwner = !currentGreen.IsList
+                    ? currentOwner.GetNode(nextSlot)!
+                    : nextNode.CreateRed(currentOwner, childPos, _tree);
+            }
+            currentGreen = next;
+            currentPos = childPos;
+        }
+    }
+
+    private SyntaxToken LastTokenInSlot(SyntaxNode owner, GreenNode slot, int pos, int directSlotIndex, bool includeZeroWidth)
+    {
+        if (!includeZeroWidth && slot.FullWidth == 0) return default;
+        if (slot is GreenToken tok) return new SyntaxToken(tok, owner, pos, _tree);
+        var node = directSlotIndex >= 0
+            ? owner.GetNode(directSlotIndex)!
+            : ((GreenSyntaxNode)slot).CreateRed(owner, pos, _tree);
+        if (includeZeroWidth) return node.GetLastToken(includeZeroWidth: true);
+
+        SyntaxNode currentOwner = node;
+        GreenNode currentGreen = node.Green;
+        var currentPos = node.Position;
+        while (true)
+        {
+            if (currentGreen is GreenToken found)
+                return new SyntaxToken(found, currentOwner, currentPos, _tree);
+
+            var childEnd = currentPos + currentGreen.FullWidth;
+            GreenNode? next = null;
+            var nextSlot = -1;
+            var nextPos = 0;
+            for (var i = currentGreen.SlotCount - 1; i >= 0; i--)
+            {
+                var child = currentGreen.GetSlot(i);
+                if (child is null) continue;
+                childEnd -= child.FullWidth;
+                if (child.FullWidth > 0)
+                {
+                    next = child;
+                    nextSlot = i;
+                    nextPos = childEnd;
+                    break;
+                }
+            }
+            if (next is null) return default;
+            if (!next.IsList && next is GreenSyntaxNode nextNode)
+            {
+                currentOwner = !currentGreen.IsList
+                    ? currentOwner.GetNode(nextSlot)!
+                    : nextNode.CreateRed(currentOwner, nextPos, _tree);
+            }
+            currentGreen = next;
+            currentPos = nextPos;
+        }
+    }
+
     public IReadOnlyList<DaxDiagnostic> GetDiagnostics()
     {
         if (!Green.ContainsDiagnostics) return Array.Empty<DaxDiagnostic>();

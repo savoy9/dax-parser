@@ -2,7 +2,7 @@ using Semanticus.Dax.Lexing;
 
 namespace Semanticus.Dax.Syntax;
 
-/// <summary>Kind predicates, fixed spellings, and binary operator precedence ladder (lower binds tighter).</summary>
+/// <summary>Kind predicates, fixed spellings, DAX quoting helpers, and binary operator precedence ladder (lower binds tighter).</summary>
 public static class DaxSyntaxFacts
 {
     public static bool IsKeyword(SyntaxKind kind) => SyntaxKindFacts.IsKeywordKind(kind);
@@ -11,9 +11,25 @@ public static class DaxSyntaxFacts
         SyntaxKind.IntegerLiteralToken or SyntaxKind.DecimalLiteralToken or
         SyntaxKind.ScientificLiteralToken or SyntaxKind.DateLiteralToken or SyntaxKind.StringLiteralToken;
 
+    /// <summary>Returns <c>true</c> for bare, single-quoted, or bracketed identifier tokens.</summary>
+    public static bool IsIdentifier(SyntaxKind kind) => kind is
+        SyntaxKind.IdentifierToken or SyntaxKind.QuotedIdentifierToken or SyntaxKind.BracketedIdentifierToken;
+
     public static bool IsTrivia(SyntaxKind kind) => SyntaxKindFacts.IsTriviaKind(kind);
 
+    /// <summary>Returns <c>true</c> for single-line (<c>//</c>, <c>--</c>, <c>///</c>) and delimited (<c>/* */</c>) comment trivia.</summary>
+    public static bool IsCommentTrivia(SyntaxKind kind) => kind is
+        SyntaxKind.SlashSlashCommentTrivia or SyntaxKind.DashDashCommentTrivia or
+        SyntaxKind.DocumentationCommentTrivia or SyntaxKind.DelimitedCommentTrivia;
+
     public static bool IsBinaryOperator(SyntaxKind kind) => GetBinaryOperatorPrecedence(kind) != 0;
+
+    /// <summary>Returns <c>true</c> for DAX prefix unary operators (<c>+</c>, <c>-</c>, <c>NOT</c>, <c>@</c>).</summary>
+    public static bool IsPrefixUnaryOperator(SyntaxKind kind) => kind is
+        SyntaxKind.PlusToken or SyntaxKind.MinusToken or SyntaxKind.NotKeyword or SyntaxKind.AtToken;
+
+    /// <summary>Returns <c>true</c> for right-associative binary operators (<c>^</c>).</summary>
+    public static bool IsRightAssociative(SyntaxKind kind) => kind == SyntaxKind.CaretToken;
 
     /// <summary>Operator precedence level 2-10 (lower binds tighter), or 0 if not a binary operator.</summary>
     public static int GetBinaryOperatorPrecedence(SyntaxKind kind) => kind switch
@@ -88,5 +104,26 @@ public static class DaxSyntaxFacts
         for (var i = 1; i < text.Length; i++)
             if (!CharInfo.IsIdentifierPart(text[i])) return false;
         return Scanner.ClassifyKeyword(text.AsSpan()) == DaxTokenKind.IdentifierToken;
+    }
+
+    /// <summary>Wraps a DAX table name in single quotes, doubling any embedded single quote (<c>'</c> -> <c>''</c>).</summary>
+    public static string QuoteTableName(string name)
+    {
+        if (name is null) throw new ArgumentNullException(nameof(name));
+        return $"'{name.Replace("'", "''", StringComparison.Ordinal)}'";
+    }
+
+    /// <summary>Wraps a DAX column or measure name in square brackets, doubling any embedded closing bracket (<c>]</c> -> <c>]]</c>).</summary>
+    public static string QuoteBracketedName(string name)
+    {
+        if (name is null) throw new ArgumentNullException(nameof(name));
+        return $"[{name.Replace("]", "]]", StringComparison.Ordinal)}]";
+    }
+
+    /// <summary>Wraps a DAX string literal in double quotes, doubling any embedded double quote (<c>"</c> -> <c>""</c>).</summary>
+    public static string QuoteStringLiteral(string value)
+    {
+        if (value is null) throw new ArgumentNullException(nameof(value));
+        return $"\"{value.Replace("\"", "\"\"", StringComparison.Ordinal)}\"";
     }
 }

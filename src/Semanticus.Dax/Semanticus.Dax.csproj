@@ -19,7 +19,7 @@
 
     <!-- NuGet package metadata -->
     <PackageId>Semanticus.Dax</PackageId>
-    <Version>0.7.0</Version>
+    <Version>0.8.0</Version>
     <Authors>Kane Snyder</Authors>
     <Description>Standalone, zero-dependency MIT C# DAX lexer and full-fidelity lossless red/green syntax parser for .NET 8 and .NET 10.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

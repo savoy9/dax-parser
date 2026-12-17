@@ -26,7 +26,7 @@ internal static class Program
         if (args.Length is < 1 or > 2)
         {
             Console.Error.WriteLine("usage: Semanticus.DaxDeepProbe <probe> [terms]");
-            Console.Error.WriteLine("probes: power, descendant-nodes, descendant-nodes-and-tokens, descendant-tokens, descendant-trivia, first-token, last-token, structured-trivia, visitor, walker, rewriter, render");
+            Console.Error.WriteLine("probes: power, descendant-nodes, descendant-nodes-and-tokens, descendant-tokens, descendant-trivia, find-token, first-token, last-token, token-walk-next-prev, structured-trivia, visitor, walker, rewriter, render");
             return 64;
         }
 
@@ -43,6 +43,7 @@ internal static class Program
             case "find-token": return FindTokenProbe(terms);
             case "first-token": return FirstToken(terms);
             case "last-token": return LastToken(terms);
+            case "token-walk-next-prev": return TokenWalkNextPrev(terms);
             case "structured-trivia": return StructuredTrivia(terms);
             case "visitor": return Visitor(terms);
             case "void-visitor": return VoidVisitor(terms);
@@ -142,6 +143,29 @@ internal static class Program
         var (tree, _) = PlusChain(terms);
         var token = tree.Root.GetLastToken();
         Console.WriteLine($"last-token terms={terms} kind={token.Kind} span={token.Span.Start}");
+        return 0;
+    }
+
+    private static int TokenWalkNextPrev(int terms)
+    {
+        var (tree, _) = PlusChain(terms);
+        var expected = 2 * terms - 1;
+
+        var forwardCount = 0;
+        for (var tok = tree.Root.GetFirstToken(); tok.Kind != SyntaxKind.None; tok = tok.GetNextToken())
+            forwardCount++;
+
+        if (forwardCount != expected)
+            return Fail($"token-walk-next-prev: forward walked {forwardCount} tokens, expected {expected}");
+
+        var backwardCount = 0;
+        for (var tok = tree.Root.GetLastToken(); tok.Kind != SyntaxKind.None; tok = tok.GetPreviousToken())
+            backwardCount++;
+
+        if (backwardCount != expected)
+            return Fail($"token-walk-next-prev: backward walked {backwardCount} tokens, expected {expected}");
+
+        Console.WriteLine($"token-walk-next-prev terms={terms} forward={forwardCount} backward={backwardCount}");
         return 0;
     }
 
