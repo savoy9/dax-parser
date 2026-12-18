@@ -178,7 +178,7 @@ internal sealed partial class Parser
         }
     }
 
-    private GreenSyntaxNode ParseDefinitionTargetName(bool allowQualified, SyntaxKind definitionKind = SyntaxKind.None)
+    private GreenSyntaxNode ParseDefinitionTargetName(bool allowQualified, SyntaxKind definitionKind)
     {
         var kind = CurrentKind;
 
@@ -209,7 +209,8 @@ internal sealed partial class Parser
 
     private bool AllowsTotalTarget(SyntaxKind definitionKind) => definitionKind switch
     {
-        SyntaxKind.FunctionDefinition or SyntaxKind.TableDefinition or SyntaxKind.MParameterDefinition => true,
+        SyntaxKind.FunctionDefinition or SyntaxKind.TableDefinition or SyntaxKind.MParameterDefinition or
+            SyntaxKind.FormulaDefinitionCompilationUnit => true,
         SyntaxKind.MeasureDefinition or SyntaxKind.ColumnDefinition => PeekKind(1) == SyntaxKind.BracketedIdentifierToken,
         _ => false
     };

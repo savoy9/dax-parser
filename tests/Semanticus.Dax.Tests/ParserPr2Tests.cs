@@ -556,6 +556,9 @@ public class ParserPr2Tests
     [InlineData("TABLE 'Date' = CALENDARAUTO()", SyntaxKind.TableKeyword, typeof(QuotedNameSyntax))]
     [InlineData("TABLE Dates = CALENDAR(dt\"2020-01-01\", dt\"2025-12-31\")", SyntaxKind.TableKeyword, typeof(IdentifierNameSyntax))]
     [InlineData("MEASURE [Total] = 1 + 2", SyntaxKind.MeasureKeyword, typeof(BracketedNameSyntax))]
+    [InlineData("TABLE Total = { 2 }", SyntaxKind.TableKeyword, typeof(IdentifierNameSyntax))]
+    [InlineData("MEASURE Total[Foo] = 3", SyntaxKind.MeasureKeyword, typeof(QualifiedNameSyntax))]
+    [InlineData("COLUMN Total[Foo] = 3", SyntaxKind.ColumnKeyword, typeof(QualifiedNameSyntax))]
     public void FormulaDefinition_explicit_keyword_forms(string source, SyntaxKind expectedKeyword, Type expectedTargetType)
     {
         var tree = DaxSyntaxTree.ParseFormulaDefinition(source);
@@ -575,6 +578,8 @@ public class ParserPr2Tests
     [InlineData("[Total Sales] = SUM(Sales[Amount])", typeof(BracketedNameSyntax))]
     [InlineData("'My Table' = { 1, 2, 3 }", typeof(QuotedNameSyntax))]
     [InlineData("CalcTable = VALUES(Sales[Region])", typeof(IdentifierNameSyntax))]
+    [InlineData("Total[Foo] = 3", typeof(QualifiedNameSyntax))]
+    [InlineData("Total = 1", typeof(IdentifierNameSyntax))]
     public void FormulaDefinition_implicit_target_without_keyword(string source, Type expectedTargetType)
     {
         var tree = DaxSyntaxTree.ParseFormulaDefinition(source);
@@ -586,6 +591,20 @@ public class ParserPr2Tests
         Assert.Equal(SyntaxKind.None, root.DefinitionKeyword.Kind);
         Assert.IsType(expectedTargetType, root.TargetName);
         Assert.Equal(SyntaxKind.EqualsToken, root.EqualsToken.Kind);
+    }
+
+    [Theory]
+    [InlineData("TABLE Group = { 2 }")]
+    [InlineData("MEASURE Group[Foo] = 3")]
+    [InlineData("COLUMN Group[Foo] = 3")]
+    [InlineData("Group[Foo] = 3")]
+    [InlineData("Group = 1")]
+    public void FormulaDefinition_group_remains_reserved(string source)
+    {
+        var tree = DaxSyntaxTree.ParseFormulaDefinition(source);
+        Assert.Contains(tree.GetDiagnostics(), d => d.Code == DaxParserDiagnosticCodes.KeywordNotPermittedAsName);
+        Assert.Equal(source, tree.Root.ToFullString());
+        AssertSpansTile(tree.Root, source);
     }
 
     [Fact]
