@@ -55,6 +55,86 @@ public readonly struct SyntaxTrivia : IEquatable<SyntaxTrivia>
 
     public override string ToString() => Text;
 
+    /// <summary>Creates a detached whitespace trivia item (reusing shared singletons for common spaces and tabs).</summary>
+    public static SyntaxTrivia Whitespace(string text)
+    {
+        if (string.IsNullOrEmpty(text)) throw new ArgumentException("Whitespace trivia text cannot be null or empty.", nameof(text));
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (!Lexing.CharInfo.IsHorizontalWhitespace(text[i]))
+                throw new ArgumentException($"Character U+{(int)text[i]:X4} at index {i} is not horizontal whitespace.", nameof(text));
+        }
+
+        var canonical = text switch
+        {
+            " " => " ",
+            "  " => "  ",
+            "    " => "    ",
+            "        " => "        ",
+            "            " => "            ",
+            "                " => "                ",
+            "\t" => "\t",
+            _ => text
+        };
+        return new SyntaxTrivia(GreenFactory.Trivia(DaxTriviaKind.WhitespaceTrivia, canonical), default, 0, null);
+    }
+
+    /// <summary>Creates a detached end-of-line trivia item (<c>\n</c>, <c>\r\n</c>, <c>\r</c>, <c>\u0085</c>, <c>\u2028</c>, or <c>\u2029</c>).</summary>
+    public static SyntaxTrivia EndOfLine(string text)
+    {
+        if (text is not ("\n" or "\r\n" or "\r" or "\u0085" or "\u2028" or "\u2029"))
+            throw new ArgumentException("End-of-line trivia must be a single valid line ending.", nameof(text));
+
+        var canonical = text switch
+        {
+            "\n" => "\n",
+            "\r\n" => "\r\n",
+            "\r" => "\r",
+            _ => text
+        };
+        return new SyntaxTrivia(GreenFactory.Trivia(DaxTriviaKind.EndOfLineTrivia, canonical), default, 0, null);
+    }
+
+    /// <summary>
+    /// Creates a detached comment trivia item from raw comment text (<c>///</c>, <c>//</c>, <c>--</c>, or <c>/* ... */</c>).
+    /// </summary>
+    public static SyntaxTrivia Comment(string text)
+    {
+        if (string.IsNullOrEmpty(text)) throw new ArgumentException("Comment trivia text cannot be null or empty.", nameof(text));
+
+        SyntaxKind kind;
+        if (text.StartsWith("///", StringComparison.Ordinal))
+            kind = SyntaxKind.DocumentationCommentTrivia;
+        else if (text.StartsWith("//", StringComparison.Ordinal))
+            kind = SyntaxKind.SlashSlashCommentTrivia;
+        else if (text.StartsWith("--", StringComparison.Ordinal))
+            kind = SyntaxKind.DashDashCommentTrivia;
+        else if (text.StartsWith("/*", StringComparison.Ordinal) && text.Length >= 4 && text.EndsWith("*/", StringComparison.Ordinal))
+            kind = SyntaxKind.DelimitedCommentTrivia;
+        else
+            throw new ArgumentException("Comment trivia must start with ///, //, --, or be a delimited /* ... */ comment.", nameof(text));
+
+        if (kind != SyntaxKind.DelimitedCommentTrivia)
+        {
+            for (var i = 0; i < text.Length; i++)
+            {
+                if (Lexing.CharInfo.IsLineEndingStart(text[i]))
+                    throw new ArgumentException("Single-line comment trivia cannot contain line endings.", nameof(text));
+            }
+        }
+
+        return new SyntaxTrivia(new GreenTrivia(kind, text), default, 0, null);
+    }
+
+    /// <summary>Creates a detached non-structured trivia item with the specified <paramref name="kind"/> and <paramref name="text"/>.</summary>
+    public static SyntaxTrivia Create(SyntaxKind kind, string text)
+    {
+        if (text is null) throw new ArgumentNullException(nameof(text));
+        if (!DaxSyntaxFacts.IsTrivia(kind) || kind == SyntaxKind.SkippedTokensTrivia)
+            throw new ArgumentException($"SyntaxKind.{kind} is not a non-structured trivia kind.", nameof(kind));
+        return new SyntaxTrivia(new GreenTrivia(kind, text), default, 0, null);
+    }
+
     public bool Equals(SyntaxTrivia other)
         => ReferenceEquals(Green, other.Green) && Token == other.Token && Position == other.Position;
 

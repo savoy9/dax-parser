@@ -56,6 +56,10 @@ public readonly struct SyntaxToken : IEquatable<SyntaxToken>
 
     public bool ContainsDiagnostics => Green?.ContainsDiagnostics ?? false;
 
+    public bool HasLeadingTrivia => Green is { LeadingTrivia.Count: > 0 };
+
+    public bool HasTrailingTrivia => Green is { TrailingTrivia.Count: > 0 };
+
     public SyntaxTriviaList LeadingTrivia
         => Green is null ? default : new SyntaxTriviaList(Green.LeadingTrivia, this, Position, _tree);
 
@@ -94,8 +98,20 @@ public readonly struct SyntaxToken : IEquatable<SyntaxToken>
     public SyntaxToken WithLeadingTrivia(IEnumerable<SyntaxTrivia> trivia)
         => Green is null ? this : new SyntaxToken(Green.WithTrivia(ToGreen(trivia), Green.TrailingTrivia), null, 0, _tree);
 
+    /// <summary>Returns a detached copy carrying the specified leading trivia items.</summary>
+    public SyntaxToken WithLeadingTrivia(params SyntaxTrivia[] trivia)
+        => WithLeadingTrivia((IEnumerable<SyntaxTrivia>)trivia);
+
     public SyntaxToken WithTrailingTrivia(IEnumerable<SyntaxTrivia> trivia)
         => Green is null ? this : new SyntaxToken(Green.WithTrivia(Green.LeadingTrivia, ToGreen(trivia)), null, 0, _tree);
+
+    /// <summary>Returns a detached copy carrying the specified trailing trivia items.</summary>
+    public SyntaxToken WithTrailingTrivia(params SyntaxTrivia[] trivia)
+        => WithTrailingTrivia((IEnumerable<SyntaxTrivia>)trivia);
+
+    /// <summary>Returns a detached copy with all leading and trailing trivia removed.</summary>
+    public SyntaxToken WithoutTrivia()
+        => Green is null ? this : new SyntaxToken(Green.WithTrivia(Array.Empty<GreenTrivia>(), Array.Empty<GreenTrivia>()), null, 0, _tree);
 
     /// <summary>
     /// Returns a detached copy with updated source text while preserving kind, leading trivia, and trailing trivia.

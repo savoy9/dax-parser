@@ -44,6 +44,26 @@ public readonly struct LinePositionSpan : IEquatable<LinePositionSpan>
     public override string ToString() => $"{Start}-{End}";
 }
 
+/// <summary>An immutable span replacement describing a single edit to a <see cref="DaxSourceText"/>.</summary>
+public readonly struct TextChange : IEquatable<TextChange>
+{
+    public TextChange(TextSpan span, string newText)
+    {
+        Span = span;
+        NewText = newText ?? throw new ArgumentNullException(nameof(newText));
+    }
+
+    public TextSpan Span { get; }
+    public string NewText { get; }
+
+    public bool Equals(TextChange other) => Span == other.Span && string.Equals(NewText, other.NewText, StringComparison.Ordinal);
+    public override bool Equals(object? obj) => obj is TextChange other && Equals(other);
+    public override int GetHashCode() => HashCode.Combine(Span, StringComparer.Ordinal.GetHashCode(NewText));
+    public static bool operator ==(TextChange a, TextChange b) => a.Equals(b);
+    public static bool operator !=(TextChange a, TextChange b) => !a.Equals(b);
+    public override string ToString() => $"{Span} -> \"{NewText}\"";
+}
+
 /// <summary>
 /// Immutable UTF-16 source buffer consumed by the lexer and parser.
 /// </summary>
@@ -91,6 +111,123 @@ public sealed class DaxSourceText
 
     /// <summary>Exact source slice for a span.</summary>
     public string ToString(TextSpan span) => _text.Substring(span.Start, span.Length);
+
+    /// <summary>
+    /// Returns a new <see cref="DaxSourceText"/> with one or more non-overlapping <see cref="TextChange"/> edits applied,
+    /// preserving <see cref="Path"/>. Edits may be supplied in any order.
+    /// </summary>
+    public DaxSourceText WithChanges(params TextChange[] changes)
+    {
+        if (changes is null) throw new ArgumentNullException(nameof(changes));
+        return WithChanges((IEnumerable<TextChange>)changes);
+    }
+
+    /// <summary>
+    /// Returns a new <see cref="DaxSourceText"/> with non-overlapping <see cref="TextChange"/> edits applied,
+    /// preserving <see cref="Path"/>. Edits may be supplied in any order.
+    /// </summary>
+    public DaxSourceText WithChanges(IEnumerable<TextChange> changes)
+    {
+        if (changes is null) throw new ArgumentNullException(nameof(changes));
+
+        var list = new List<(TextChange Change, int Order)>();
+        var order = 0;
+        foreach (var change in changes)
+        {
+            if (change.NewText is null)
+                throw new ArgumentException("A default TextChange with null NewText cannot be applied.", nameof(changes));
+            if (change.Span.End > _text.Length)
+                throw new ArgumentOutOfRangeException(nameof(changes), change.Span, $"Change span {change.Span} lies outside [0, {_text.Length}).");
+            list.Add((change, order++));
+        }
+
+        if (list.Count == 0) return this;
+
+        if (list.Count > 1)
+        {
+            list.Sort(static (a, b) =>
+            {
+                var cmp = a.Change.Span.Start.CompareTo(b.Change.Span.Start);
+                if (cmp != 0) return cmp;
+                cmp = a.Change.Span.End.CompareTo(b.Change.Span.End);
+                return cmp != 0 ? cmp : a.Order.CompareTo(b.Order);
+            });
+        }
+
+        long delta = 0;
+        var prevEnd = 0;
+        for (var i = 0; i < list.Count; i++)
+        {
+            var c = list[i].Change;
+            if (c.Span.Start < prevEnd)
+                throw new ArgumentException($"Overlapping text changes at {c.Span} (previous change ended at {prevEnd}).", nameof(changes));
+            delta += (long)c.NewText.Length - c.Span.Length;
+            prevEnd = c.Span.End;
+        }
+
+        var newLengthLong = _text.Length + delta;
+        if (newLengthLong > int.MaxValue)
+            throw new OutOfMemoryException("Resulting source text exceeds maximum string length.");
+
+        var updated = string.Create((int)newLengthLong, (Source: _text, Edits: list), static (dest, state) =>
+        {
+            var src = state.Source.AsSpan();
+            var edits = state.Edits;
+            var srcPos = 0;
+            var dstPos = 0;
+
+            for (var i = 0; i < edits.Count; i++)
+            {
+                var edit = edits[i].Change;
+                var unchanged = edit.Span.Start - srcPos;
+                if (unchanged > 0)
+                {
+                    src.Slice(srcPos, unchanged).CopyTo(dest.Slice(dstPos, unchanged));
+                    dstPos += unchanged;
+                }
+
+                if (edit.NewText.Length > 0)
+                {
+                    edit.NewText.AsSpan().CopyTo(dest.Slice(dstPos, edit.NewText.Length));
+                    dstPos += edit.NewText.Length;
+                }
+
+                srcPos = edit.Span.End;
+            }
+
+            var tail = src.Length - srcPos;
+            if (tail > 0)
+                src.Slice(srcPos, tail).CopyTo(dest.Slice(dstPos, tail));
+        });
+
+        return new DaxSourceText(updated, Path);
+    }
+
+    /// <summary>
+    /// Computes the minimal single <see cref="TextChange"/> that transforms this text into <paramref name="newText"/>
+    /// by trimming their common prefix and suffix.
+    /// </summary>
+    public TextChange GetTextChange(DaxSourceText newText)
+    {
+        if (newText is null) throw new ArgumentNullException(nameof(newText));
+        var oldSpan = _text.AsSpan();
+        var newSpan = newText._text.AsSpan();
+
+        var minLen = Math.Min(oldSpan.Length, newSpan.Length);
+        var prefix = 0;
+        while (prefix < minLen && oldSpan[prefix] == newSpan[prefix])
+            prefix++;
+
+        var maxSuffix = minLen - prefix;
+        var suffix = 0;
+        while (suffix < maxSuffix && oldSpan[oldSpan.Length - 1 - suffix] == newSpan[newSpan.Length - 1 - suffix])
+            suffix++;
+
+        var oldChangedLength = oldSpan.Length - prefix - suffix;
+        var newChangedLength = newSpan.Length - prefix - suffix;
+        var replacement = newChangedLength == 0 ? string.Empty : newText._text.Substring(prefix, newChangedLength);
+        return new TextChange(new TextSpan(prefix, oldChangedLength), replacement);
+    }
 
     public override string ToString() => _text;
 

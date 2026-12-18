@@ -105,6 +105,23 @@ public sealed class DaxSyntaxTree
     public DaxSyntaxTree WithChangedText(DaxSourceText newText, CancellationToken cancellationToken = default)
         => Parse(newText, Options, cancellationToken);
 
+    /// <summary>
+    /// Applies one or more non-overlapping <see cref="TextChange"/> edits to <see cref="Text"/> and returns a
+    /// reparsed syntax tree with the same <see cref="Options"/> (or this instance if no changes were provided).
+    /// </summary>
+    public DaxSyntaxTree WithChanges(params TextChange[] changes)
+        => WithChanges((IEnumerable<TextChange>)changes);
+
+    /// <summary>
+    /// Applies non-overlapping <see cref="TextChange"/> edits to <see cref="Text"/> and returns a
+    /// reparsed syntax tree with the same <see cref="Options"/> (or this instance if no changes were provided).
+    /// </summary>
+    public DaxSyntaxTree WithChanges(IEnumerable<TextChange> changes, CancellationToken cancellationToken = default)
+    {
+        var updated = Text.WithChanges(changes);
+        return ReferenceEquals(updated, Text) ? this : Parse(updated, Options, cancellationToken);
+    }
+
     // ---- source kind -> root family ----
 
     internal static DaxRootFamily GetRootFamily(DaxSourceKind kind) => kind switch
