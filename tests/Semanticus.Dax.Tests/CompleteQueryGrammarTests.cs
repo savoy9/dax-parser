@@ -169,6 +169,78 @@ public sealed class CompleteQueryGrammarTests
         Assert.Equal("total", Assert.IsType<IdentifierNameSyntax>(call.Name).Identifier.Text);
     }
 
+    [Theory]
+    [InlineData("Total[Key]", SyntaxKind.QualifiedName)]
+    [InlineData("Demo.Total(1)", SyntaxKind.CallExpression)]
+    [InlineData("Total", SyntaxKind.IdentifierName)]
+    [InlineData("Sales[Key]", SyntaxKind.QualifiedName)]
+    public void Visual_order_by_accepts_total_expressions(string expression, SyntaxKind kind)
+    {
+        var source = $"EVALUATE {{1}} WITH VISUAL SHAPE AXIS 0 GROUP [X] ORDER BY {expression} ASC";
+        var tree = DaxSyntaxTree.ParseQuery(source);
+        Assert.Empty(tree.GetDiagnostics());
+        Assert.Equal(source, tree.Root.ToFullString());
+        var eval = Assert.IsType<EvaluateStatementSyntax>(Assert.Single(tree.GetQueryRoot().Statements));
+        var item = Assert.Single(Assert.Single(eval.VisualShape!.Axes).OrderBy!.Items);
+        Assert.Equal(kind, item.Expression.Kind);
+        Assert.Equal(expression, item.Expression.ToString());
+        Assert.Equal("ASC", item.DirectionToken.Text);
+    }
+
+    [Fact]
+    public void Visual_densify_parses_a_final_total_expression()
+    {
+        const string source = "EVALUATE Total WITH VISUAL SHAPE AXIS 0 GROUP [A] DENSIFY Total[Col]";
+        var tree = DaxSyntaxTree.ParseQuery(source);
+        Assert.Empty(tree.GetDiagnostics());
+        Assert.Equal(source, tree.Root.ToFullString());
+        var eval = Assert.IsType<EvaluateStatementSyntax>(Assert.Single(tree.GetQueryRoot().Statements));
+        var column = eval.VisualShape!.Densify!.ColumnName;
+        Assert.IsType<QualifiedNameSyntax>(column);
+        Assert.Equal("Total[Col]", column.ToString());
+    }
+
+    [Theory]
+    [InlineData("Total[Col]", SyntaxKind.QualifiedName)]
+    [InlineData("Sales[A], Total[B]", SyntaxKind.QualifiedName)]
+    [InlineData("Total(1)", SyntaxKind.CallExpression)]
+    [InlineData("Total.X(1)", SyntaxKind.CallExpression)]
+    [InlineData("Demo.Total(1)", SyntaxKind.CallExpression)]
+    [InlineData("Demo.Total.X(1)", SyntaxKind.CallExpression)]
+    public void Visual_items_distinguish_total_names_from_total_clauses(string items, SyntaxKind lastKind)
+    {
+        var source = $"EVALUATE {{1}} WITH VISUAL SHAPE AXIS 0 GROUP {items} TOTAL Total[IsTotal]";
+        var tree = DaxSyntaxTree.ParseQuery(source);
+        Assert.Empty(tree.GetDiagnostics());
+        Assert.Equal(source, tree.Root.ToFullString());
+        var eval = Assert.IsType<EvaluateStatementSyntax>(Assert.Single(tree.GetQueryRoot().Statements));
+        var axis = Assert.Single(eval.VisualShape!.Axes);
+        var group = Assert.Single(axis.Groups);
+        Assert.Equal(items, string.Join(", ", group.Items.Select(item => item.ToString())));
+        Assert.Equal(lastKind, group.Items.Last().Kind);
+        var total = Assert.IsType<QualifiedNameSyntax>(Assert.Single(Assert.Single(axis.Totals).Items));
+        Assert.Equal("Total[IsTotal]", total.ToString());
+    }
+
+    [Theory]
+    [InlineData("Total", SyntaxKind.IdentifierName)]
+    [InlineData("Total + 1", SyntaxKind.BinaryExpression)]
+    [InlineData("Total[Col]", SyntaxKind.QualifiedName)]
+    public void Visual_group_allows_total_as_a_variable_and_return_value(string expression, SyntaxKind kind)
+    {
+        var source = $"EVALUATE {{ 1 }} WITH VISUAL SHAPE AXIS 0 GROUP VAR Total = 1 RETURN {expression}";
+        var tree = DaxSyntaxTree.ParseQuery(source);
+        Assert.Empty(tree.GetDiagnostics());
+        Assert.Equal(source, tree.Root.ToFullString());
+        var eval = Assert.IsType<EvaluateStatementSyntax>(Assert.Single(tree.GetQueryRoot().Statements));
+        var axis = Assert.Single(eval.VisualShape!.Axes);
+        var variable = Assert.IsType<VariableExpressionSyntax>(Assert.Single(Assert.Single(axis.Groups).Items));
+        Assert.Equal("Total", Assert.Single(variable.Declarations).Identifier.Text);
+        Assert.Equal(kind, variable.Return.Expression.Kind);
+        Assert.Equal(expression, variable.Return.Expression.ToString());
+        Assert.Empty(axis.Totals);
+    }
+
     [Fact]
     public void Missing_group_item_does_not_consume_the_visual_total_clause()
     {
@@ -323,6 +395,15 @@ public sealed class CompleteQueryGrammarTests
     }
 
     // ---- 3. DEFINE ENTITY ----
+
+    [Fact]
+    public void Total_is_not_an_entity_target()
+    {
+        const string source = "DEFINE ENTITY Total = { 1 } EVALUATE { 1 }";
+        var tree = DaxSyntaxTree.ParseQuery(source);
+        Assert.Contains(tree.GetDiagnostics(), d => d.Code == DaxParserDiagnosticCodes.DefinitionNameExpected);
+        Assert.Equal(source, tree.Root.ToFullString());
+    }
 
     [Fact]
     public void Define_Entity_parses_property_blocks_and_expressions_and_binds_cleanly()

@@ -98,6 +98,7 @@ public static class DaxSyntaxFacts
         _ => null
     };
 
+    /// <summary>Tests a bare name independently of its position. TOTAL can also introduce a visual shape clause.</summary>
     public static bool IsValidBareIdentifier(string text)
     {
         if (string.IsNullOrEmpty(text) || !CharInfo.IsIdentifierStart(text[0])) return false;

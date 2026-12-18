@@ -37,7 +37,7 @@ internal sealed partial class Parser : IDisposable
     private int _listDepth;
     private bool _inQuery;
     private bool _inDefineSection;
-    private bool _inVisualShape;
+    private VisualContext _visualContext;
 
     private Resync _resync = Resync.Root;
     private bool _suppressExpressionExpected;
@@ -186,6 +186,8 @@ internal sealed partial class Parser : IDisposable
         Advance();
     }
 
+    private enum VisualContext { None, Items, OrderBy }
+
     private enum Resync
     {
         Root,
@@ -231,6 +233,22 @@ internal sealed partial class Parser : IDisposable
         => CurrentKind == SyntaxKind.IdentifierToken &&
            CurrentText.Equals("BLANKS", StringComparison.OrdinalIgnoreCase);
 
+    private bool IsVisualClauseBoundary(SyntaxKind kind)
+    {
+        if (_visualContext == VisualContext.None) return false;
+        if (kind is SyntaxKind.AxisKeyword or SyntaxKind.DensifyKeyword || IsBlanksClauseStart()) return true;
+        if (_visualContext != VisualContext.Items) return false;
+        if (kind != SyntaxKind.TotalKeyword) return kind == SyntaxKind.GroupKeyword;
+
+        // At an item position, Total[Col] is a qualifier but TOTAL [Flag] starts the next clause.
+        return PeekKind(1) switch
+        {
+            SyntaxKind.OpenParenToken or SyntaxKind.DotToken => false,
+            SyntaxKind.BracketedIdentifierToken => CurrentSpan.End != _spans[_index + 1].Start,
+            _ => _resync != Resync.VarBlock
+        };
+    }
+
     private bool IsQueryTopLevelBoundary(SyntaxKind kind)
     {
         if (!_inQuery || _parenDepth != 0 || _braceDepth != 0) return false;
@@ -247,10 +265,7 @@ internal sealed partial class Parser : IDisposable
         if (_inDefineSection && (IsMParameterOrEntityStart() || IsDefinitionAnnotationStart()))
             return true;
 
-        if (_inVisualShape && (kind is SyntaxKind.AxisKeyword or SyntaxKind.GroupKeyword or SyntaxKind.TotalKeyword or SyntaxKind.DensifyKeyword || IsBlanksClauseStart()))
-            return true;
-
-        return false;
+        return IsVisualClauseBoundary(kind);
     }
 
     private bool AtResyncPoint()
@@ -296,7 +311,7 @@ internal sealed partial class Parser : IDisposable
                 kind is SyntaxKind.CommaToken or SyntaxKind.EvaluateKeyword or SyntaxKind.OrderKeyword
                     or SyntaxKind.StartKeyword or SyntaxKind.DefineKeyword ||
                 (kind == SyntaxKind.WithKeyword && PeekKind(1) == SyntaxKind.VisualKeyword) ||
-                (_inVisualShape && (kind is SyntaxKind.AxisKeyword or SyntaxKind.GroupKeyword or SyntaxKind.TotalKeyword or SyntaxKind.DensifyKeyword || IsBlanksClauseStart())),
+                IsVisualClauseBoundary(kind),
 
             Resync.VisualShape =>
                 kind is SyntaxKind.AxisKeyword or SyntaxKind.GroupKeyword or SyntaxKind.TotalKeyword

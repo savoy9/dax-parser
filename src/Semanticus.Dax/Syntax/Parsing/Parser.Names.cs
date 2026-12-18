@@ -6,10 +6,10 @@ namespace Semanticus.Dax.Syntax.Parsing;
 internal sealed partial class Parser
 {
     // TOTAL keeps its lexical kind even when used as a name rather than a visual clause.
-    private bool IsBareIdentifier(SyntaxKind kind)
-        => kind == SyntaxKind.IdentifierToken || (kind == SyntaxKind.TotalKeyword && !IsQueryTopLevelBoundary(kind));
+    private static bool IsBareIdentifier(SyntaxKind kind)
+        => kind is SyntaxKind.IdentifierToken or SyntaxKind.TotalKeyword;
 
-    private bool IsNamePart(SyntaxKind kind)
+    private static bool IsNamePart(SyntaxKind kind)
         => IsBareIdentifier(kind) || kind is SyntaxKind.QuotedIdentifierToken or SyntaxKind.BracketedIdentifierToken or SyntaxKind.DotToken;
 
     private GreenToken? TryParseDeclarationName(string keywordDiagnostic)
@@ -89,7 +89,9 @@ internal sealed partial class Parser
             while (CurrentKind == SyntaxKind.DotToken)
             {
                 scratch.Add(Eat());
-                scratch.Add(GreenFactory.Node(SyntaxKind.IdentifierName, IsBareIdentifier(CurrentKind)
+                var isSegment = CurrentKind == SyntaxKind.IdentifierToken ||
+                    (CurrentKind == SyntaxKind.TotalKeyword && !IsQueryTopLevelBoundary(CurrentKind));
+                scratch.Add(GreenFactory.Node(SyntaxKind.IdentifierName, isSegment
                     ? Eat()
                     : InsertMissingToken(SyntaxKind.IdentifierToken, DaxParserDiagnosticCodes.EmptyDottedSegment)));
             }

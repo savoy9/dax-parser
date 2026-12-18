@@ -317,9 +317,8 @@ internal sealed partial class Parser
     private GreenSyntaxNode ParseVisualShapeClause(bool insideEvaluate)
     {
         var savedResync = _resync;
-        var savedInVisualShape = _inVisualShape;
+        var savedVisualContext = _visualContext;
         _resync = Resync.VisualShape;
-        _inVisualShape = true;
         try
         {
             var withKeyword = Eat();
@@ -342,6 +341,8 @@ internal sealed partial class Parser
 
                     if (kind == SyntaxKind.DensifyKeyword)
                     {
+                        _visualContext = VisualContext.None;
+                        _resync = Resync.QueryStatement;
                         densify = ParseVisualDensifyClause();
                         break;
                     }
@@ -366,13 +367,14 @@ internal sealed partial class Parser
         }
         finally
         {
-            _inVisualShape = savedInVisualShape;
+            _visualContext = savedVisualContext;
             _resync = savedResync;
         }
     }
 
     private GreenSyntaxNode ParseVisualAxisClause()
     {
+        _visualContext = VisualContext.Items;
         var axisKeyword = Eat();
         var axisId = ParseVisualAxisId();
         var scratch = Scratch;
@@ -397,6 +399,7 @@ internal sealed partial class Parser
             throw;
         }
 
+        _visualContext = VisualContext.OrderBy;
         GreenSyntaxNode? orderBy = CurrentKind == SyntaxKind.OrderKeyword ? ParseOrderByClause() : null;
 
         GreenToken? blanksToken = null;

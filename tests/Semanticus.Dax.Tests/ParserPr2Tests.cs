@@ -594,6 +594,16 @@ public class ParserPr2Tests
     }
 
     [Theory]
+    [InlineData("MEASURE Total = 3")]
+    [InlineData("COLUMN Total = 3")]
+    public void FormulaDefinition_total_qualifier_needs_a_bracketed_name(string source)
+    {
+        var tree = DaxSyntaxTree.ParseFormulaDefinition(source);
+        Assert.Contains(tree.GetDiagnostics(), d => d.Code == DaxParserDiagnosticCodes.DefinitionNameExpected);
+        Assert.Equal(source, tree.Root.ToFullString());
+    }
+
+    [Theory]
     [InlineData("TABLE Group = { 2 }")]
     [InlineData("MEASURE Group[Foo] = 3")]
     [InlineData("COLUMN Group[Foo] = 3")]
