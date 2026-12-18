@@ -26,6 +26,7 @@ jobs:
       - name: Call the Native AOT shared library from Python
         run: |
           dotnet publish tools/dax-deep-probe/Semanticus.DaxDeepProbe -c Release -f net10.0 -r linux-x64 \
+            --artifacts-path "$RUNNER_TEMP/deep-lib-artifacts" \
             -p:PublishAot=true -p:NativeLib=Shared -warnaserror -o "$RUNNER_TEMP/deep-lib"
           ulimit -s 1024
           python3 - "$RUNNER_TEMP/deep-lib/Semanticus.DaxDeepProbe.so" <<'PY'

@@ -51,7 +51,7 @@ Console.WriteLine(string.Join(", ", functions));
 ## What is included
 
 - **Zero runtime dependencies:** Pure .NET BCL only (`net8.0` and `net10.0`). No TOM, ANTLR, or Power BI client libraries required.
-- **AOT and trimming:** Both target assemblies declare `IsAotCompatible=True` and `IsTrimmable=True`. The .NET 10 Linux x64 probe publishes with zero trim or AOT warnings as a fully trimmed app, a Native AOT executable, and a Native AOT shared library (`NativeLib=Shared`) called from Python via `ctypes`.
+- **AOT and trimming:** Both target assemblies declare `IsAotCompatible=True` and `IsTrimmable=True`. CI publishes the .NET 10 Linux x64 probe as a Native AOT executable and shared library (`NativeLib=Shared`) with zero trim or AOT warnings. Python calls the shared library via `ctypes`.
 - **Full DAX grammar:** Expressions, `VAR`/`RETURN` blocks, table and row constructors, UDFs (with parameter type hints and defaults), and complete DAX queries (`DEFINE`, `MEASURE`, `COLUMN`, `TABLE`, `VAR`, `FUNCTION`, `MPARAMETER`, `ENTITY`, definition annotations, `EVALUATE`, `WITH VISUAL SHAPE`, `ORDER BY`, `START AT`).
 - **Roslyn-style API:** Immutable red/green tree with `DescendantNodes`, `DescendantTokens`, `Ancestors`, `FirstAncestorOrSelf<T>`, `FindToken`, `FindNode`, `GetNextToken`, `GetPreviousToken`, `DaxSyntaxFacts` quoting helpers, `DaxSyntaxVisitor`, `DaxSyntaxWalker`, and `DaxSyntaxRewriter`.
 - **Safe on huge inputs:** Configurable nesting depth, cancellation tokens, iterative `DescendantNodes`/`DescendantTokens`/`DescendantTrivia`/`FindToken` walks tested up to 200,000-term generated chains, and stack-safe `GetNextToken`/`GetPreviousToken`, `DaxSyntaxVisitor`, `DaxSyntaxWalker`, and `DaxSyntaxRewriter` tested up to 50,000 terms.
