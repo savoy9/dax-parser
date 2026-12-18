@@ -2,14 +2,14 @@
 
 Run command: `./eval.sh` (exits `0` on pass and prints a single-line JSON summary).
 
-CI also publishes `Semanticus.DaxDeepProbe` with .NET 10 Native AOT on Linux x64 and runs `rewriter 50000` with a 1 MiB stack. This checks the full output of identity and literal-only rewrites after trimming. It runs separately so `./eval.sh` does not require a native toolchain.
+CI also publishes `Semanticus.DaxDeepProbe` with .NET 10 Native AOT on Linux x64 as an executable and a shared library (`NativeLib=Shared`), with warnings treated as errors. Both parse 50,000 terms and check the full output of identity and literal-only rewrites on a 1 MiB stack. Python `ctypes` calls the shared library and also checks the walker's node and token counts. These steps run separately so `./eval.sh` does not require a native toolchain.
 
 ## 4 Human Checks
 
 1. **2-minute fresh start:** A developer clones the repo, runs `dotnet run --project samples/Quickstart`, and parses a real DAX measure with 100% lossless round-trip in under 2 minutes (target: under 15 seconds on a warm SDK).
 2. **Core job works fast and right:**
    - **Zero external dependencies:** `src/Semanticus.Dax/Semanticus.Dax.csproj` has `0` `<PackageReference>` and `0` `<ProjectReference>` items.
-   - **Clean Release build and NuGet pack:** `0` compiler errors, `0` compiler warnings, and a verified multi-target `.nupkg` (`lib/net8.0` + `lib/net10.0`, MIT, `0` dependencies).
+   - **Clean Release build and NuGet pack:** `0` build warnings or errors, including trim and AOT diagnostics, and a verified multi-target `.nupkg` (`lib/net8.0` + `lib/net10.0`, MIT, `0` dependencies). Tests check `IsAotCompatible=True` and `IsTrimmable=True` on each target assembly.
    - **Conformance and deep-formula tests:** 100% of active tests in `Semanticus.Dax.Tests` pass (`0` failures) across `net8.0` and `net10.0`, including lossless round-trip, full DAX query grammar (`WITH VISUAL SHAPE`, `MPARAMETER`, `ENTITY`, annotations), UDFs, fuzzing, out-of-process 200,000-term stack-safety probes, and self-checking test hygiene.
    - **Throughput, allocation, and round-trip benchmark:** `samples/Quickstart -- --bench` parses 12,000 real DAX expressions, UDFs, and queries with `100%` lossless round-trip and records `parses_per_sec`, `avg_us`, and deterministic `alloc_bytes_per_parse`.
 3. **Clear and pleasant to use:** Plain-English `README.md` with working copy-paste examples, clean diagnostic messages with spans, and zero leaked internal/monorepo references.

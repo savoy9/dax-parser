@@ -5,6 +5,7 @@
   -->
   <PropertyGroup>
     <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <IsAotCompatible>true</IsAotCompatible>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -31,6 +32,9 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- The .NET 8 linker targets emit IsTrimmable but not IsAotCompatible. -->
+    <AssemblyMetadata Include="IsAotCompatible" Value="True"
+                      Condition="'$(TargetFramework)' == 'net8.0' and '$(IsAotCompatible)' == 'true'" />
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 
