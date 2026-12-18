@@ -229,9 +229,9 @@ internal sealed partial class Parser : IDisposable
         return IsContextualKeyword("ENTITY") && DaxSyntaxFacts.IsIdentifier(PeekKind(1));
     }
 
-    private bool IsBlanksClauseStart()
-        => CurrentKind == SyntaxKind.IdentifierToken &&
-           CurrentText.Equals("BLANKS", StringComparison.OrdinalIgnoreCase);
+    private bool IsBlanksClauseStart(int offset = 0)
+        => PeekKind(offset) == SyntaxKind.IdentifierToken &&
+           _tokens[_index + offset].Text.Equals("BLANKS", StringComparison.OrdinalIgnoreCase);
 
     private bool IsVisualClauseBoundary(SyntaxKind kind)
     {
@@ -240,12 +240,14 @@ internal sealed partial class Parser : IDisposable
         if (_visualContext != VisualContext.Items) return false;
         if (kind != SyntaxKind.TotalKeyword) return kind == SyntaxKind.GroupKeyword;
 
-        // At an item position, Total[Col] is a qualifier but TOTAL [Flag] starts the next clause.
-        return PeekKind(1) switch
+        // A new item starts a TOTAL clause; a continuation or terminator leaves Total as a name.
+        var next = PeekKind(1);
+        return next switch
         {
             SyntaxKind.OpenParenToken or SyntaxKind.DotToken => false,
             SyntaxKind.BracketedIdentifierToken => CurrentSpan.End != _spans[_index + 1].Start,
-            _ => _resync != Resync.VarBlock
+            SyntaxKind.IdentifierToken => !IsBlanksClauseStart(1),
+            _ => CanStartPrimary(next) || next is SyntaxKind.VarKeyword or SyntaxKind.AtToken
         };
     }
 

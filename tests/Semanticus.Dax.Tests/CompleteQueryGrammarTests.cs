@@ -241,6 +241,45 @@ public sealed class CompleteQueryGrammarTests
         Assert.Empty(axis.Totals);
     }
 
+    [Theory]
+    [InlineData("[X], Total, [Y]", "TOTAL [Flag]", SyntaxKind.IdentifierName)]
+    [InlineData("Total + 1", "TOTAL [Flag]", SyntaxKind.BinaryExpression)]
+    [InlineData("Total", "ORDER BY [X]", SyntaxKind.IdentifierName)]
+    [InlineData("Total", "TOTAL [Flag]", SyntaxKind.IdentifierName)]
+    [InlineData("Total", "BLANKS LAST", SyntaxKind.IdentifierName)]
+    public void Visual_group_keeps_bare_total_in_the_item_list(string items, string following, SyntaxKind kind)
+    {
+        var source = $"DEFINE VAR Total = 1 EVALUATE {{1}} WITH VISUAL SHAPE AXIS 0 GROUP {items} {following}";
+        var tree = DaxSyntaxTree.ParseQuery(source);
+        Assert.Empty(tree.GetDiagnostics());
+        Assert.Equal(source, tree.Root.ToFullString());
+        var eval = Assert.IsType<EvaluateStatementSyntax>(Assert.Single(tree.GetQueryRoot().Statements));
+        var axis = Assert.Single(eval.VisualShape!.Axes);
+        var group = Assert.Single(axis.Groups);
+        Assert.Equal(items.Split(", "), group.Items.Select(item => item.ToString()));
+        Assert.Equal(kind, Assert.Single(group.Items, item => item.Kind != SyntaxKind.BracketedName).Kind);
+        if (following == "TOTAL [Flag]")
+            Assert.Equal("[Flag]", Assert.Single(Assert.Single(axis.Totals).Items).ToString());
+        else
+            Assert.Empty(axis.Totals);
+    }
+
+    [Theory]
+    [InlineData("'Sales'[Flag]")]
+    [InlineData("Sales[Flag]")]
+    public void Missing_return_preserves_the_qualified_visual_total_and_order_by(string flag)
+    {
+        var source = $"EVALUATE {{1}} WITH VISUAL SHAPE AXIS 0 GROUP VAR x = 1 TOTAL {flag} ORDER BY [X]";
+        var tree = DaxSyntaxTree.ParseQuery(source);
+        Assert.Equal(DaxParserDiagnosticCodes.ReturnExpected, Assert.Single(tree.GetDiagnostics()).Code);
+        Assert.Equal(source, tree.Root.ToFullString());
+        var eval = Assert.IsType<EvaluateStatementSyntax>(Assert.Single(tree.GetQueryRoot().Statements));
+        var axis = Assert.Single(eval.VisualShape!.Axes);
+        var total = Assert.IsType<QualifiedNameSyntax>(Assert.Single(Assert.Single(axis.Totals).Items));
+        Assert.Equal(flag, total.ToString());
+        Assert.Equal("[X]", Assert.Single(axis.OrderBy!.Items).Expression.ToString());
+    }
+
     [Fact]
     public void Missing_group_item_does_not_consume_the_visual_total_clause()
     {
