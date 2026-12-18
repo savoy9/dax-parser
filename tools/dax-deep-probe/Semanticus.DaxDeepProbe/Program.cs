@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text;
 using Semanticus.Dax.Syntax;
 using Semanticus.Dax.Syntax.Green;
@@ -21,6 +22,12 @@ namespace Semanticus.DaxDeepProbe;
 /// </summary>
 internal static class Program
 {
+    [UnmanagedCallersOnly(EntryPoint = "dax_walk")]
+    private static int WalkFromNative(int terms) => Walker(terms);
+
+    [UnmanagedCallersOnly(EntryPoint = "dax_rewrite")]
+    private static int RewriteFromNative(int terms) => Rewriter(terms);
+
     private static int Main(string[] args)
     {
         if (args.Length is < 1 or > 2)
@@ -293,7 +300,9 @@ internal static class Program
         var walker = new CountingWalker();
         walker.Visit(tree.Root);
         Console.WriteLine($"walker terms={terms} nodes={walker.Nodes} tokens={walker.Tokens} trivia={walker.Trivia}");
-        return walker.Nodes > 0 ? 0 : Fail("walker: no nodes");
+        // N literals, N-1 binary nodes and one root; N-1 operators, N literals and EOF.
+        return walker.Nodes == 2 * terms && walker.Tokens == 2 * terms
+            ? 0 : Fail("walker: incomplete traversal");
     }
 
     private static int Rewriter(int terms)

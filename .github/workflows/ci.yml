@@ -23,3 +23,16 @@ jobs:
             -p:PublishAot=true -warnaserror -o "$RUNNER_TEMP/deep-probe"
           ulimit -s 1024
           "$RUNNER_TEMP/deep-probe/Semanticus.DaxDeepProbe" rewriter 50000
+      - name: Call the Native AOT shared library from Python
+        run: |
+          dotnet publish tools/dax-deep-probe/Semanticus.DaxDeepProbe -c Release -f net10.0 -r linux-x64 \
+            --artifacts-path "$RUNNER_TEMP/deep-lib-artifacts" \
+            -p:PublishAot=true -p:NativeLib=Shared -warnaserror -o "$RUNNER_TEMP/deep-lib"
+          ulimit -s 1024
+          python3 - "$RUNNER_TEMP/deep-lib/Semanticus.DaxDeepProbe.so" <<'PY'
+          import ctypes, sys
+          lib = ctypes.CDLL(sys.argv[1])
+          for probe in (lib.dax_walk, lib.dax_rewrite):
+              if probe(50_000) != 0:
+                  sys.exit(f"{probe.__name__} failed")
+          PY

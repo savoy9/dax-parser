@@ -13,7 +13,7 @@
     locate it by filename in their own output directory, so the gate is not a local-only convenience.
   -->
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
+    <OutputType Condition="'$(NativeLib)' != 'Shared'">Exe</OutputType>
     <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
