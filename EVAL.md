@@ -2,6 +2,8 @@
 
 Run command: `./eval.sh` (exits `0` on pass and prints a single-line JSON summary).
 
+CI also publishes `Semanticus.DaxDeepProbe` with .NET 10 Native AOT on Linux x64 and runs `rewriter 50000` with a 1 MiB stack. This checks the full output of identity and literal-only rewrites after trimming. It runs separately so `./eval.sh` does not require a native toolchain.
+
 ## 4 Human Checks
 
 1. **2-minute fresh start:** A developer clones the repo, runs `dotnet run --project samples/Quickstart`, and parses a real DAX measure with 100% lossless round-trip in under 2 minutes (target: under 15 seconds on a warm SDK).

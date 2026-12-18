@@ -42,6 +42,26 @@ public sealed class StackSafetyTests
     }
 
     [Fact]
+    public void Visit_override_sees_nested_binary_nodes_and_operands_in_order()
+    {
+        var expression = DaxSyntaxTree.ParseExpression("1+2+3").GetExpressionRoot().Expression;
+        var rewriter = new RecordingRewriter();
+
+        Assert.Same(expression, rewriter.Visit(expression));
+        Assert.Equal(new[] { "1+2+3", "1+2", "1", "2", "3" }, rewriter.Visited);
+    }
+
+    [Fact]
+    public void Binary_override_can_replace_a_nested_expression_before_its_parent_returns()
+    {
+        var expression = DaxSyntaxTree.ParseExpression("1+2+3+4").GetExpressionRoot().Expression;
+        var rewriter = new BinaryRewriter();
+
+        Assert.Equal("2+3+4", rewriter.Visit(expression)!.ToFullString());
+        Assert.Equal(new[] { "1+2+3+4", "1+2+3", "1+2" }, rewriter.Visited);
+    }
+
+    [Fact]
     public void Generic_visitor_throws_catchable_InsufficientExecutionStackException_on_extreme_recursion()
     {
         const int terms = 10_000;
@@ -118,6 +138,28 @@ public sealed class StackSafetyTests
     }
 
     private sealed class IdentityDeepRewriter : DaxSyntaxRewriter { }
+
+    private sealed class RecordingRewriter : DaxSyntaxRewriter
+    {
+        public List<string> Visited { get; } = new();
+
+        public override SyntaxNode? Visit(SyntaxNode? node)
+        {
+            if (node is not null) Visited.Add(node.ToFullString());
+            return base.Visit(node);
+        }
+    }
+
+    private sealed class BinaryRewriter : DaxSyntaxRewriter
+    {
+        public List<string> Visited { get; } = new();
+
+        public override SyntaxNode? VisitBinaryExpression(BinaryExpressionSyntax node)
+        {
+            Visited.Add(node.ToFullString());
+            return node.Left is LiteralExpressionSyntax ? node.Right : base.VisitBinaryExpression(node);
+        }
+    }
 
     private sealed class ReplaceLiteralRewriter(string from, string to) : DaxSyntaxRewriter
     {

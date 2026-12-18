@@ -298,12 +298,17 @@ internal static class Program
 
     private static int Rewriter(int terms)
     {
-        var (tree, source) = PlusChain(terms);
-        var rewritten = new IdentityRewriter().Visit(tree.Root);
-        if (rewritten is null) return Fail("rewriter: null result");
-        if (!string.Equals(source, rewritten.ToFullString(), StringComparison.Ordinal))
-            return Fail("rewriter: identity rewrite changed the text");
-        Console.WriteLine($"rewriter terms={terms} ok length={source.Length}");
+        var prefix = Chain("1 + ", terms - 1);
+        var source = prefix + "3";
+        var root = DaxSyntaxTree.ParseExpression(source).Root;
+        var same = new IdentityRewriter().Visit(root);
+        if (!ReferenceEquals(root, same) || same.ToFullString() != source)
+            return Fail("rewriter: identity rewrite changed the root or text");
+
+        var rewritten = new ReplaceLiteralRewriter().Visit(root);
+        if (rewritten?.ToFullString() != prefix + "99")
+            return Fail("rewriter: expected only the final literal to change");
+        Console.WriteLine($"rewriter terms={terms} identity and mutation ok");
         return 0;
     }
 
@@ -407,5 +412,11 @@ internal static class Program
 
     private sealed class IdentityRewriter : DaxSyntaxRewriter
     {
+    }
+
+    private sealed class ReplaceLiteralRewriter : DaxSyntaxRewriter
+    {
+        public override SyntaxNode? VisitLiteralExpression(LiteralExpressionSyntax node)
+            => node.Token.Text == "3" ? node.WithToken(node.Token.WithText("99")) : base.VisitLiteralExpression(node);
     }
 }
