@@ -242,10 +242,29 @@ public sealed class CompleteQueryGrammarTests
     }
 
     [Theory]
+    [InlineData("", "VAR a = 1 VAR b = Total VAR c = 2 RETURN a + b + c", 3)]
+    [InlineData("DEFINE VAR Total = 1 ", "VAR x = Total VAR y = x RETURN y", 2)]
+    public void Visual_total_initializer_does_not_split_consecutive_declarations(string prefix, string block, int count)
+    {
+        var source = $"{prefix}EVALUATE {{1}} WITH VISUAL SHAPE AXIS 0 GROUP {block} TOTAL [Flag]";
+        var tree = DaxSyntaxTree.ParseQuery(source);
+        Assert.Empty(tree.GetDiagnostics());
+        Assert.Equal(source, tree.Root.ToFullString());
+        var eval = Assert.IsType<EvaluateStatementSyntax>(Assert.Single(tree.GetQueryRoot().Statements));
+        var axis = Assert.Single(eval.VisualShape!.Axes);
+        var variable = Assert.IsType<VariableExpressionSyntax>(Assert.Single(Assert.Single(axis.Groups).Items));
+        Assert.Equal(count, variable.Declarations.Count);
+        var initializer = Assert.IsType<IdentifierNameSyntax>(variable.Declarations[^2].Initializer);
+        Assert.Equal("Total", initializer.Identifier.Text);
+        Assert.Equal("[Flag]", Assert.Single(Assert.Single(axis.Totals).Items).ToString());
+    }
+
+    [Theory]
     [InlineData("[X], Total, [Y]", "TOTAL [Flag]", SyntaxKind.IdentifierName)]
     [InlineData("Total + 1", "TOTAL [Flag]", SyntaxKind.BinaryExpression)]
     [InlineData("Total", "ORDER BY [X]", SyntaxKind.IdentifierName)]
     [InlineData("Total", "TOTAL [Flag]", SyntaxKind.IdentifierName)]
+    [InlineData("Total", "TOTAL Total[Flag]", SyntaxKind.IdentifierName)]
     [InlineData("Total", "BLANKS LAST", SyntaxKind.IdentifierName)]
     public void Visual_group_keeps_bare_total_in_the_item_list(string items, string following, SyntaxKind kind)
     {
@@ -258,25 +277,28 @@ public sealed class CompleteQueryGrammarTests
         var group = Assert.Single(axis.Groups);
         Assert.Equal(items.Split(", "), group.Items.Select(item => item.ToString()));
         Assert.Equal(kind, Assert.Single(group.Items, item => item.Kind != SyntaxKind.BracketedName).Kind);
-        if (following == "TOTAL [Flag]")
-            Assert.Equal("[Flag]", Assert.Single(Assert.Single(axis.Totals).Items).ToString());
+        if (following.StartsWith("TOTAL ", StringComparison.Ordinal))
+            Assert.Equal(following["TOTAL ".Length..], Assert.Single(Assert.Single(axis.Totals).Items).ToString());
         else
             Assert.Empty(axis.Totals);
     }
 
     [Theory]
-    [InlineData("'Sales'[Flag]")]
-    [InlineData("Sales[Flag]")]
-    public void Missing_return_preserves_the_qualified_visual_total_and_order_by(string flag)
+    [InlineData("'Sales'[Flag]", SyntaxKind.QualifiedName)]
+    [InlineData("Sales[Flag]", SyntaxKind.QualifiedName)]
+    [InlineData("Total[Flag]", SyntaxKind.QualifiedName)]
+    [InlineData("VAR y = 2 RETURN y", SyntaxKind.VariableExpression)]
+    public void Missing_return_preserves_the_visual_total_and_order_by(string item, SyntaxKind kind)
     {
-        var source = $"EVALUATE {{1}} WITH VISUAL SHAPE AXIS 0 GROUP VAR x = 1 TOTAL {flag} ORDER BY [X]";
+        var source = $"EVALUATE {{1}} WITH VISUAL SHAPE AXIS 0 GROUP VAR x = 1 TOTAL {item} ORDER BY [X]";
         var tree = DaxSyntaxTree.ParseQuery(source);
         Assert.Equal(DaxParserDiagnosticCodes.ReturnExpected, Assert.Single(tree.GetDiagnostics()).Code);
         Assert.Equal(source, tree.Root.ToFullString());
         var eval = Assert.IsType<EvaluateStatementSyntax>(Assert.Single(tree.GetQueryRoot().Statements));
         var axis = Assert.Single(eval.VisualShape!.Axes);
-        var total = Assert.IsType<QualifiedNameSyntax>(Assert.Single(Assert.Single(axis.Totals).Items));
-        Assert.Equal(flag, total.ToString());
+        var total = Assert.Single(Assert.Single(axis.Totals).Items);
+        Assert.Equal(kind, total.Kind);
+        Assert.Equal(item, total.ToString());
         Assert.Equal("[X]", Assert.Single(axis.OrderBy!.Items).Expression.ToString());
     }
 

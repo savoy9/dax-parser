@@ -247,7 +247,8 @@ internal sealed partial class Parser : IDisposable
             SyntaxKind.OpenParenToken or SyntaxKind.DotToken => false,
             SyntaxKind.BracketedIdentifierToken => CurrentSpan.End != _spans[_index + 1].Start,
             SyntaxKind.IdentifierToken => !IsBlanksClauseStart(1),
-            _ => CanStartPrimary(next) || next is SyntaxKind.VarKeyword or SyntaxKind.AtToken
+            SyntaxKind.VarKeyword => _resync != Resync.VarBlock,
+            _ => CanStartPrimary(next) || next == SyntaxKind.AtToken
         };
     }
 
@@ -289,6 +290,9 @@ internal sealed partial class Parser : IDisposable
 
             Resync.VarBlock =>
                 kind is SyntaxKind.VarKeyword or SyntaxKind.ReturnKeyword ||
+                // After a declaration, TOTAL can start a clause even if its item is also named Total.
+                (kind == SyntaxKind.TotalKeyword && _visualContext == VisualContext.Items &&
+                    _parenDepth == 0 && _braceDepth == 0) ||
                 (kind == SyntaxKind.CloseParenToken && _parenDepth > 0) ||
                 (kind == SyntaxKind.CloseBraceToken && _braceDepth > 0) ||
                 (kind == SyntaxKind.CommaToken && _listDepth > 0) ||
