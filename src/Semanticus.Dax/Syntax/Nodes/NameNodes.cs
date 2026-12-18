@@ -22,7 +22,7 @@ public sealed class IdentifierNameSyntax : NameSyntax
     {
         var green = RequiredGreen(identifier, nameof(identifier));
         var tree = syntaxTree ?? identifier.Tree ?? throw new ArgumentNullException(nameof(syntaxTree));
-        return (IdentifierNameSyntax)new GreenSyntaxNode(SyntaxKind.IdentifierName, green).CreateRed(null, 0, tree);
+        return (IdentifierNameSyntax)GreenSyntaxNode.Create(SyntaxKind.IdentifierName, green).CreateRed(null, 0, tree);
     }
 }
 
@@ -46,7 +46,7 @@ public sealed class QuotedNameSyntax : NameSyntax
     {
         var green = RequiredGreen(identifier, nameof(identifier));
         var tree = syntaxTree ?? identifier.Tree ?? throw new ArgumentNullException(nameof(syntaxTree));
-        return (QuotedNameSyntax)new GreenSyntaxNode(SyntaxKind.QuotedName, green).CreateRed(null, 0, tree);
+        return (QuotedNameSyntax)GreenSyntaxNode.Create(SyntaxKind.QuotedName, green).CreateRed(null, 0, tree);
     }
 }
 
@@ -70,7 +70,7 @@ public sealed class BracketedNameSyntax : NameSyntax
     {
         var green = RequiredGreen(identifier, nameof(identifier));
         var tree = syntaxTree ?? identifier.Tree ?? throw new ArgumentNullException(nameof(syntaxTree));
-        return (BracketedNameSyntax)new GreenSyntaxNode(SyntaxKind.BracketedName, green).CreateRed(null, 0, tree);
+        return (BracketedNameSyntax)GreenSyntaxNode.Create(SyntaxKind.BracketedName, green).CreateRed(null, 0, tree);
     }
 }
 

@@ -127,7 +127,7 @@ public readonly struct SyntaxToken : IEquatable<SyntaxToken>
         if (Green is null) return this;
         if (text is null) throw new ArgumentNullException(nameof(text));
 
-        var replacement = new GreenToken(
+        var replacement = GreenToken.Create(
             kind,
             text,
             valueText ?? text,

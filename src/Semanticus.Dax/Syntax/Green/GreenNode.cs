@@ -3,7 +3,7 @@ using System.Text;
 namespace Semanticus.Dax.Syntax.Green;
 
 [Flags]
-internal enum GreenFlags
+internal enum GreenFlags : byte
 {
     None = 0,
     Diagnostics = 1 << 0,
@@ -19,13 +19,15 @@ internal enum GreenFlags
 /// <summary>Positionless, immutable green tree element with precomputed width and aggregate flags.</summary>
 internal abstract class GreenNode
 {
+    private readonly ushort _kind;
+
     private protected GreenNode(SyntaxKind kind, IReadOnlyList<DaxDiagnostic>? diagnostics)
     {
-        Kind = kind;
+        _kind = (ushort)kind;
         Diagnostics = diagnostics is { Count: > 0 } ? diagnostics : null;
     }
 
-    internal SyntaxKind Kind { get; }
+    internal SyntaxKind Kind => (SyntaxKind)_kind;
     internal IReadOnlyList<DaxDiagnostic>? Diagnostics { get; }
     internal int FullWidth { get; private protected set; }
     internal GreenFlags Flags { get; private protected set; }

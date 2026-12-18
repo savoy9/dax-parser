@@ -702,6 +702,76 @@ internal sealed class Scanner
     {
         if (DaxToken.FixedTokenText(kind) is { } fixedText) return fixedText;
 
+        if (kind == DaxTokenKind.IntegerLiteralToken)
+        {
+            if (length == 1)
+            {
+                return src[start] switch
+                {
+                    '0' => "0", '1' => "1", '2' => "2", '3' => "3", '4' => "4",
+                    '5' => "5", '6' => "6", '7' => "7", '8' => "8", '9' => "9",
+                    _ => src.Substring(start, length)
+                };
+            }
+            if (length == 2 && src[start] == '1' && src[start + 1] == '0') return "10";
+            if (length == 3 && src[start] == '1' && src[start + 1] == '0' && src[start + 2] == '0') return "100";
+            return src.Substring(start, length);
+        }
+
+        if (kind == DaxTokenKind.IdentifierToken)
+        {
+            var span = src.AsSpan(start, length);
+            var interned = span switch
+            {
+                "IF" => "IF",
+                "OR" => "OR",
+                "AND" => "AND",
+                "SUM" => "SUM",
+                "ALL" => "ALL",
+                "MAX" => "MAX",
+                "MIN" => "MIN",
+                "ASC" => "ASC",
+                "VAL" => "VAL",
+                "ROW" => "ROW",
+                "DESC" => "DESC",
+                "EXPR" => "EXPR",
+                "SUMX" => "SUMX",
+                "TRUE" => "TRUE",
+                "ROWS" => "ROWS",
+                "BLANK" => "BLANK",
+                "COUNT" => "COUNT",
+                "FALSE" => "FALSE",
+                "INT64" => "INT64",
+                "DIVIDE" => "DIVIDE",
+                "FILTER" => "FILTER",
+                "VALUES" => "VALUES",
+                "SWITCH" => "SWITCH",
+                "DOUBLE" => "DOUBLE",
+                "STRING" => "STRING",
+                "SCALAR" => "SCALAR",
+                "ANYVAL" => "ANYVAL",
+                "TREATAS" => "TREATAS",
+                "RELATED" => "RELATED",
+                "AVERAGE" => "AVERAGE",
+                "BOOLEAN" => "BOOLEAN",
+                "DECIMAL" => "DECIMAL",
+                "COLUMNS" => "COLUMNS",
+                "DATETIME" => "DATETIME",
+                "CALCULATE" => "CALCULATE",
+                "COUNTROWS" => "COUNTROWS",
+                "SUMMARIZE" => "SUMMARIZE",
+                "ADDCOLUMNS" => "ADDCOLUMNS",
+                "KEEPFILTERS" => "KEEPFILTERS",
+                "DISTINCTCOUNT" => "DISTINCTCOUNT",
+                "REMOVEFILTERS" => "REMOVEFILTERS",
+                "SELECTEDVALUE" => "SELECTEDVALUE",
+                "SELECTCOLUMNS" => "SELECTCOLUMNS",
+                "SUMMARIZECOLUMNS" => "SUMMARIZECOLUMNS",
+                _ => null
+            };
+            return interned ?? src.Substring(start, length);
+        }
+
         var keyword = kind switch
         {
             DaxTokenKind.DefineKeyword => "DEFINE",

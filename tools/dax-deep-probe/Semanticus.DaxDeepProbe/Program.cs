@@ -209,9 +209,9 @@ internal static class Program
 
         GreenToken Nested(string text)
         {
-            var token = new GreenToken(SyntaxKind.IdentifierToken, text, text, leadingTrivia: new[] { ordinary });
+            var token = GreenToken.Create(SyntaxKind.IdentifierToken, text, text, leadingTrivia: new[] { ordinary });
             for (var i = 0; i < terms; i++)
-                token = new GreenToken(
+                token = GreenToken.Create(
                     SyntaxKind.IdentifierToken,
                     text,
                     text,
@@ -221,7 +221,7 @@ internal static class Program
 
         var leading = GreenFactory.SkippedTokensTrivia(new[] { Nested("L") });
         var trailing = GreenFactory.SkippedTokensTrivia(new[] { Nested("R") });
-        var surfaceGreen = new GreenToken(
+        var surfaceGreen = GreenToken.Create(
             SyntaxKind.IntegerLiteralToken,
             "S",
             "S",

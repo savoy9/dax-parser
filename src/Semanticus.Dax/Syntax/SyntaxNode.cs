@@ -761,7 +761,7 @@ public abstract class SyntaxNode
             : default;
 
     private protected TNode Detached<TNode>(params GreenNode?[] slots) where TNode : SyntaxNode
-        => (TNode)new GreenSyntaxNode(Kind, slots, Green.Diagnostics).CreateRed(null, 0, _tree);
+        => (TNode)GreenSyntaxNode.Create(Kind, slots, Green.Diagnostics).CreateRed(null, 0, _tree);
 
     private protected static GreenToken RequiredGreen(SyntaxToken token, string parameterName)
         => token.Green ?? throw new ArgumentException("A required token child cannot be a default SyntaxToken.", parameterName);

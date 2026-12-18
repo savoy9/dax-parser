@@ -247,29 +247,9 @@ public static class SyntaxNodeExtensions
     private static GreenSyntaxNode RebuildGreen(GreenSyntaxNode original, GreenNode?[] slots)
     {
         if (original.IsList)
-        {
-            if (original.Diagnostics is null)
-            {
-                return slots.Length switch
-                {
-                    0 => GreenSyntaxList.Empty,
-                    1 => new GreenSyntaxList(slots[0]),
-                    2 => new GreenSyntaxList(slots[0], slots[1]),
-                    3 => new GreenSyntaxList(slots[0], slots[1], slots[2]),
-                    _ => new GreenSyntaxList(slots, null)
-                };
-            }
-            return new GreenSyntaxList(slots, original.Diagnostics);
-        }
+            return GreenSyntaxList.Create(slots, original.Diagnostics);
 
-        return slots.Length switch
-        {
-            0 => new GreenSyntaxNode(original.Kind, original.Diagnostics),
-            1 => new GreenSyntaxNode(original.Kind, slots[0], original.Diagnostics),
-            2 => new GreenSyntaxNode(original.Kind, slots[0], slots[1], original.Diagnostics),
-            3 => new GreenSyntaxNode(original.Kind, slots[0], slots[1], slots[2], original.Diagnostics),
-            _ => new GreenSyntaxNode(original.Kind, slots, original.Diagnostics)
-        };
+        return GreenSyntaxNode.Create(original.Kind, slots, original.Diagnostics);
     }
 
     private static TRoot WrapRoot<TRoot>(TRoot originalRoot, GreenNode rebuilt) where TRoot : SyntaxNode
