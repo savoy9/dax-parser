@@ -62,24 +62,13 @@ internal sealed partial class Parser
 
     private GreenToken ParseVariableName()
     {
-        var kind = CurrentKind;
+        var identifier = TryParseDeclarationName(DaxParserDiagnosticCodes.KeywordNotPermittedAsVariableName);
+        if (identifier is not null) return identifier;
 
-        if (kind == SyntaxKind.IdentifierToken && PeekKind(1) != SyntaxKind.DotToken) return Eat();
-
-        if (DaxSyntaxFacts.IsKeyword(kind))
-        {
-            var span = CurrentSpan;
-            return (GreenToken)Eat().WithAdditionalDiagnostics(
-                Diagnostic(DaxParserDiagnosticCodes.KeywordNotPermittedAsVariableName, span));
-        }
-
-        if (kind is SyntaxKind.QuotedIdentifierToken or SyntaxKind.BracketedIdentifierToken or SyntaxKind.DotToken ||
-            (kind == SyntaxKind.IdentifierToken && PeekKind(1) == SyntaxKind.DotToken))
+        if (IsNamePart(CurrentKind))
         {
             var runStart = _index;
-            while (CurrentKind is SyntaxKind.QuotedIdentifierToken or SyntaxKind.BracketedIdentifierToken or
-                   SyntaxKind.DotToken or SyntaxKind.IdentifierToken)
-                SkipCurrent();
+            while (IsNamePart(CurrentKind)) SkipCurrent();
 
             return GreenFactory.MissingToken(
                 SyntaxKind.IdentifierToken,

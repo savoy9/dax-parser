@@ -37,7 +37,7 @@ internal sealed partial class Parser : IDisposable
     private int _listDepth;
     private bool _inQuery;
     private bool _inDefineSection;
-    private bool _inVisualShape;
+    private VisualContext _visualContext;
 
     private Resync _resync = Resync.Root;
     private bool _suppressExpressionExpected;
@@ -186,6 +186,8 @@ internal sealed partial class Parser : IDisposable
         Advance();
     }
 
+    private enum VisualContext { None, Items, OrderBy }
+
     private enum Resync
     {
         Root,
@@ -220,14 +222,35 @@ internal sealed partial class Parser : IDisposable
            IsDefinitionAnnotationKeyword(CurrentText);
 
     private bool IsMParameterOrEntityStart()
-        => CurrentKind == SyntaxKind.IdentifierToken &&
-           (CurrentText.Equals("MPARAMETER", StringComparison.OrdinalIgnoreCase) ||
-            CurrentText.Equals("ENTITY", StringComparison.OrdinalIgnoreCase)) &&
-           PeekKind(1) is SyntaxKind.IdentifierToken or SyntaxKind.QuotedIdentifierToken or SyntaxKind.BracketedIdentifierToken;
+    {
+        if (IsContextualKeyword("MPARAMETER"))
+            return DaxSyntaxFacts.IsIdentifier(PeekKind(1)) || PeekKind(1) == SyntaxKind.TotalKeyword;
 
-    private bool IsBlanksClauseStart()
-        => CurrentKind == SyntaxKind.IdentifierToken &&
-           CurrentText.Equals("BLANKS", StringComparison.OrdinalIgnoreCase);
+        return IsContextualKeyword("ENTITY") && DaxSyntaxFacts.IsIdentifier(PeekKind(1));
+    }
+
+    private bool IsBlanksClauseStart(int offset = 0)
+        => PeekKind(offset) == SyntaxKind.IdentifierToken &&
+           _tokens[_index + offset].Text.Equals("BLANKS", StringComparison.OrdinalIgnoreCase);
+
+    private bool IsVisualClauseBoundary(SyntaxKind kind)
+    {
+        if (_visualContext == VisualContext.None) return false;
+        if (kind is SyntaxKind.AxisKeyword or SyntaxKind.DensifyKeyword || IsBlanksClauseStart()) return true;
+        if (_visualContext != VisualContext.Items) return false;
+        if (kind != SyntaxKind.TotalKeyword) return kind == SyntaxKind.GroupKeyword;
+
+        // A new item starts a TOTAL clause; a continuation or terminator leaves Total as a name.
+        var next = PeekKind(1);
+        return next switch
+        {
+            SyntaxKind.OpenParenToken or SyntaxKind.DotToken => false,
+            SyntaxKind.BracketedIdentifierToken => CurrentSpan.End != _spans[_index + 1].Start,
+            SyntaxKind.IdentifierToken => !IsBlanksClauseStart(1),
+            SyntaxKind.VarKeyword => _resync != Resync.VarBlock,
+            _ => CanStartPrimary(next) || next == SyntaxKind.AtToken
+        };
+    }
 
     private bool IsQueryTopLevelBoundary(SyntaxKind kind)
     {
@@ -245,10 +268,7 @@ internal sealed partial class Parser : IDisposable
         if (_inDefineSection && (IsMParameterOrEntityStart() || IsDefinitionAnnotationStart()))
             return true;
 
-        if (_inVisualShape && (kind is SyntaxKind.AxisKeyword or SyntaxKind.GroupKeyword or SyntaxKind.TotalKeyword or SyntaxKind.DensifyKeyword || IsBlanksClauseStart()))
-            return true;
-
-        return false;
+        return IsVisualClauseBoundary(kind);
     }
 
     private bool AtResyncPoint()
@@ -270,6 +290,9 @@ internal sealed partial class Parser : IDisposable
 
             Resync.VarBlock =>
                 kind is SyntaxKind.VarKeyword or SyntaxKind.ReturnKeyword ||
+                // After a declaration, TOTAL can start a clause even if its item is also named Total.
+                (kind == SyntaxKind.TotalKeyword && _visualContext == VisualContext.Items &&
+                    _parenDepth == 0 && _braceDepth == 0) ||
                 (kind == SyntaxKind.CloseParenToken && _parenDepth > 0) ||
                 (kind == SyntaxKind.CloseBraceToken && _braceDepth > 0) ||
                 (kind == SyntaxKind.CommaToken && _listDepth > 0) ||
@@ -294,7 +317,7 @@ internal sealed partial class Parser : IDisposable
                 kind is SyntaxKind.CommaToken or SyntaxKind.EvaluateKeyword or SyntaxKind.OrderKeyword
                     or SyntaxKind.StartKeyword or SyntaxKind.DefineKeyword ||
                 (kind == SyntaxKind.WithKeyword && PeekKind(1) == SyntaxKind.VisualKeyword) ||
-                (_inVisualShape && (kind is SyntaxKind.AxisKeyword or SyntaxKind.GroupKeyword or SyntaxKind.TotalKeyword or SyntaxKind.DensifyKeyword || IsBlanksClauseStart())),
+                IsVisualClauseBoundary(kind),
 
             Resync.VisualShape =>
                 kind is SyntaxKind.AxisKeyword or SyntaxKind.GroupKeyword or SyntaxKind.TotalKeyword
@@ -412,7 +435,7 @@ internal sealed partial class Parser : IDisposable
     {
         var kind = CurrentKind;
         if (!DaxSyntaxFacts.IsKeyword(kind)) return false;
-        if (kind is SyntaxKind.VarKeyword or SyntaxKind.ReturnKeyword or SyntaxKind.NotKeyword) return false;
+        if (kind is SyntaxKind.VarKeyword or SyntaxKind.ReturnKeyword or SyntaxKind.NotKeyword or SyntaxKind.TotalKeyword) return false;
         if (IsQueryTopLevelBoundary(kind)) return false;
 
         SkipCurrentWithDiagnostic(DaxParserDiagnosticCodes.KeywordNotPermittedAsName, CurrentSpan);

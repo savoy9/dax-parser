@@ -128,7 +128,7 @@ internal sealed partial class Parser
     private GreenSyntaxNode ParseNamedDefinition(SyntaxKind kind, bool allowQualified)
     {
         var keyword = Eat();
-        var name = ParseDefinitionTargetName(allowQualified, allowDotted: false);
+        var name = ParseDefinitionTargetName(allowQualified, kind);
         var equals = Expect(SyntaxKind.EqualsToken, DaxParserDiagnosticCodes.DefinitionEqualsExpected);
         var expr = ParseExpression();
         var annotations = ParseDefinitionAnnotations();
@@ -147,7 +147,7 @@ internal sealed partial class Parser
     private GreenSyntaxNode ParseFunctionDefinition()
     {
         var keyword = Eat();
-        var name = ParseDefinitionTargetName(allowQualified: false, allowDotted: true);
+        var name = ParseDefinitionTargetName(allowQualified: false, definitionKind: SyntaxKind.FunctionDefinition);
         var equals = Expect(SyntaxKind.EqualsToken, DaxParserDiagnosticCodes.DefinitionEqualsExpected);
         var lambda = ParseLambda();
         var annotations = ParseDefinitionAnnotations();
@@ -178,7 +178,7 @@ internal sealed partial class Parser
         }
     }
 
-    private GreenSyntaxNode ParseDefinitionTargetName(bool allowQualified, bool allowDotted)
+    private GreenSyntaxNode ParseDefinitionTargetName(bool allowQualified, SyntaxKind definitionKind)
     {
         var kind = CurrentKind;
 
@@ -193,9 +193,9 @@ internal sealed partial class Parser
         if (kind == SyntaxKind.BracketedIdentifierToken)
             return GreenFactory.Node(SyntaxKind.BracketedName, Eat());
 
-        if (kind == SyntaxKind.IdentifierToken)
+        if (kind == SyntaxKind.IdentifierToken || (kind == SyntaxKind.TotalKeyword && AllowsTotalTarget(definitionKind)))
         {
-            if (allowDotted && PeekKind(1) == SyntaxKind.DotToken)
+            if (definitionKind == SyntaxKind.FunctionDefinition)
                 return ParseName(out _, out _);
 
             var ident = GreenFactory.Node(SyntaxKind.IdentifierName, Eat());
@@ -206,6 +206,14 @@ internal sealed partial class Parser
 
         return GreenFactory.Node(SyntaxKind.IdentifierName, InsertMissingToken(SyntaxKind.IdentifierToken, DaxParserDiagnosticCodes.DefinitionNameExpected));
     }
+
+    private bool AllowsTotalTarget(SyntaxKind definitionKind) => definitionKind switch
+    {
+        SyntaxKind.FunctionDefinition or SyntaxKind.TableDefinition or SyntaxKind.MParameterDefinition or
+            SyntaxKind.FormulaDefinitionCompilationUnit => true,
+        SyntaxKind.MeasureDefinition or SyntaxKind.ColumnDefinition => PeekKind(1) == SyntaxKind.BracketedIdentifierToken,
+        _ => false
+    };
 
     private GreenSyntaxNode ParseEvaluateStatement()
     {
@@ -309,9 +317,8 @@ internal sealed partial class Parser
     private GreenSyntaxNode ParseVisualShapeClause(bool insideEvaluate)
     {
         var savedResync = _resync;
-        var savedInVisualShape = _inVisualShape;
+        var savedVisualContext = _visualContext;
         _resync = Resync.VisualShape;
-        _inVisualShape = true;
         try
         {
             var withKeyword = Eat();
@@ -334,6 +341,8 @@ internal sealed partial class Parser
 
                     if (kind == SyntaxKind.DensifyKeyword)
                     {
+                        _visualContext = VisualContext.None;
+                        _resync = Resync.QueryStatement;
                         densify = ParseVisualDensifyClause();
                         break;
                     }
@@ -358,13 +367,14 @@ internal sealed partial class Parser
         }
         finally
         {
-            _inVisualShape = savedInVisualShape;
+            _visualContext = savedVisualContext;
             _resync = savedResync;
         }
     }
 
     private GreenSyntaxNode ParseVisualAxisClause()
     {
+        _visualContext = VisualContext.Items;
         var axisKeyword = Eat();
         var axisId = ParseVisualAxisId();
         var scratch = Scratch;
@@ -389,6 +399,7 @@ internal sealed partial class Parser
             throw;
         }
 
+        _visualContext = VisualContext.OrderBy;
         GreenSyntaxNode? orderBy = CurrentKind == SyntaxKind.OrderKeyword ? ParseOrderByClause() : null;
 
         GreenToken? blanksToken = null;

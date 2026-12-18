@@ -98,12 +98,13 @@ public static class DaxSyntaxFacts
         _ => null
     };
 
+    /// <summary>Tests a bare name independently of its position. TOTAL can also introduce a visual shape clause.</summary>
     public static bool IsValidBareIdentifier(string text)
     {
         if (string.IsNullOrEmpty(text) || !CharInfo.IsIdentifierStart(text[0])) return false;
         for (var i = 1; i < text.Length; i++)
             if (!CharInfo.IsIdentifierPart(text[i])) return false;
-        return Scanner.ClassifyKeyword(text.AsSpan()) == DaxTokenKind.IdentifierToken;
+        return Scanner.ClassifyKeyword(text.AsSpan()) is DaxTokenKind.IdentifierToken or DaxTokenKind.TotalKeyword;
     }
 
     /// <summary>Wraps a DAX table name in single quotes, doubling any embedded single quote (<c>'</c> -> <c>''</c>).</summary>

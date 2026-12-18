@@ -57,16 +57,22 @@ internal sealed partial class Parser
         GreenSyntaxNode? targetName = null;
         GreenToken? equalsToken = null;
 
-        if (CurrentKind is SyntaxKind.MeasureKeyword or SyntaxKind.ColumnKeyword or SyntaxKind.TableKeyword)
+        var definitionKind = CurrentKind switch
         {
-            var isTable = CurrentKind == SyntaxKind.TableKeyword;
+            SyntaxKind.MeasureKeyword => SyntaxKind.MeasureDefinition,
+            SyntaxKind.ColumnKeyword => SyntaxKind.ColumnDefinition,
+            SyntaxKind.TableKeyword => SyntaxKind.TableDefinition,
+            _ => SyntaxKind.None
+        };
+        if (definitionKind != SyntaxKind.None)
+        {
             defKeyword = Eat();
-            targetName = ParseDefinitionTargetName(allowQualified: !isTable, allowDotted: false);
+            targetName = ParseDefinitionTargetName(definitionKind != SyntaxKind.TableDefinition, definitionKind);
             equalsToken = Expect(SyntaxKind.EqualsToken, DaxParserDiagnosticCodes.DefinitionEqualsExpected);
         }
         else if (IsImplicitDefinitionHeader())
         {
-            targetName = ParseDefinitionTargetName(allowQualified: true, allowDotted: false);
+            targetName = ParseDefinitionTargetName(allowQualified: true, definitionKind: SyntaxKind.FormulaDefinitionCompilationUnit);
             equalsToken = Eat();
         }
         else if (CurrentKind == SyntaxKind.EqualsToken)
@@ -82,7 +88,7 @@ internal sealed partial class Parser
     private bool IsImplicitDefinitionHeader()
     {
         var k0 = CurrentKind;
-        if (k0 is SyntaxKind.IdentifierToken or SyntaxKind.QuotedIdentifierToken)
+        if (IsBareIdentifier(k0) || k0 == SyntaxKind.QuotedIdentifierToken)
         {
             if (PeekKind(1) == SyntaxKind.BracketedIdentifierToken && PeekKind(2) == SyntaxKind.EqualsToken) return true;
             if (PeekKind(1) == SyntaxKind.EqualsToken) return true;
