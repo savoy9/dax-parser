@@ -33,7 +33,7 @@ internal static class Program
         if (args.Length is < 1 or > 2)
         {
             Console.Error.WriteLine("usage: Semanticus.DaxDeepProbe <probe> [terms]");
-            Console.Error.WriteLine("probes: power, descendant-nodes, descendant-nodes-and-tokens, descendant-tokens, descendant-trivia, find-token, first-token, last-token, token-walk-next-prev, structured-trivia, visitor, walker, rewriter, render");
+            Console.Error.WriteLine("probes: power, descendant-nodes, descendant-nodes-and-tokens, descendant-tokens, descendant-trivia, find-token, first-token, last-token, token-walk-next-prev, replace-node, structured-trivia, visitor, walker, rewriter, render");
             return 64;
         }
 
@@ -51,6 +51,7 @@ internal static class Program
             case "first-token": return FirstToken(terms);
             case "last-token": return LastToken(terms);
             case "token-walk-next-prev": return TokenWalkNextPrev(terms);
+            case "replace-node": return ReplaceNodeProbe(terms);
             case "structured-trivia": return StructuredTrivia(terms);
             case "visitor": return Visitor(terms);
             case "void-visitor": return VoidVisitor(terms);
@@ -173,6 +174,28 @@ internal static class Program
             return Fail($"token-walk-next-prev: backward walked {backwardCount} tokens, expected {expected}");
 
         Console.WriteLine($"token-walk-next-prev terms={terms} forward={forwardCount} backward={backwardCount}");
+        return 0;
+    }
+
+    private static int ReplaceNodeProbe(int terms)
+    {
+        var prefix = Chain("1 + ", terms - 1);
+        var source = prefix + "3";
+        var root = DaxSyntaxTree.ParseExpression(source).GetExpressionRoot();
+
+        var deepestTok = root.GetFirstToken();
+        var deepestNode = (LiteralExpressionSyntax)deepestTok.Parent!;
+        var replacedDeepest = root.ReplaceNode(deepestNode, deepestNode.WithToken(deepestTok.WithText("7")));
+        var expectedDeepest = "7" + source.Substring(1);
+        if (!string.Equals(replacedDeepest.ToFullString(), expectedDeepest, StringComparison.Ordinal))
+            return Fail("replace-node: deepest leaf node replacement mismatch");
+
+        var lastTok = root.GetLastToken();
+        var replacedLast = root.ReplaceToken(lastTok, lastTok.WithText("99"));
+        if (!string.Equals(replacedLast.ToFullString(), prefix + "99", StringComparison.Ordinal))
+            return Fail("replace-node: last token replacement mismatch");
+
+        Console.WriteLine($"replace-node terms={terms} ok");
         return 0;
     }
 

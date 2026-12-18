@@ -1,0 +1,329 @@
+using System.Runtime.CompilerServices;
+using Semanticus.Dax.Syntax.Green;
+
+namespace Semanticus.Dax.Syntax;
+
+/// <summary>
+/// Roslyn-style immutable tree replacement helpers (<see cref="ReplaceNode{TRoot}"/>,
+/// <see cref="ReplaceNodes{TRoot, TNode}"/>, <see cref="ReplaceToken{TRoot}"/>, and
+/// <see cref="ReplaceTokens{TRoot}"/>). All operations run iteratively without recursion
+/// or reflection and preserve structural sharing across untouched subtrees.
+/// </summary>
+public static class SyntaxNodeExtensions
+{
+    /// <summary>
+    /// Returns a new tree rooted at a copy of <paramref name="root"/> with <paramref name="oldNode"/>
+    /// replaced by <paramref name="newNode"/>. Preserves untouched green subtrees and runs iteratively.
+    /// </summary>
+    public static TRoot ReplaceNode<TRoot>(this TRoot root, SyntaxNode oldNode, SyntaxNode newNode)
+        where TRoot : SyntaxNode
+    {
+        if (root is null) throw new ArgumentNullException(nameof(root));
+        if (oldNode is null) throw new ArgumentNullException(nameof(oldNode));
+        if (newNode is null) throw new ArgumentNullException(nameof(newNode));
+
+        var rootKey = new NodeKey(root.Green, root.Position);
+        var oldKey = new NodeKey(oldNode.Green, oldNode.Position);
+
+        if (oldKey.Equals(rootKey))
+        {
+            if (ReferenceEquals(oldNode.Green, newNode.Green)) return root;
+            return newNode as TRoot
+                ?? throw new ArgumentException(
+                    $"Replacement node of type '{newNode.GetType().Name}' cannot replace root of type '{typeof(TRoot).Name}'.",
+                    nameof(newNode));
+        }
+
+        var marked = new HashSet<NodeKey>();
+        if (!MarkAncestors(oldNode.Parent, rootKey, marked))
+            throw new ArgumentException("The node to replace is not part of this syntax tree.", nameof(oldNode));
+
+        if (ReferenceEquals(oldNode.Green, newNode.Green)) return root;
+
+        var targets = new Dictionary<NodeKey, SyntaxNode>(1) { [oldKey] = oldNode };
+        var rebuilt = RebuildIteratively(root, marked, targets, (_, _) => newNode, null, null);
+        return WrapRoot<TRoot>(root, rebuilt);
+    }
+
+    /// <summary>
+    /// Returns a new tree rooted at a copy of <paramref name="root"/> with every node in <paramref name="nodes"/>
+    /// replaced by the result of <paramref name="computeReplacementNode"/>. When replaced nodes are nested,
+    /// inner nodes are rewritten first and passed as the second argument (<c>rewrittenNode</c>) to the outer callback.
+    /// </summary>
+    public static TRoot ReplaceNodes<TRoot, TNode>(
+        this TRoot root,
+        IEnumerable<TNode> nodes,
+        Func<TNode, TNode, SyntaxNode> computeReplacementNode)
+        where TRoot : SyntaxNode
+        where TNode : SyntaxNode
+    {
+        if (root is null) throw new ArgumentNullException(nameof(root));
+        if (nodes is null) throw new ArgumentNullException(nameof(nodes));
+        if (computeReplacementNode is null) throw new ArgumentNullException(nameof(computeReplacementNode));
+
+        var rootKey = new NodeKey(root.Green, root.Position);
+        var marked = new HashSet<NodeKey>();
+        var targets = new Dictionary<NodeKey, SyntaxNode>();
+
+        foreach (var node in nodes)
+        {
+            if (node is null) throw new ArgumentException("Nodes sequence cannot contain a null element.", nameof(nodes));
+            var key = new NodeKey(node.Green, node.Position);
+            if (!key.Equals(rootKey) && !MarkAncestors(node.Parent, rootKey, marked))
+                throw new ArgumentException("One or more nodes to replace are not part of this syntax tree.", nameof(nodes));
+            targets[key] = node;
+        }
+
+        if (targets.Count == 0) return root;
+
+        var rebuilt = RebuildIteratively(
+            root,
+            marked,
+            targets,
+            (orig, rewritten) => computeReplacementNode((TNode)orig, (TNode)rewritten),
+            null,
+            null);
+        return WrapRoot<TRoot>(root, rebuilt);
+    }
+
+    /// <summary>
+    /// Returns a new tree rooted at a copy of <paramref name="root"/> with <paramref name="oldToken"/>
+    /// replaced by <paramref name="newToken"/>. Preserves untouched green subtrees and runs iteratively.
+    /// </summary>
+    public static TRoot ReplaceToken<TRoot>(this TRoot root, SyntaxToken oldToken, SyntaxToken newToken)
+        where TRoot : SyntaxNode
+    {
+        if (root is null) throw new ArgumentNullException(nameof(root));
+        if (oldToken.Green is null) throw new ArgumentException("A default SyntaxToken cannot be replaced.", nameof(oldToken));
+        if (newToken.Green is null) throw new ArgumentException("A default SyntaxToken cannot be used as a replacement.", nameof(newToken));
+
+        var rootKey = new NodeKey(root.Green, root.Position);
+        var marked = new HashSet<NodeKey>();
+        if (!MarkAncestors(oldToken.Parent, rootKey, marked))
+            throw new ArgumentException("The token to replace is not part of this syntax tree.", nameof(oldToken));
+
+        if (ReferenceEquals(oldToken.Green, newToken.Green)) return root;
+
+        var targets = new Dictionary<NodeKey, SyntaxToken>(1) { [new NodeKey(oldToken.Green, oldToken.Position)] = oldToken };
+        var rebuilt = RebuildIteratively(root, marked, null, null, targets, (_, _) => newToken);
+        return WrapRoot<TRoot>(root, rebuilt);
+    }
+
+    /// <summary>
+    /// Returns a new tree rooted at a copy of <paramref name="root"/> with every token in <paramref name="tokens"/>
+    /// replaced by the result of <paramref name="computeReplacementToken"/>. Runs iteratively without recursion.
+    /// </summary>
+    public static TRoot ReplaceTokens<TRoot>(
+        this TRoot root,
+        IEnumerable<SyntaxToken> tokens,
+        Func<SyntaxToken, SyntaxToken, SyntaxToken> computeReplacementToken)
+        where TRoot : SyntaxNode
+    {
+        if (root is null) throw new ArgumentNullException(nameof(root));
+        if (tokens is null) throw new ArgumentNullException(nameof(tokens));
+        if (computeReplacementToken is null) throw new ArgumentNullException(nameof(computeReplacementToken));
+
+        var rootKey = new NodeKey(root.Green, root.Position);
+        var marked = new HashSet<NodeKey>();
+        var targets = new Dictionary<NodeKey, SyntaxToken>();
+
+        foreach (var token in tokens)
+        {
+            if (token.Green is null) throw new ArgumentException("Tokens sequence cannot contain a default SyntaxToken.", nameof(tokens));
+            if (!MarkAncestors(token.Parent, rootKey, marked))
+                throw new ArgumentException("One or more tokens to replace are not part of this syntax tree.", nameof(tokens));
+            targets[new NodeKey(token.Green, token.Position)] = token;
+        }
+
+        if (targets.Count == 0) return root;
+
+        var rebuilt = RebuildIteratively(root, marked, null, null, targets, computeReplacementToken);
+        return WrapRoot<TRoot>(root, rebuilt);
+    }
+
+    private static bool MarkAncestors(SyntaxNode? parent, NodeKey rootKey, HashSet<NodeKey> marked)
+    {
+        var chain = new List<NodeKey>();
+        for (var current = parent; current is not null; current = current.Parent)
+        {
+            var key = new NodeKey(current.Green, current.Position);
+            if (marked.Contains(key))
+            {
+                for (var i = 0; i < chain.Count; i++) marked.Add(chain[i]);
+                return true;
+            }
+
+            chain.Add(key);
+            if (key.Equals(rootKey))
+            {
+                for (var i = 0; i < chain.Count; i++) marked.Add(chain[i]);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static GreenNode RebuildIteratively(
+        SyntaxNode root,
+        HashSet<NodeKey> marked,
+        Dictionary<NodeKey, SyntaxNode>? nodeTargets,
+        Func<SyntaxNode, SyntaxNode, SyntaxNode>? computeNode,
+        Dictionary<NodeKey, SyntaxToken>? tokenTargets,
+        Func<SyntaxToken, SyntaxToken, SyntaxToken>? computeToken)
+    {
+        var stack = new Stack<RebuildFrame>();
+        stack.Push(new RebuildFrame(root.Green, root.Position, parentSlot: -1));
+
+        while (true)
+        {
+            var frame = stack.Pop();
+
+            if (frame.NextSlot < frame.SlotCount)
+            {
+                var slotIndex = frame.NextSlot++;
+                var slot = frame.Green.GetSlot(slotIndex);
+                var slotPos = frame.ChildPosition;
+                if (slot is null)
+                {
+                    stack.Push(frame);
+                    continue;
+                }
+
+                frame.ChildPosition += slot.FullWidth;
+
+                if (slot is GreenToken token)
+                {
+                    if (tokenTargets is not null && tokenTargets.TryGetValue(new NodeKey(token, slotPos), out var origToken))
+                    {
+                        var replacement = computeToken!(origToken, origToken);
+                        if (replacement.Green is null)
+                            throw new InvalidOperationException("Replacement token callback returned a default SyntaxToken.");
+                        if (!ReferenceEquals(replacement.Green, token))
+                            frame.SetUpdatedSlot(slotIndex, replacement.Green);
+                    }
+                    stack.Push(frame);
+                    continue;
+                }
+
+                var childNode = (GreenSyntaxNode)slot;
+                var shouldDescend = childNode.IsList;
+                if (!shouldDescend)
+                {
+                    var key = new NodeKey(childNode, slotPos);
+                    shouldDescend = marked.Contains(key) || (nodeTargets is not null && nodeTargets.ContainsKey(key));
+                }
+
+                stack.Push(frame);
+                if (shouldDescend)
+                    stack.Push(new RebuildFrame(childNode, slotPos, parentSlot: slotIndex));
+                continue;
+            }
+
+            GreenNode resultGreen = frame.Changed ? RebuildGreen(frame.Green, frame.UpdatedSlots!) : frame.Green;
+
+            if (!frame.Green.IsList && nodeTargets is not null &&
+                nodeTargets.TryGetValue(new NodeKey(frame.Green, frame.Position), out var origNode))
+            {
+                var rewrittenNode = frame.Changed
+                    ? ((GreenSyntaxNode)resultGreen).CreateRed(null, 0, root.SyntaxTree)
+                    : origNode;
+                var replacement = computeNode!(origNode, rewrittenNode);
+                if (replacement is null)
+                    throw new InvalidOperationException("Replacement node callback returned null.");
+                resultGreen = replacement.Green;
+            }
+
+            if (stack.Count == 0)
+                return resultGreen;
+
+            var parent = stack.Pop();
+            if (!ReferenceEquals(resultGreen, parent.Green.GetSlot(frame.ParentSlot)))
+                parent.SetUpdatedSlot(frame.ParentSlot, resultGreen);
+            stack.Push(parent);
+        }
+    }
+
+    private static GreenSyntaxNode RebuildGreen(GreenSyntaxNode original, GreenNode?[] slots)
+    {
+        if (original.IsList)
+        {
+            if (original.Diagnostics is null)
+            {
+                return slots.Length switch
+                {
+                    0 => GreenSyntaxList.Empty,
+                    1 => new GreenSyntaxList(slots[0]),
+                    2 => new GreenSyntaxList(slots[0], slots[1]),
+                    3 => new GreenSyntaxList(slots[0], slots[1], slots[2]),
+                    _ => new GreenSyntaxList(slots, null)
+                };
+            }
+            return new GreenSyntaxList(slots, original.Diagnostics);
+        }
+
+        return slots.Length switch
+        {
+            0 => new GreenSyntaxNode(original.Kind, original.Diagnostics),
+            1 => new GreenSyntaxNode(original.Kind, slots[0], original.Diagnostics),
+            2 => new GreenSyntaxNode(original.Kind, slots[0], slots[1], original.Diagnostics),
+            3 => new GreenSyntaxNode(original.Kind, slots[0], slots[1], slots[2], original.Diagnostics),
+            _ => new GreenSyntaxNode(original.Kind, slots, original.Diagnostics)
+        };
+    }
+
+    private static TRoot WrapRoot<TRoot>(TRoot originalRoot, GreenNode rebuilt) where TRoot : SyntaxNode
+    {
+        if (ReferenceEquals(rebuilt, originalRoot.Green)) return originalRoot;
+        var red = ((GreenSyntaxNode)rebuilt).CreateRed(null, 0, originalRoot.SyntaxTree);
+        return red as TRoot
+            ?? throw new InvalidOperationException(
+                $"Rebuilt root of type '{red.GetType().Name}' is not assignable to '{typeof(TRoot).Name}'.");
+    }
+
+    private struct RebuildFrame
+    {
+        internal readonly GreenSyntaxNode Green;
+        internal readonly int Position;
+        internal readonly int SlotCount;
+        internal readonly int ParentSlot;
+        internal int NextSlot;
+        internal int ChildPosition;
+        internal GreenNode?[]? UpdatedSlots;
+        internal bool Changed;
+
+        internal RebuildFrame(GreenSyntaxNode green, int position, int parentSlot)
+        {
+            Green = green;
+            Position = position;
+            SlotCount = green.SlotCount;
+            ParentSlot = parentSlot;
+            NextSlot = 0;
+            ChildPosition = position;
+            UpdatedSlots = null;
+            Changed = false;
+        }
+
+        internal void SetUpdatedSlot(int index, GreenNode? value)
+        {
+            if (UpdatedSlots is null)
+            {
+                UpdatedSlots = new GreenNode?[SlotCount];
+                for (var i = 0; i < SlotCount; i++)
+                    UpdatedSlots[i] = Green.GetSlot(i);
+            }
+            UpdatedSlots[index] = value;
+            Changed = true;
+        }
+    }
+
+    private readonly struct NodeKey(GreenNode green, int position) : IEquatable<NodeKey>
+    {
+        private readonly GreenNode _green = green;
+        private readonly int _position = position;
+
+        public bool Equals(NodeKey other) => ReferenceEquals(_green, other._green) && _position == other._position;
+        public override bool Equals(object? obj) => obj is NodeKey other && Equals(other);
+        public override int GetHashCode() => HashCode.Combine(RuntimeHelpers.GetHashCode(_green), _position);
+    }
+}
