@@ -1,9 +1,13 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace Semanticus.Dax.Syntax;
 
 /// <summary>
 /// Syntax rewriter returning the original node when no child changed, preserving identity, trivia, and diagnostics.
-/// Flattens deep left-associative binary expression chains iteratively so large generated formulas never overflow the stack.
+/// Flattens deep left-associative binary expression chains unless a subclass overrides
+/// <see cref="VisitBinaryExpression"/> or <see cref="DaxSyntaxVisitor{TResult}.Visit"/> and needs every callback.
 /// </summary>
+[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicMethods)]
 public abstract class DaxSyntaxRewriter : DaxSyntaxVisitor<SyntaxNode?>
 {
     private readonly bool _visitIntoStructuredTrivia;
@@ -13,6 +17,7 @@ public abstract class DaxSyntaxRewriter : DaxSyntaxVisitor<SyntaxNode?>
     protected DaxSyntaxRewriter(bool visitIntoStructuredTrivia = false)
     {
         _visitIntoStructuredTrivia = visitIntoStructuredTrivia;
+        // PublicMethods keeps these override checks valid on the runtime type after trimming.
         var type = GetType();
         _canFlattenBinarySpine =
             type.GetMethod(nameof(VisitBinaryExpression))?.DeclaringType == typeof(DaxSyntaxRewriter) &&

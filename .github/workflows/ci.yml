@@ -17,3 +17,9 @@ jobs:
             10.0.x
       - name: Run eval.sh
         run: ./eval.sh
+      - name: Run deep rewriter probe under Native AOT
+        run: |
+          dotnet publish tools/dax-deep-probe/Semanticus.DaxDeepProbe -c Release -f net10.0 -r linux-x64 \
+            -p:PublishAot=true -warnaserror -o "$RUNNER_TEMP/deep-probe"
+          ulimit -s 1024
+          "$RUNNER_TEMP/deep-probe/Semanticus.DaxDeepProbe" rewriter 50000
