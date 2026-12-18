@@ -101,6 +101,7 @@ internal sealed partial class Parser
                     return GreenFactory.Node(SyntaxKind.LiteralExpression, Eat());
 
                 case SyntaxKind.IdentifierToken:
+                case SyntaxKind.TotalKeyword when !IsQueryTopLevelBoundary(kind):
                 case SyntaxKind.QuotedIdentifierToken:
                 case SyntaxKind.BracketedIdentifierToken:
                 case SyntaxKind.DotToken:
@@ -115,7 +116,8 @@ internal sealed partial class Parser
                 case SyntaxKind.NotKeyword:
                     return ParseNot();
 
-                case SyntaxKind.AtToken when PeekKind(1) == SyntaxKind.IdentifierToken:
+                case SyntaxKind.AtToken when PeekKind(1) == SyntaxKind.IdentifierToken ||
+                    (PeekKind(1) is SyntaxKind.GroupKeyword or SyntaxKind.TotalKeyword && CurrentSpan.End == _spans[_index + 1].Start):
                     return GreenFactory.Node(SyntaxKind.PrefixUnaryExpression, Eat(), GreenFactory.Node(SyntaxKind.IdentifierName, Eat()));
             }
 

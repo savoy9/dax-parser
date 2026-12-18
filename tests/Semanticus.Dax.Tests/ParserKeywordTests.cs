@@ -13,60 +13,87 @@ namespace Semanticus.Dax.Tests;
 public class ParserKeywordTests
 {
     /// <summary>
-    /// P1 rejection, the shape every row-1 keyword takes: one <c>DAXP1043</c> spanning the keyword, the
-    /// keyword to skipped-token trivia, and the residue parsed on its own merits.
+    /// TOTAL is contextual: the qualifier is a name, but the token still has its lexical kind.
     /// </summary>
     [Fact]
-    public void G_P_KW_001_total_is_rejected_at_p1_and_the_bracketed_name_survives()
+    public void G_P_KW_001_total_is_a_valid_table_qualifier()
     {
         var tree = Golden("TOTAL[Amount]", """
-            ExpressionCompilationUnit [5..13)
-              BracketedName [5..13)
-                BracketedIdentifierToken [5..13) "[Amount]"
-                  lead SkippedTokensTrivia [0..5)
-                    SkippedTokens [0..5) RECOVERY
-                      TotalKeyword [0..5) "TOTAL"
+            ExpressionCompilationUnit [0..13)
+              QualifiedName [0..13)
+                IdentifierName [0..5)
+                  TotalKeyword [0..5) "TOTAL"
+                BracketedName [5..13)
+                  BracketedIdentifierToken [5..13) "[Amount]"
               EndOfFileToken [13..13)
-            """,
-            Err(DaxParserDiagnosticCodes.KeywordNotPermittedAsName, 0, 5));
+            """);
 
-        Assert.IsType<BracketedNameSyntax>(Expr(tree));
+        Assert.IsType<QualifiedNameSyntax>(Expr(tree));
         Assert.Equal("TOTAL[Amount]", tree.Root.ToFullString());
         Assert.Equal(SyntaxKind.TotalKeyword, AllTokens(tree.Root).First().Kind);   // the kind is NEVER rewritten
     }
 
     /// <summary>
-    /// A2 §6.3 note "P5 / P6 keep the shape": one input, one spelling, TWO positions, two outcomes. The
-    /// declaration slot retains <c>Total</c> as a <c>TotalKeyword</c> with <c>DAXP1084</c>; the reference in
-    /// the return body is a P1 position and is rejected with <c>DAXP1043</c>.
+    /// The declaration and reference both preserve the contextual keyword token.
     /// </summary>
     [Fact]
-    public void G_P_KW_002_a_keyword_is_retained_in_the_declaration_slot_and_rejected_as_a_reference()
+    public void G_P_KW_002_total_is_a_valid_variable_and_reference()
     {
         var tree = Golden("VAR Total = 1 RETURN Total", """
             ExpressionCompilationUnit [0..26)
-              VariableExpression [0..20)
+              VariableExpression [0..26)
                 VariableDeclaration [0..13)
                   VarKeyword [0..3) "VAR"
                   TotalKeyword [4..9) "Total"
                   EqualsToken [10..11) "="
                   LiteralExpression [12..13)
                     IntegerLiteralToken [12..13) "1"
-                ReturnClause [14..20)
+                ReturnClause [14..26)
                   ReturnKeyword [14..20) "RETURN"
-                  MissingExpression [21..21) RECOVERY
-              EndOfFileToken [26..26)
-                lead SkippedTokensTrivia [21..26)
-                  SkippedTokens [21..26) RECOVERY
+                  IdentifierName [21..26)
                     TotalKeyword [21..26) "Total"
-            """,
-            Err(DaxParserDiagnosticCodes.KeywordNotPermittedAsVariableName, 4, 5),
-            Err(DaxParserDiagnosticCodes.KeywordNotPermittedAsName, 21, 5));
+              EndOfFileToken [26..26)
+            """);
 
         var declaration = Assert.IsType<VariableExpressionSyntax>(Expr(tree)).Declarations[0];
         Assert.Equal(SyntaxKind.TotalKeyword, declaration.Identifier.Kind);   // retained, kind not rewritten
         Assert.False(declaration.Identifier.IsMissing);
         Assert.Equal("VAR Total = 1 RETURN Total", tree.Root.ToFullString());
+    }
+
+    [Fact]
+    public void Total_can_be_a_parameter_and_a_reference_in_a_udf_body()
+    {
+        const string source = "(Total) => TOTAL + 1";
+        var tree = ParseUdf(source);
+        Assert.Empty(tree.GetDiagnostics());
+        Assert.Equal(source, tree.Root.ToFullString());
+        var lambda = Lambda(tree);
+        Assert.Equal("Total", Assert.Single(lambda.ParameterList.Parameters).Identifier.Text);
+        var sum = Assert.IsType<BinaryExpressionSyntax>(lambda.Body);
+        Assert.Equal("TOTAL", Assert.IsType<IdentifierNameSyntax>(sum.Left).Identifier.Text);
+    }
+
+    [Theory]
+    [InlineData("total", true)]
+    [InlineData("Total", true)]
+    [InlineData("GROUP", false)]
+    public void Bare_identifier_validation_agrees_with_expression_names(string name, bool valid)
+    {
+        Assert.Equal(valid, DaxSyntaxFacts.IsValidBareIdentifier(name));
+        Assert.Equal(valid, Expr(Parse(name)) is IdentifierNameSyntax);
+    }
+
+    [Theory]
+    [InlineData("VAR Total.X = 1 RETURN 1", DaxParserDiagnosticCodes.VariableNameCannotBeDelimited)]
+    [InlineData("VAR Group = 1 RETURN 1", DaxParserDiagnosticCodes.KeywordNotPermittedAsVariableName)]
+    [InlineData("(Total.X) => 1", DaxParserDiagnosticCodes.ParameterNameExpected)]
+    [InlineData("(group) => 1", DaxParserDiagnosticCodes.KeywordNotPermittedAsParameterName)]
+    public void Variable_and_parameter_names_still_reject_dots_and_group(string source, string code)
+    {
+        var tree = source.StartsWith('(') ? ParseUdf(source) : Parse(source);
+        Assert.Equal(code, Assert.Single(tree.GetDiagnostics()).Code);
+        Assert.Equal(source, tree.Root.ToFullString());
     }
 
     [Fact]
@@ -450,7 +477,7 @@ public class ParserKeywordTests
             ("SHAPE", SyntaxKind.ShapeKeyword, true),
             ("AXIS", SyntaxKind.AxisKeyword, true),
             ("GROUP", SyntaxKind.GroupKeyword, true),
-            ("TOTAL", SyntaxKind.TotalKeyword, true),
+            ("TOTAL", SyntaxKind.TotalKeyword, false),   // Contextual: a bare identifier outside visual clauses
             ("DENSIFY", SyntaxKind.DensifyKeyword, true),
             ("IN", SyntaxKind.InKeyword, true),
             ("NOT", SyntaxKind.NotKeyword, false)         // Role: level 8 prefix operator
@@ -460,14 +487,7 @@ public class ParserKeywordTests
     }
 
     /// <summary>
-    /// The three ROLE keywords only, for the sweep that checks each one reaches its own production.
-    ///
-    /// <para>
-    /// Filtering the DATA SOURCE, not the method body. Binding that test to all 21 rows and opening it with
-    /// <c>if (rejected) return;</c> meant xUnit reported 21 green cases of which 18 executed no assertion at
-    /// all, and the pull request's "217 new tests" figure counted every one of them (A2PR1-M5). The case
-    /// count now tells the truth: 3.
-    /// </para>
+    /// Only non-rejected keywords, so every case must reach its own production.
     /// </summary>
     public static IEnumerable<object[]> RoleKeywordsAtP1()
         => AllKeywordsAtP1().Where(row => !(bool)row[2]);
@@ -488,8 +508,8 @@ public class ParserKeywordTests
 
         Assert.Equal(rejected ? 1 : 0, CountOf(tree, DaxParserDiagnosticCodes.KeywordNotPermittedAsName));
 
-        // A2 §6.2 rule 1: no IdentifierName is ever built over a keyword token, in either outcome.
-        Assert.DoesNotContain("IdentifierName", Render(tree.Root), StringComparison.Ordinal);
+        if (kind != SyntaxKind.TotalKeyword)
+            Assert.DoesNotContain("IdentifierName", Render(tree.Root), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -508,7 +528,7 @@ public class ParserKeywordTests
         // notices is missing from the production sweep.
         var roles = RoleKeywordsAtP1().Select(r => (SyntaxKind)r[1]).ToHashSet();
         Assert.Equal(
-            new HashSet<SyntaxKind> { SyntaxKind.VarKeyword, SyntaxKind.ReturnKeyword, SyntaxKind.NotKeyword },
+            new HashSet<SyntaxKind> { SyntaxKind.VarKeyword, SyntaxKind.ReturnKeyword, SyntaxKind.NotKeyword, SyntaxKind.TotalKeyword },
             roles);
     }
 
@@ -524,6 +544,10 @@ public class ParserKeywordTests
         // Each Role keyword must actually reach its production, not merely avoid DAXP1043.
         switch (kind)
         {
+            case SyntaxKind.TotalKeyword:
+                Assert.Empty(tree.GetDiagnostics());
+                Assert.IsType<IdentifierNameSyntax>(Expr(tree));
+                break;
             case SyntaxKind.VarKeyword:
                 Assert.Contains("VariableExpression", rendered, StringComparison.Ordinal);
                 break;

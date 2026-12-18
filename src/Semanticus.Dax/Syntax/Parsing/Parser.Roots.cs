@@ -61,12 +61,12 @@ internal sealed partial class Parser
         {
             var isTable = CurrentKind == SyntaxKind.TableKeyword;
             defKeyword = Eat();
-            targetName = ParseDefinitionTargetName(allowQualified: !isTable, allowDotted: false);
+            targetName = ParseDefinitionTargetName(allowQualified: !isTable);
             equalsToken = Expect(SyntaxKind.EqualsToken, DaxParserDiagnosticCodes.DefinitionEqualsExpected);
         }
         else if (IsImplicitDefinitionHeader())
         {
-            targetName = ParseDefinitionTargetName(allowQualified: true, allowDotted: false);
+            targetName = ParseDefinitionTargetName(allowQualified: true);
             equalsToken = Eat();
         }
         else if (CurrentKind == SyntaxKind.EqualsToken)

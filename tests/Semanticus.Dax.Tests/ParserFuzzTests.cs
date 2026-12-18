@@ -410,11 +410,11 @@ public class ParserCancellationTests
     [Fact]
     public void Cancelling_while_skipped_recovery_copies_existing_leading_trivia()
     {
-        // TOTAL is rejected into skipped-token trivia. The comments already belong to the accepted [x]
+        // GROUP is rejected into skipped-token trivia. The comments already belong to the accepted [x]
         // token, so FlushPendingSkippedInto must copy all 400 existing leading trivia items after the
         // constructor's first materialization pass. Cancellation at 1024 lands inside that copy, not in
         // the GreenToken constructor that rewalks the completed list afterwards.
-        var source = "TOTAL\n" + string.Concat(Enumerable.Repeat("/*x*/", 400)) + "[x]";
+        var source = "GROUP\n" + string.Concat(Enumerable.Repeat("/*x*/", 400)) + "[x]";
         using var cts = new CancellationTokenSource();
         var materialized = new List<int>();
 
@@ -489,7 +489,7 @@ public class ParserCancellationTests
     public void The_observer_has_zero_effect_on_output_when_unset()
     {
         // The seam is internal and must not be observable: same tree, same diagnostics, observer or not.
-        const string source = "VAR a = SUM('T'[c], ) RETURN a + TOTAL[x]";
+        const string source = "VAR a = SUM('T'[c], ) RETURN a + GROUP[x]";
 
         var observed = DaxParser.ParseRootCore(DaxSourceText.From(source), DaxParseOptions.Default, default, _ => { });
         var plain = DaxParser.ParseRootCore(DaxSourceText.From(source), DaxParseOptions.Default, default, null);

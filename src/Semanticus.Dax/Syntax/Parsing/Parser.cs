@@ -220,10 +220,12 @@ internal sealed partial class Parser : IDisposable
            IsDefinitionAnnotationKeyword(CurrentText);
 
     private bool IsMParameterOrEntityStart()
-        => CurrentKind == SyntaxKind.IdentifierToken &&
-           (CurrentText.Equals("MPARAMETER", StringComparison.OrdinalIgnoreCase) ||
-            CurrentText.Equals("ENTITY", StringComparison.OrdinalIgnoreCase)) &&
-           PeekKind(1) is SyntaxKind.IdentifierToken or SyntaxKind.QuotedIdentifierToken or SyntaxKind.BracketedIdentifierToken;
+    {
+        if (IsContextualKeyword("MPARAMETER"))
+            return DaxSyntaxFacts.IsIdentifier(PeekKind(1)) || PeekKind(1) == SyntaxKind.TotalKeyword;
+
+        return IsContextualKeyword("ENTITY") && DaxSyntaxFacts.IsIdentifier(PeekKind(1));
+    }
 
     private bool IsBlanksClauseStart()
         => CurrentKind == SyntaxKind.IdentifierToken &&
@@ -412,7 +414,7 @@ internal sealed partial class Parser : IDisposable
     {
         var kind = CurrentKind;
         if (!DaxSyntaxFacts.IsKeyword(kind)) return false;
-        if (kind is SyntaxKind.VarKeyword or SyntaxKind.ReturnKeyword or SyntaxKind.NotKeyword) return false;
+        if (kind is SyntaxKind.VarKeyword or SyntaxKind.ReturnKeyword or SyntaxKind.NotKeyword or SyntaxKind.TotalKeyword) return false;
         if (IsQueryTopLevelBoundary(kind)) return false;
 
         SkipCurrentWithDiagnostic(DaxParserDiagnosticCodes.KeywordNotPermittedAsName, CurrentSpan);

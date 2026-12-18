@@ -102,28 +102,12 @@ internal sealed partial class Parser
 
     private GreenToken ParseParameterName()
     {
-        var kind = CurrentKind;
+        var identifier = TryParseDeclarationName(DaxParserDiagnosticCodes.KeywordNotPermittedAsParameterName);
+        if (identifier is not null) return identifier;
 
-        if (kind == SyntaxKind.IdentifierToken && PeekKind(1) != SyntaxKind.DotToken) return Eat();
-
-        if (DaxSyntaxFacts.IsKeyword(kind))
-        {
-            var span = CurrentSpan;
-            return (GreenToken)Eat().WithAdditionalDiagnostics(
-                Diagnostic(DaxParserDiagnosticCodes.KeywordNotPermittedAsParameterName, span));
-        }
-
-        if (kind is SyntaxKind.QuotedIdentifierToken or SyntaxKind.BracketedIdentifierToken or SyntaxKind.DotToken ||
-            (kind == SyntaxKind.IdentifierToken && PeekKind(1) == SyntaxKind.DotToken))
-        {
-            var missing = InsertMissingToken(SyntaxKind.IdentifierToken, DaxParserDiagnosticCodes.ParameterNameExpected);
-            while (CurrentKind is SyntaxKind.QuotedIdentifierToken or SyntaxKind.BracketedIdentifierToken or
-                   SyntaxKind.DotToken or SyntaxKind.IdentifierToken)
-                SkipCurrent();
-            return missing;
-        }
-
-        return InsertMissingToken(SyntaxKind.IdentifierToken, DaxParserDiagnosticCodes.ParameterNameExpected);
+        var missing = InsertMissingToken(SyntaxKind.IdentifierToken, DaxParserDiagnosticCodes.ParameterNameExpected);
+        while (IsNamePart(CurrentKind)) SkipCurrent();
+        return missing;
     }
 
     private GreenSyntaxNode ParseParameterTypeClause()

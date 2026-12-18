@@ -131,6 +131,161 @@ public sealed class CompleteQueryGrammarTests
         }
     }
 
+    [Theory]
+    [InlineData("Demo.Increment")]
+    [InlineData("Demo.Total")]
+    [InlineData("Demo.TOTAL")]
+    [InlineData("Demo.total")]
+    [InlineData("Demo.Total.Increment")]
+    [InlineData("Total.Increment")]
+    public void Dotted_function_names_parse_the_same_in_definitions_and_calls(string name)
+    {
+        var source = $"DEFINE FUNCTION {name} = (x) => x + 1\nEVALUATE {{ {name}(2) }}";
+        var tree = DaxSyntaxTree.ParseQuery(source);
+        var root = tree.GetQueryRoot();
+        Assert.Empty(tree.GetDiagnostics());
+        Assert.Equal(source, root.ToFullString());
+        AssertSpansTile(root, source);
+
+        var definition = Assert.IsType<FunctionDefinitionSyntax>(Assert.Single(root.DefineSection!.Definitions));
+        var eval = Assert.IsType<EvaluateStatementSyntax>(Assert.Single(root.Statements));
+        var table = Assert.IsType<TableConstructorExpressionSyntax>(eval.Expression);
+        var call = Assert.IsType<CallExpressionSyntax>(Assert.Single(table.Elements));
+        foreach (var target in new[] { definition.Name, call.Name })
+            Assert.Equal(name.Split('.'), Assert.IsType<DottedNameSyntax>(target).Segments.Select(s => s.Identifier.Text));
+    }
+
+    [Fact]
+    public void Total_can_name_a_function_without_a_namespace()
+    {
+        const string source = "DEFINE FUNCTION Total = (x) => x + 1 EVALUATE { total(2) }";
+        var tree = DaxSyntaxTree.ParseQuery(source);
+        var root = tree.GetQueryRoot();
+        Assert.Empty(tree.GetDiagnostics());
+        Assert.Equal(source, root.ToFullString());
+        var definition = Assert.IsType<FunctionDefinitionSyntax>(Assert.Single(root.DefineSection!.Definitions));
+        Assert.Equal("Total", Assert.IsType<IdentifierNameSyntax>(definition.Name).Identifier.Text);
+        var call = Assert.Single(root.DescendantNodes().OfType<CallExpressionSyntax>());
+        Assert.Equal("total", Assert.IsType<IdentifierNameSyntax>(call.Name).Identifier.Text);
+    }
+
+    [Fact]
+    public void Missing_group_item_does_not_consume_the_visual_total_clause()
+    {
+        const string source = "EVALUATE { 1 } WITH VISUAL SHAPE AXIS 0 GROUP TOTAL [Flag]";
+        var tree = DaxSyntaxTree.ParseQuery(source);
+        var eval = Assert.IsType<EvaluateStatementSyntax>(Assert.Single(tree.GetQueryRoot().Statements));
+        var axis = Assert.Single(eval.VisualShape!.Axes);
+        Assert.Equal(SyntaxKind.MissingExpression, Assert.Single(Assert.Single(axis.Groups).Items).Kind);
+        Assert.Equal("[Flag]", Assert.Single(Assert.Single(axis.Totals).Items).ToString());
+        Assert.Equal(DaxParserDiagnosticCodes.ExpressionExpected, Assert.Single(tree.GetDiagnostics()).Code);
+        Assert.Equal(source, tree.Root.ToFullString());
+    }
+
+    [Fact]
+    public void Missing_dotted_segment_does_not_consume_the_visual_total_clause()
+    {
+        const string source = "EVALUATE { 1 } WITH VISUAL SHAPE AXIS 0 GROUP Demo. TOTAL [Flag]";
+        var tree = DaxSyntaxTree.ParseQuery(source);
+        var eval = Assert.IsType<EvaluateStatementSyntax>(Assert.Single(tree.GetQueryRoot().Statements));
+        var axis = Assert.Single(eval.VisualShape!.Axes);
+        Assert.Equal("[Flag]", Assert.Single(Assert.Single(axis.Totals).Items).ToString());
+        Assert.Equal(1, CountOf(tree, DaxParserDiagnosticCodes.EmptyDottedSegment));
+        Assert.Equal(source, tree.Root.ToFullString());
+    }
+
+    [Theory]
+    [InlineData("LocalValue")]
+    [InlineData("Total")]
+    [InlineData("TOTAL")]
+    [InlineData("total")]
+    public void Variable_names_and_references_parse_in_queries_and_udf_bodies(string name)
+    {
+        var source = $"DEFINE VAR {name} = 2 EVALUATE {{ {name} }}";
+        var query = DaxSyntaxTree.ParseQuery(source);
+        var root = query.GetQueryRoot();
+        Assert.Empty(query.GetDiagnostics());
+        Assert.Equal(source, root.ToFullString());
+        var definition = Assert.IsType<QueryVariableDefinitionSyntax>(Assert.Single(root.DefineSection!.Definitions));
+        Assert.Equal(name, definition.Identifier.Text);
+        var eval = Assert.IsType<EvaluateStatementSyntax>(Assert.Single(root.Statements));
+        var table = Assert.IsType<TableConstructorExpressionSyntax>(eval.Expression);
+        Assert.Equal(name, Assert.IsType<IdentifierNameSyntax>(Assert.Single(table.Elements)).Identifier.Text);
+
+        var body = $"(x) => VAR {name} = x RETURN {name} + 1";
+        var udf = DaxSyntaxTree.ParseUdfBody(body);
+        Assert.Empty(udf.GetDiagnostics());
+        Assert.Equal(body, udf.Root.ToFullString());
+        var variable = Assert.IsType<VariableExpressionSyntax>(Lambda(udf).Body);
+        Assert.Equal(name, Assert.Single(variable.Declarations).Identifier.Text);
+        var sum = Assert.IsType<BinaryExpressionSyntax>(variable.Return.Expression);
+        Assert.Equal(name, Assert.IsType<IdentifierNameSyntax>(sum.Left).Identifier.Text);
+    }
+
+    [Theory]
+    [InlineData("Total", SyntaxKind.TotalKeyword)]
+    [InlineData("Group", SyntaxKind.GroupKeyword)]
+    public void External_parameter_references_accept_visual_keywords_after_at(string name, SyntaxKind kind)
+    {
+        var source = $"EVALUATE {{ @{name} }}";
+        var tree = DaxSyntaxTree.ParseQuery(source);
+        Assert.Empty(tree.GetDiagnostics());
+        Assert.Equal(source, tree.Root.ToFullString());
+        var reference = Assert.Single(tree.Root.DescendantNodes().OfType<PrefixUnaryExpressionSyntax>());
+        Assert.Equal(SyntaxKind.AtToken, reference.OperatorToken.Kind);
+        Assert.Equal(kind, Assert.IsType<IdentifierNameSyntax>(reference.Operand).Identifier.Kind);
+    }
+
+    [Theory]
+    [InlineData("@ Group")]
+    [InlineData("@ Total")]
+    public void Separated_at_sign_does_not_turn_a_keyword_into_an_external_parameter(string text)
+    {
+        var source = $"EVALUATE {{ {text} }}";
+        var tree = DaxSyntaxTree.ParseQuery(source);
+        Assert.NotEmpty(tree.GetDiagnostics());
+        Assert.Equal(source, tree.Root.ToFullString());
+    }
+
+    [Theory]
+    [InlineData("TABLE Total = { 2 }", SyntaxKind.TableDefinition)]
+    [InlineData("MPARAMETER Total = 2", SyntaxKind.MParameterDefinition)]
+    [InlineData("MEASURE Total[Foo] = 3", SyntaxKind.MeasureDefinition)]
+    [InlineData("COLUMN Total[Foo] = 3", SyntaxKind.ColumnDefinition)]
+    public void Total_can_name_a_query_table_or_parameter_and_qualify_definition_targets(string definition, SyntaxKind kind)
+    {
+        var source = $"DEFINE {definition} EVALUATE {{ 1 }}";
+        var tree = DaxSyntaxTree.ParseQuery(source);
+        Assert.Empty(tree.GetDiagnostics());
+        Assert.Equal(source, tree.Root.ToFullString());
+        var target = Assert.Single(tree.GetQueryRoot().DefineSection!.Definitions);
+        Assert.Equal(kind, target.Kind);
+        Assert.Equal("Total", Assert.Single(target.DescendantNodes().OfType<IdentifierNameSyntax>()).Identifier.Text);
+    }
+
+    [Theory]
+    [InlineData("MEASURE")]
+    [InlineData("COLUMN")]
+    public void Total_as_a_definition_qualifier_still_needs_a_bracketed_name(string keyword)
+    {
+        var source = $"DEFINE {keyword} Total = 3 EVALUATE {{ 1 }}";
+        var tree = DaxSyntaxTree.ParseQuery(source);
+        Assert.NotEmpty(tree.GetDiagnostics());
+        Assert.Equal(source, tree.Root.ToFullString());
+    }
+
+    [Theory]
+    [InlineData("Group")]
+    [InlineData("GROUP")]
+    [InlineData("group")]
+    public void Group_is_not_a_dotted_function_segment(string name)
+    {
+        var source = $"DEFINE FUNCTION Demo.{name} = (x) => x + 1\nEVALUATE {{ Demo.{name}(2) }}";
+        var tree = DaxSyntaxTree.ParseQuery(source);
+        Assert.Equal(2, CountOf(tree, DaxParserDiagnosticCodes.EmptyDottedSegment));
+        Assert.Equal(source, tree.Root.ToFullString());
+    }
+
     // ---- 2. DEFINE MPARAMETER ----
 
     [Fact]

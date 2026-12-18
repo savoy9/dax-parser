@@ -55,6 +55,8 @@ Console.WriteLine(string.Join(", ", functions));
 - **Roslyn-style API:** Immutable red/green tree with `DescendantNodes`, `DescendantTokens`, `Ancestors`, `FirstAncestorOrSelf<T>`, `FindToken`, `FindNode`, `GetNextToken`, `GetPreviousToken`, `DaxSyntaxFacts` quoting helpers, `DaxSyntaxVisitor`, `DaxSyntaxWalker`, and `DaxSyntaxRewriter`.
 - **Safe on huge inputs:** Configurable nesting depth, cancellation tokens, iterative `DescendantNodes`/`DescendantTokens`/`DescendantTrivia`/`FindToken` walks tested up to 200,000-term generated chains, and stack-safe `GetNextToken`/`GetPreviousToken`, `DaxSyntaxVisitor`, `DaxSyntaxWalker`, and `DaxSyntaxRewriter` tested up to 50,000 terms.
 
+`TOTAL` is contextual: it can introduce a `WITH VISUAL SHAPE` clause or name a variable, parameter, table, or function (for example, `Demo.Total`). The lexer still emits `TotalKeyword`; use the surrounding syntax node to distinguish these roles. `GROUP` remains reserved as a bare name. Both `@Group` and `@Total` are valid external parameter references.
+
 ## Cookbook examples
 
 ### Flag `IFERROR` calls with exact line numbers
