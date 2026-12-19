@@ -62,14 +62,19 @@ Console.WriteLine(string.Join(", ", functions));
 
 ```csharp
 var tree = DaxSyntaxTree.ParseExpression("IFERROR(SUM('Sales'[Amount]) / SUM('Sales'[Qty]), 0)");
-foreach (var call in tree.Root.DescendantNodes().OfType<CallExpressionSyntax>())
+foreach (var call in tree.Root.GetFunctionCalls("IFERROR"))
 {
-    if (call.Name.ToString().Equals("IFERROR", StringComparison.OrdinalIgnoreCase))
-    {
-        var line = tree.GetLinePosition(call.Span.Start).Line + 1;
-        Console.WriteLine($"Line {line}: prefer DIVIDE() or explicit checks over IFERROR.");
-    }
+    var line = tree.GetLinePosition(call.Span.Start).Line + 1;
+    Console.WriteLine($"Line {line}: prefer DIVIDE() or explicit checks over IFERROR.");
 }
+```
+
+### Extract column and measure references
+
+```csharp
+var tree = DaxSyntaxTree.ParseExpression("DIVIDE([Net Sales] - SUM('Sales'[Cost]), [Net Sales])");
+var columns = tree.Root.GetQualifiedReferences().Select(q => $"{q.QualifierName}[{q.ObjectName}]");
+var measures = tree.Root.GetUnqualifiedBracketedReferences().Select(b => b.ValueText).Distinct();
 ```
 
 ### Find the enclosing function call at a cursor offset

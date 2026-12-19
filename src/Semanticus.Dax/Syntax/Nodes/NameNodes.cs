@@ -10,6 +10,9 @@ public sealed class IdentifierNameSyntax : NameSyntax
 
     public SyntaxToken Identifier => GetToken(0);
 
+    /// <summary>Unescaped identifier text (without trivia).</summary>
+    public string ValueText => Identifier.ValueText;
+
     public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitIdentifierName(this);
     public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitIdentifierName(this);
 
@@ -34,6 +37,9 @@ public sealed class QuotedNameSyntax : NameSyntax
 
     public SyntaxToken Identifier => GetToken(0);
 
+    /// <summary>Unescaped identifier text (without trivia).</summary>
+    public string ValueText => Identifier.ValueText;
+
     public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitQuotedName(this);
     public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitQuotedName(this);
 
@@ -57,6 +63,9 @@ public sealed class BracketedNameSyntax : NameSyntax
         : base(green, parent, position, tree) { }
 
     public SyntaxToken Identifier => GetToken(0);
+
+    /// <summary>Unescaped identifier text (without trivia).</summary>
+    public string ValueText => Identifier.ValueText;
 
     public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitBracketedName(this);
     public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitBracketedName(this);
@@ -83,6 +92,19 @@ public sealed class QualifiedNameSyntax : NameSyntax
     public NameSyntax Qualifier => (NameSyntax)GetRequiredNode(0);
     public BracketedNameSyntax Name => (BracketedNameSyntax)GetRequiredNode(1);
 
+    /// <summary>Decoded table or qualifier name (for example, <c>Sales</c> from <c>'Sales'[Amount]</c>).</summary>
+    public string QualifierName => Qualifier switch
+    {
+        IdentifierNameSyntax id => id.ValueText,
+        QuotedNameSyntax q => q.ValueText,
+        DottedNameSyntax d => d.ValueText,
+        BracketedNameSyntax b => b.ValueText,
+        _ => Qualifier.ToString()
+    };
+
+    /// <summary>Decoded column or measure name (for example, <c>Amount</c> from <c>'Sales'[Amount]</c>).</summary>
+    public string ObjectName => Name.ValueText;
+
     public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitQualifiedName(this);
     public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitQualifiedName(this);
 
@@ -102,6 +124,27 @@ public sealed class DottedNameSyntax : NameSyntax
         : base(green, parent, position, tree) { }
 
     public SeparatedSyntaxList<IdentifierNameSyntax> Segments => GetSeparatedList<IdentifierNameSyntax>(0);
+
+    /// <summary>Dot-joined decoded segment names without trivia (for example, <c>PERCENTILE.INC</c> or <c>Demo.Total</c>).</summary>
+    public string ValueText
+    {
+        get
+        {
+            var segments = Segments;
+            var count = segments.Count;
+            if (count == 0) return string.Empty;
+            if (count == 1) return segments[0].ValueText;
+            if (count == 2) return $"{segments[0].ValueText}.{segments[1].ValueText}";
+
+            var sb = new System.Text.StringBuilder();
+            for (var i = 0; i < count; i++)
+            {
+                if (i > 0) sb.Append('.');
+                sb.Append(segments[i].ValueText);
+            }
+            return sb.ToString();
+        }
+    }
 
     public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitDottedName(this);
     public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitDottedName(this);

@@ -101,6 +101,17 @@ public sealed class CallExpressionSyntax : ExpressionSyntax
     public NameSyntax Name => (NameSyntax)GetRequiredNode(0);
     public ArgumentListSyntax ArgumentList => (ArgumentListSyntax)GetRequiredNode(1);
 
+    /// <summary>Decoded function or UDF name without trivia (for example, <c>SUM</c>, <c>PERCENTILE.INC</c>, or <c>Demo.Total</c>).</summary>
+    public string FunctionName => Name switch
+    {
+        IdentifierNameSyntax id => id.ValueText,
+        DottedNameSyntax dotted => dotted.ValueText,
+        QuotedNameSyntax quoted => quoted.ValueText,
+        BracketedNameSyntax bracketed => bracketed.ValueText,
+        QualifiedNameSyntax qualified => $"{qualified.QualifierName}[{qualified.ObjectName}]",
+        _ => Name.ToString()
+    };
+
     public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitCallExpression(this);
     public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitCallExpression(this);
 

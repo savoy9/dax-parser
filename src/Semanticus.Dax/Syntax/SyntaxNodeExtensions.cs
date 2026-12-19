@@ -141,6 +141,167 @@ public static class SyntaxNodeExtensions
         return WrapRoot<TRoot>(root, rebuilt);
     }
 
+    /// <summary>
+    /// Enumerates all comment trivia (<c>//</c>, <c>--</c>, <c>///</c>, and <c>/* ... */</c>) inside
+    /// <paramref name="root"/> in source order without recursion.
+    /// </summary>
+    public static IEnumerable<SyntaxTrivia> GetComments(this SyntaxNode root)
+    {
+        if (root is null) throw new ArgumentNullException(nameof(root));
+        return GetCommentsCore(root);
+    }
+
+    private static IEnumerable<SyntaxTrivia> GetCommentsCore(SyntaxNode root)
+    {
+        foreach (var trivia in root.DescendantTrivia())
+            if (DaxSyntaxFacts.IsCommentTrivia(trivia.Kind))
+                yield return trivia;
+    }
+
+    /// <summary>
+    /// Returns a new tree rooted at a copy of <paramref name="root"/> with all comment trivia removed
+    /// while preserving whitespace, line endings, and code tokens. Returns <paramref name="root"/> unchanged
+    /// when no comments are present. Runs iteratively without recursion.
+    /// </summary>
+    public static TRoot WithoutComments<TRoot>(this TRoot root)
+        where TRoot : SyntaxNode
+    {
+        if (root is null) throw new ArgumentNullException(nameof(root));
+
+        List<SyntaxToken>? tokensWithComments = null;
+        foreach (var token in root.DescendantTokens())
+        {
+            if (ContainsComment(token.LeadingTrivia) || ContainsComment(token.TrailingTrivia))
+                (tokensWithComments ??= new List<SyntaxToken>()).Add(token);
+        }
+
+        if (tokensWithComments is null) return root;
+
+        return root.ReplaceTokens(tokensWithComments, static (orig, _) =>
+        {
+            var updated = orig;
+            if (ContainsComment(orig.LeadingTrivia))
+                updated = updated.WithLeadingTrivia(StripComments(orig.LeadingTrivia));
+            if (ContainsComment(orig.TrailingTrivia))
+                updated = updated.WithTrailingTrivia(StripComments(orig.TrailingTrivia));
+            return updated;
+        });
+    }
+
+    /// <summary>
+    /// Enumerates all <see cref="CallExpressionSyntax"/> nodes in <paramref name="root"/>, optionally filtered
+    /// case-insensitively by <paramref name="functionName"/> (for example, <c>"IFERROR"</c> or <c>"Demo.Total"</c>).
+    /// </summary>
+    public static IEnumerable<CallExpressionSyntax> GetFunctionCalls(this SyntaxNode root, string? functionName = null)
+    {
+        if (root is null) throw new ArgumentNullException(nameof(root));
+        return GetFunctionCallsCore(root, functionName);
+    }
+
+    private static IEnumerable<CallExpressionSyntax> GetFunctionCallsCore(SyntaxNode root, string? functionName)
+    {
+        foreach (var node in root.DescendantNodes())
+        {
+            if (node is CallExpressionSyntax call &&
+                (functionName is null || call.FunctionName.Equals(functionName, StringComparison.OrdinalIgnoreCase)))
+            {
+                yield return call;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Enumerates all table-qualified column or measure references (<c>'Table'[Column]</c> or <c>Table[Column]</c>)
+    /// in expression positions within <paramref name="root"/>, excluding definition header targets
+    /// (such as <c>MEASURE 'Sales'[Total] = ...</c>).
+    /// </summary>
+    public static IEnumerable<QualifiedNameSyntax> GetQualifiedReferences(this SyntaxNode root)
+    {
+        if (root is null) throw new ArgumentNullException(nameof(root));
+        return GetQualifiedReferencesCore(root);
+    }
+
+    private static IEnumerable<QualifiedNameSyntax> GetQualifiedReferencesCore(SyntaxNode root)
+    {
+        foreach (var node in root.DescendantNodes())
+            if (node is QualifiedNameSyntax qualified && !IsDefinitionTarget(qualified))
+                yield return qualified;
+    }
+
+    /// <summary>
+    /// Enumerates all standalone unqualified bracketed references (<c>[Measure]</c> or <c>[Column]</c>) in
+    /// expression positions within <paramref name="root"/>, excluding qualified member parts
+    /// (<c>'Sales'[Amount]</c>) and definition header targets.
+    /// </summary>
+    public static IEnumerable<BracketedNameSyntax> GetUnqualifiedBracketedReferences(this SyntaxNode root)
+    {
+        if (root is null) throw new ArgumentNullException(nameof(root));
+        return GetUnqualifiedBracketedReferencesCore(root);
+    }
+
+    private static IEnumerable<BracketedNameSyntax> GetUnqualifiedBracketedReferencesCore(SyntaxNode root)
+    {
+        foreach (var node in root.DescendantNodes())
+        {
+            if (node is BracketedNameSyntax bracketed &&
+                bracketed.Parent is not QualifiedNameSyntax &&
+                !IsDefinitionTarget(bracketed))
+            {
+                yield return bracketed;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Enumerates all declared <c>VAR</c> identifier tokens in <paramref name="root"/> (both local
+    /// <see cref="VariableDeclarationSyntax"/> and query <see cref="QueryVariableDefinitionSyntax"/>) in source order.
+    /// </summary>
+    public static IEnumerable<SyntaxToken> GetDeclaredVariables(this SyntaxNode root)
+    {
+        if (root is null) throw new ArgumentNullException(nameof(root));
+        return GetDeclaredVariablesCore(root);
+    }
+
+    private static IEnumerable<SyntaxToken> GetDeclaredVariablesCore(SyntaxNode root)
+    {
+        foreach (var node in root.DescendantNodes())
+        {
+            if (node is VariableDeclarationSyntax localVar)
+                yield return localVar.Identifier;
+            else if (node is QueryVariableDefinitionSyntax queryVar)
+                yield return queryVar.Identifier;
+        }
+    }
+
+    private static bool IsDefinitionTarget(SyntaxNode node) => node.Parent switch
+    {
+        MeasureDefinitionSyntax m => ReferenceEquals(m.Name.Green, node.Green) && m.Name.Position == node.Position,
+        ColumnDefinitionSyntax c => ReferenceEquals(c.Name.Green, node.Green) && c.Name.Position == node.Position,
+        TableDefinitionSyntax t => ReferenceEquals(t.Name.Green, node.Green) && t.Name.Position == node.Position,
+        FunctionDefinitionSyntax f => ReferenceEquals(f.Name.Green, node.Green) && f.Name.Position == node.Position,
+        MParameterDefinitionSyntax mp => ReferenceEquals(mp.Name.Green, node.Green) && mp.Name.Position == node.Position,
+        EntityDefinitionSyntax e => ReferenceEquals(e.Name.Green, node.Green) && e.Name.Position == node.Position,
+        FormulaDefinitionCompilationUnitSyntax fd => fd.TargetName is { } target && ReferenceEquals(target.Green, node.Green) && target.Position == node.Position,
+        _ => false
+    };
+
+    private static bool ContainsComment(SyntaxTriviaList list)
+    {
+        for (var i = 0; i < list.Count; i++)
+            if (DaxSyntaxFacts.IsCommentTrivia(list[i].Kind))
+                return true;
+        return false;
+    }
+
+    private static List<SyntaxTrivia> StripComments(SyntaxTriviaList list)
+    {
+        var kept = new List<SyntaxTrivia>(list.Count);
+        for (var i = 0; i < list.Count; i++)
+            if (!DaxSyntaxFacts.IsCommentTrivia(list[i].Kind))
+                kept.Add(list[i]);
+        return kept;
+    }
+
     private static bool MarkAncestors(SyntaxNode? parent, NodeKey rootKey, HashSet<NodeKey> marked)
     {
         var chain = new List<NodeKey>();
