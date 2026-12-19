@@ -26,17 +26,19 @@ public static class DaxLexer
     internal static DaxLexResult LexCore(DaxSourceText source, DaxLexOptions? options, CancellationToken cancellationToken, Action<int>? checkpointObserver)
     {
         if (source is null) throw new ArgumentNullException(nameof(source));
-        return new Scanner(source, options ?? DaxLexOptions.Default, cancellationToken, checkpointObserver).Lex();
+        var scanner = new Scanner(source, options ?? DaxLexOptions.Default, cancellationToken, checkpointObserver);
+        return scanner.Lex();
     }
 
     internal static GreenLexResult LexToGreen(DaxSourceText source, CancellationToken cancellationToken, Action? onMaterialized)
     {
         if (source is null) throw new ArgumentNullException(nameof(source));
-        return new Scanner(source, DaxLexOptions.Default, cancellationToken, null).LexToGreen(onMaterialized);
+        var scanner = new Scanner(source, DaxLexOptions.Default, cancellationToken, null);
+        return scanner.LexToGreen(onMaterialized);
     }
 }
 
-internal sealed class Scanner
+internal struct Scanner
 {
     private const int PollBound = 4096;
 
@@ -738,10 +740,15 @@ internal sealed class Scanner
                 "SUMX" => "SUMX",
                 "TRUE" => "TRUE",
                 "ROWS" => "ROWS",
+                "LAST" => "LAST",
+                "TOPN" => "TOPN",
                 "BLANK" => "BLANK",
                 "COUNT" => "COUNT",
                 "FALSE" => "FALSE",
                 "INT64" => "INT64",
+                "FIRST" => "FIRST",
+                "RANKX" => "RANKX",
+                "UNION" => "UNION",
                 "DIVIDE" => "DIVIDE",
                 "FILTER" => "FILTER",
                 "VALUES" => "VALUES",
@@ -750,6 +757,13 @@ internal sealed class Scanner
                 "STRING" => "STRING",
                 "SCALAR" => "SCALAR",
                 "ANYVAL" => "ANYVAL",
+                "ENTITY" => "ENTITY",
+                "BLANKS" => "BLANKS",
+                "EXCEPT" => "EXCEPT",
+                "IFERROR" => "IFERROR",
+                "ISBLANK" => "ISBLANK",
+                "DATEADD" => "DATEADD",
+                "EARLIER" => "EARLIER",
                 "TREATAS" => "TREATAS",
                 "RELATED" => "RELATED",
                 "AVERAGE" => "AVERAGE",
@@ -757,16 +771,36 @@ internal sealed class Scanner
                 "DECIMAL" => "DECIMAL",
                 "COLUMNS" => "COLUMNS",
                 "DATETIME" => "DATETIME",
+                "COALESCE" => "COALESCE",
+                "GENERATE" => "GENERATE",
+                "DATESYTD" => "DATESYTD",
+                "DATESMTD" => "DATESMTD",
+                "DATESQTD" => "DATESQTD",
+                "TOTALYTD" => "TOTALYTD",
+                "ISINSCOPE" => "ISINSCOPE",
+                "ALLEXCEPT" => "ALLEXCEPT",
+                "INTERSECT" => "INTERSECT",
                 "CALCULATE" => "CALCULATE",
                 "COUNTROWS" => "COUNTROWS",
                 "SUMMARIZE" => "SUMMARIZE",
                 "ADDCOLUMNS" => "ADDCOLUMNS",
+                "MPARAMETER" => "MPARAMETER",
+                "ISFILTERED" => "ISFILTERED",
+                "ALLSELECTED" => "ALLSELECTED",
+                "CROSSFILTER" => "CROSSFILTER",
+                "DESCRIPTION" => "DESCRIPTION",
+                "HASONEVALUE" => "HASONEVALUE",
                 "KEEPFILTERS" => "KEEPFILTERS",
+                "CONCATENATEX" => "CONCATENATEX",
                 "DISTINCTCOUNT" => "DISTINCTCOUNT",
+                "FORMAT_STRING" => "FORMAT_STRING",
                 "REMOVEFILTERS" => "REMOVEFILTERS",
                 "SELECTEDVALUE" => "SELECTEDVALUE",
                 "SELECTCOLUMNS" => "SELECTCOLUMNS",
+                "CALCULATETABLE" => "CALCULATETABLE",
+                "USERELATIONSHIP" => "USERELATIONSHIP",
                 "SUMMARIZECOLUMNS" => "SUMMARIZECOLUMNS",
+                "SAMEPERIODLASTYEAR" => "SAMEPERIODLASTYEAR",
                 _ => null
             };
             return interned ?? src.Substring(start, length);

@@ -13,15 +13,18 @@ internal sealed partial class Parser : IDisposable
 {
     private const int CancellationPollBound = 256;
 
-    private readonly DaxParseOptions _options;
-    private TextSpan[] _spans;
-    private GreenToken[] _tokens;
-    private readonly int _tokenCount;
-    private readonly int _logicalEofIndex;
-    private readonly CancellationToken _ct;
-    private readonly Action<int>? _checkpointObserver;
-    private readonly Action<int>? _materializationCheckpointObserver;
-    private readonly Action? _onMaterialized;
+    [ThreadStatic]
+    private static Parser? t_cached;
+
+    private DaxParseOptions _options = DaxParseOptions.Default;
+    private TextSpan[] _spans = Array.Empty<TextSpan>();
+    private GreenToken[] _tokens = Array.Empty<GreenToken>();
+    private int _tokenCount;
+    private int _logicalEofIndex;
+    private CancellationToken _ct;
+    private Action<int>? _checkpointObserver;
+    private Action<int>? _materializationCheckpointObserver;
+    private Action? _onMaterialized;
 
     private int _index;
     private int _lastCheckpoint;
@@ -46,13 +49,63 @@ internal sealed partial class Parser : IDisposable
     private List<DaxDiagnostic>? _pendingSkippedDiagnostics;
     private List<GreenNode?>? _scratch;
 
-    internal Parser(DaxSourceText text, DaxParseOptions options, CancellationToken cancellationToken, Action<int>? checkpointObserver, Action<int>? materializationCheckpointObserver = null)
+    private Parser() { }
+
+    internal static Parser Rent(
+        DaxSourceText text,
+        DaxParseOptions options,
+        CancellationToken cancellationToken,
+        Action<int>? checkpointObserver,
+        Action<int>? materializationCheckpointObserver = null)
+    {
+        var parser = t_cached;
+        if (parser is not null)
+            t_cached = null;
+        else
+            parser = new Parser();
+
+        try
+        {
+            parser.Initialize(text, options, cancellationToken, checkpointObserver, materializationCheckpointObserver);
+            return parser;
+        }
+        catch
+        {
+            parser.Dispose();
+            throw;
+        }
+    }
+
+    private void Initialize(
+        DaxSourceText text,
+        DaxParseOptions options,
+        CancellationToken cancellationToken,
+        Action<int>? checkpointObserver,
+        Action<int>? materializationCheckpointObserver)
     {
         _options = options;
         _ct = cancellationToken;
         _checkpointObserver = checkpointObserver;
         _materializationCheckpointObserver = materializationCheckpointObserver;
         _onMaterialized = materializationCheckpointObserver is not null || cancellationToken.CanBeCanceled ? NoteMaterialized : null;
+
+        _index = 0;
+        _lastCheckpoint = 0;
+        _materializedCount = 0;
+        _lastMaterializationCheckpoint = 0;
+        _lastAcceptedEnd = -1;
+        _depth = 0;
+        _parenDepth = 0;
+        _braceDepth = 0;
+        _listDepth = 0;
+        _inQuery = false;
+        _inDefineSection = false;
+        _visualContext = VisualContext.None;
+        _resync = Resync.Root;
+        _suppressExpressionExpected = false;
+        _pendingSkipped?.Clear();
+        _pendingSkippedDiagnostics?.Clear();
+        _scratch?.Clear();
 
         var lexed = DaxLexer.LexToGreen(text, cancellationToken, _onMaterialized);
         _tokens = lexed.Tokens;
@@ -74,6 +127,33 @@ internal sealed partial class Parser : IDisposable
             ArrayPool<TextSpan>.Shared.Return(_spans, clearArray: false);
             _spans = Array.Empty<TextSpan>();
         }
+
+        _tokenCount = 0;
+        _logicalEofIndex = 0;
+        _options = DaxParseOptions.Default;
+        _ct = default;
+        _checkpointObserver = null;
+        _materializationCheckpointObserver = null;
+        _onMaterialized = null;
+
+        if (_scratch is not null)
+        {
+            if (_scratch.Capacity > 256) _scratch = null;
+            else _scratch.Clear();
+        }
+        if (_pendingSkipped is not null)
+        {
+            if (_pendingSkipped.Capacity > 64) _pendingSkipped = null;
+            else _pendingSkipped.Clear();
+        }
+        if (_pendingSkippedDiagnostics is not null)
+        {
+            if (_pendingSkippedDiagnostics.Capacity > 64) _pendingSkippedDiagnostics = null;
+            else _pendingSkippedDiagnostics.Clear();
+        }
+
+        if (t_cached is null)
+            t_cached = this;
     }
 
     // ---- token access ----

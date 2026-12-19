@@ -16,13 +16,13 @@ internal static class DaxParser
         Action<int>? checkpointObserver,
         Action<int>? materializationCheckpointObserver = null)
     {
-        using var parser = new Parsing.Parser(text, options, cancellationToken, checkpointObserver, materializationCheckpointObserver);
+        using var parser = Parsing.Parser.Rent(text, options, cancellationToken, checkpointObserver, materializationCheckpointObserver);
         return parser.ParseRoot();
     }
 
     internal static int ParseRootAndReportFinalDepth(DaxSourceText text, DaxParseOptions options)
     {
-        using var parser = new Parsing.Parser(text, options, CancellationToken.None, null);
+        using var parser = Parsing.Parser.Rent(text, options, CancellationToken.None, null);
         parser.ParseRoot();
         return parser.FinalNestingDepth;
     }

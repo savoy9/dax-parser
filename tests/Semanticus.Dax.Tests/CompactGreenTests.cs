@@ -111,4 +111,48 @@ public class CompactGreenTests
             Assert.Equal(lists[i].ToFullString(), withDiag.ToFullString());
         }
     }
+
+    [Fact]
+    public void Pooled_parser_resets_cleanly_after_errors_cancellation_and_concurrent_parses()
+    {
+        // Trigger error recovery, then cancellation, then clean query & expression parses on the same thread.
+        var broken = Parse("SUM('Sales'[Amount] + + )");
+        Assert.NotEmpty(broken.GetDiagnostics());
+
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+        Assert.Throws<OperationCanceledException>(() =>
+            DaxSyntaxTree.ParseExpression("1 + 2 + 3", cancellationToken: cts.Token));
+
+        var cleanQuery = DaxSyntaxTree.ParseQuery("DEFINE MEASURE 'Sales'[M] = BLANK() EVALUATE { 'Sales'[M] }");
+        Assert.Empty(cleanQuery.GetDiagnostics());
+        Assert.Equal("DEFINE MEASURE 'Sales'[M] = BLANK() EVALUATE { 'Sales'[M] }", cleanQuery.Root.ToFullString());
+
+        // Unicode whitespace and line endings still round-trip cleanly alongside ASCII fast paths.
+        const string unicodeDax = "VAR\u00A0x\u2003=\u30001\u2028RETURN\u0085x + TRUE()";
+        var unicodeTree = Parse(unicodeDax);
+        Assert.Empty(unicodeTree.GetDiagnostics());
+        Assert.Equal(unicodeDax, unicodeTree.Root.ToFullString());
+
+        // Parallel threads exercise ThreadStatic parser pool isolation.
+        var results = new string[32];
+        Parallel.For(0, results.Length, i =>
+        {
+            var src = i % 2 == 0
+                ? $"VAR n = {i} RETURN DIVIDE(n, BLANK())"
+                : $"DEFINE MEASURE 'T'[M{i}] = SUM('T'[C]) EVALUATE {{ 'T'[M{i}] }}";
+            var kind = i % 2 == 0 ? DaxSourceKind.Expression : DaxSourceKind.Query;
+            var tree = DaxSyntaxTree.Parse(DaxSourceText.From(src), new DaxParseOptions { SourceKind = kind });
+            Assert.Empty(tree.GetDiagnostics());
+            results[i] = tree.Root.ToFullString();
+        });
+
+        for (var i = 0; i < results.Length; i++)
+        {
+            var expected = i % 2 == 0
+                ? $"VAR n = {i} RETURN DIVIDE(n, BLANK())"
+                : $"DEFINE MEASURE 'T'[M{i}] = SUM('T'[C]) EVALUATE {{ 'T'[M{i}] }}";
+            Assert.Equal(expected, results[i]);
+        }
+    }
 }

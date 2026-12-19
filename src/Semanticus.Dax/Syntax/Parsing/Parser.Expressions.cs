@@ -344,7 +344,7 @@ internal sealed partial class Parser
             }
 
             var close = Expect(SyntaxKind.CloseParenToken, DaxParserDiagnosticCodes.CloseParenExpected);
-            return GreenFactory.Node(SyntaxKind.ArgumentList, open, list, close);
+            return GreenFactory.ArgumentList(open, list, close);
         }
         finally
         {

@@ -26,12 +26,10 @@ internal static class CharInfo
     // and U+FEFF (BOM only at position 0, otherwise BadToken).
     public static bool IsHorizontalWhitespace(char c)
     {
+        if (c == ' ') return true;
+        if (c < 0x80) return c == '\t' || c == '\v' || c == '\f';
         int u = c;
-        return u == 0x0009 // CHARACTER TABULATION
-            || u == 0x000B // LINE TABULATION
-            || u == 0x000C // FORM FEED
-            || u == 0x0020 // SPACE
-            || u == 0x00A0 // NO-BREAK SPACE
+        return u == 0x00A0 // NO-BREAK SPACE
             || u == 0x1680 // OGHAM SPACE MARK
             || u == 0x180E // MONGOLIAN VOWEL SEPARATOR (legacy vendored compatibility)
             || (u >= 0x2000 && u <= 0x200A) // EN QUAD .. HAIR SPACE
@@ -44,10 +42,9 @@ internal static class CharInfo
     // unit by the scanner; this predicate only reports that a line ending begins here.
     public static bool IsLineEndingStart(char c)
     {
+        if (c < 0x80) return c == '\n' || c == '\r';
         int u = c;
-        return u == 0x000D  // CR
-            || u == 0x000A  // LF
-            || u == 0x0085  // NEL
+        return u == 0x0085  // NEL
             || u == 0x2028  // LINE SEPARATOR
             || u == 0x2029; // PARAGRAPH SEPARATOR
     }

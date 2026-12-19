@@ -32,6 +32,8 @@ internal static class GreenFactory
 
     private static readonly GreenToken BareEof = GreenToken.Create(SyntaxKind.EndOfFileToken, string.Empty, string.Empty);
     private static readonly GreenToken BareOpenParen = GreenToken.Create(SyntaxKind.OpenParenToken, "(", "(");
+    private static readonly GreenToken OpenParenLf = GreenToken.Create(SyntaxKind.OpenParenToken, "(", "(", trailingTrivia: LfTriviaArray);
+    private static readonly GreenToken OpenParenCrLf = GreenToken.Create(SyntaxKind.OpenParenToken, "(", "(", trailingTrivia: CrLfTriviaArray);
     private static readonly GreenToken BareCloseParen = GreenToken.Create(SyntaxKind.CloseParenToken, ")", ")");
     private static readonly GreenToken CloseParenSpace = GreenToken.Create(SyntaxKind.CloseParenToken, ")", ")", trailingTrivia: SpaceTriviaArray);
     private static readonly GreenToken CloseParenLf = GreenToken.Create(SyntaxKind.CloseParenToken, ")", ")", trailingTrivia: LfTriviaArray);
@@ -43,6 +45,9 @@ internal static class GreenFactory
     private static readonly GreenToken BareOpenBrace = GreenToken.Create(SyntaxKind.OpenBraceToken, "{", "{");
     private static readonly GreenToken OpenBraceSpace = GreenToken.Create(SyntaxKind.OpenBraceToken, "{", "{", trailingTrivia: SpaceTriviaArray);
     private static readonly GreenToken BareCloseBrace = GreenToken.Create(SyntaxKind.CloseBraceToken, "}", "}");
+    private static readonly GreenToken CloseBraceSpace = GreenToken.Create(SyntaxKind.CloseBraceToken, "}", "}", trailingTrivia: SpaceTriviaArray);
+    private static readonly GreenToken CloseBraceLf = GreenToken.Create(SyntaxKind.CloseBraceToken, "}", "}", trailingTrivia: LfTriviaArray);
+    private static readonly GreenToken CloseBraceCrLf = GreenToken.Create(SyntaxKind.CloseBraceToken, "}", "}", trailingTrivia: CrLfTriviaArray);
     private static readonly GreenToken BareDot = GreenToken.Create(SyntaxKind.DotToken, ".", ".");
     private static readonly GreenToken BareColon = GreenToken.Create(SyntaxKind.ColonToken, ":", ":");
     private static readonly GreenToken ColonSpace = GreenToken.Create(SyntaxKind.ColonToken, ":", ":", trailingTrivia: SpaceTriviaArray);
@@ -94,10 +99,24 @@ internal static class GreenFactory
     private static readonly GreenToken FourSpaceReturnLf = GreenToken.Create(SyntaxKind.ReturnKeyword, "RETURN", "RETURN", leadingTrivia: FourSpaceTriviaArray, trailingTrivia: LfTriviaArray);
     private static readonly GreenToken FourSpaceMeasureSpace = GreenToken.Create(SyntaxKind.MeasureKeyword, "MEASURE", "MEASURE", leadingTrivia: FourSpaceTriviaArray, trailingTrivia: SpaceTriviaArray);
     private static readonly GreenToken FourSpaceFunctionSpace = GreenToken.Create(SyntaxKind.FunctionKeyword, "FUNCTION", "FUNCTION", leadingTrivia: FourSpaceTriviaArray, trailingTrivia: SpaceTriviaArray);
+    private static readonly GreenToken FourSpaceAxisSpace = GreenToken.Create(SyntaxKind.AxisKeyword, "AXIS", "AXIS", leadingTrivia: FourSpaceTriviaArray, trailingTrivia: SpaceTriviaArray);
+    private static readonly GreenToken FourSpaceCloseParen = GreenToken.Create(SyntaxKind.CloseParenToken, ")", ")", leadingTrivia: FourSpaceTriviaArray);
+    private static readonly GreenToken FourSpaceCloseParenLf = GreenToken.Create(SyntaxKind.CloseParenToken, ")", ")", leadingTrivia: FourSpaceTriviaArray, trailingTrivia: LfTriviaArray);
+    private static readonly GreenToken EightSpaceCloseParen = GreenToken.Create(SyntaxKind.CloseParenToken, ")", ")", leadingTrivia: EightSpaceTriviaArray);
+    private static readonly GreenToken EightSpaceCloseParenLf = GreenToken.Create(SyntaxKind.CloseParenToken, ")", ")", leadingTrivia: EightSpaceTriviaArray, trailingTrivia: LfTriviaArray);
+    private static readonly GreenToken EightSpaceGroupSpace = GreenToken.Create(SyntaxKind.GroupKeyword, "GROUP", "GROUP", leadingTrivia: EightSpaceTriviaArray, trailingTrivia: SpaceTriviaArray);
+    private static readonly GreenToken EightSpaceTotalSpace = GreenToken.Create(SyntaxKind.TotalKeyword, "TOTAL", "TOTAL", leadingTrivia: EightSpaceTriviaArray, trailingTrivia: SpaceTriviaArray);
+    private static readonly GreenToken EightSpaceOrderSpace = GreenToken.Create(SyntaxKind.OrderKeyword, "ORDER", "ORDER", leadingTrivia: EightSpaceTriviaArray, trailingTrivia: SpaceTriviaArray);
+    private static readonly GreenToken EightSpaceDensifySpace = GreenToken.Create(SyntaxKind.DensifyKeyword, "DENSIFY", "DENSIFY", leadingTrivia: EightSpaceTriviaArray, trailingTrivia: SpaceTriviaArray);
     private static readonly GreenToken BareZero = GreenToken.Create(SyntaxKind.IntegerLiteralToken, "0", "0");
     private static readonly GreenToken BareOne = GreenToken.Create(SyntaxKind.IntegerLiteralToken, "1", "1");
     private static readonly GreenToken ZeroSpace = GreenToken.Create(SyntaxKind.IntegerLiteralToken, "0", "0", trailingTrivia: SpaceTriviaArray);
     private static readonly GreenToken OneSpace = GreenToken.Create(SyntaxKind.IntegerLiteralToken, "1", "1", trailingTrivia: SpaceTriviaArray);
+
+    private static readonly GreenSyntaxNode EmptyArgList = GreenSyntaxNode.Create(SyntaxKind.ArgumentList, BareOpenParen, GreenSyntaxList.Empty, BareCloseParen);
+    private static readonly GreenSyntaxNode EmptyArgListSpace = GreenSyntaxNode.Create(SyntaxKind.ArgumentList, BareOpenParen, GreenSyntaxList.Empty, CloseParenSpace);
+    private static readonly GreenSyntaxNode EmptyArgListLf = GreenSyntaxNode.Create(SyntaxKind.ArgumentList, BareOpenParen, GreenSyntaxList.Empty, CloseParenLf);
+    private static readonly GreenSyntaxNode EmptyArgListCrLf = GreenSyntaxNode.Create(SyntaxKind.ArgumentList, BareOpenParen, GreenSyntaxList.Empty, CloseParenCrLf);
 
     internal static IReadOnlyList<GreenTrivia> SingleTriviaArray(GreenTrivia trivia)
         => ReferenceEquals(trivia, SpaceTrivia) ? SpaceTriviaArray
@@ -123,6 +142,18 @@ internal static class GreenFactory
 
     internal static GreenSyntaxNode MissingExpression(IReadOnlyList<DaxDiagnostic>? diagnostics = null)
         => diagnostics is { Count: > 0 } ? GreenSyntaxNode.Create(SyntaxKind.MissingExpression, diagnostics) : EmptyMissingExpression;
+
+    internal static GreenSyntaxNode ArgumentList(GreenToken open, GreenSyntaxList list, GreenToken close)
+    {
+        if (ReferenceEquals(list, GreenSyntaxList.Empty) && ReferenceEquals(open, BareOpenParen))
+        {
+            if (ReferenceEquals(close, BareCloseParen)) return EmptyArgList;
+            if (ReferenceEquals(close, CloseParenSpace)) return EmptyArgListSpace;
+            if (ReferenceEquals(close, CloseParenLf)) return EmptyArgListLf;
+            if (ReferenceEquals(close, CloseParenCrLf)) return EmptyArgListCrLf;
+        }
+        return GreenSyntaxNode.Create(SyntaxKind.ArgumentList, open, list, close);
+    }
 
     internal static GreenTrivia Trivia(DaxTriviaKind kind, string text, IReadOnlyList<DaxDiagnostic>? diagnostics = null)
     {
@@ -191,6 +222,7 @@ internal static class GreenFactory
                         case SyntaxKind.CommaToken: return CommaSpace;
                         case SyntaxKind.CloseParenToken: return CloseParenSpace;
                         case SyntaxKind.OpenBraceToken: return OpenBraceSpace;
+                        case SyntaxKind.CloseBraceToken: return CloseBraceSpace;
                         case SyntaxKind.ColonToken: return ColonSpace;
                         case SyntaxKind.EqualsToken: return EqualsSpace;
                         case SyntaxKind.PlusToken: return PlusSpace;
@@ -234,8 +266,10 @@ internal static class GreenFactory
                 {
                     switch (kind)
                     {
+                        case SyntaxKind.OpenParenToken: return OpenParenLf;
                         case SyntaxKind.CommaToken: return CommaLf;
                         case SyntaxKind.CloseParenToken: return CloseParenLf;
+                        case SyntaxKind.CloseBraceToken: return CloseBraceLf;
                         case SyntaxKind.ReturnKeyword when ReferenceEquals(text, "RETURN"): return ReturnLf;
                         case SyntaxKind.DefineKeyword when ReferenceEquals(text, "DEFINE"): return DefineLf;
                         case SyntaxKind.EvaluateKeyword when ReferenceEquals(text, "EVALUATE"): return EvaluateLf;
@@ -246,8 +280,10 @@ internal static class GreenFactory
                 {
                     switch (kind)
                     {
+                        case SyntaxKind.OpenParenToken: return OpenParenCrLf;
                         case SyntaxKind.CommaToken: return CommaCrLf;
                         case SyntaxKind.CloseParenToken: return CloseParenCrLf;
+                        case SyntaxKind.CloseBraceToken: return CloseBraceCrLf;
                         case SyntaxKind.ReturnKeyword when ReferenceEquals(text, "RETURN"): return ReturnCrLf;
                         case SyntaxKind.DefineKeyword when ReferenceEquals(text, "DEFINE"): return DefineCrLf;
                         case SyntaxKind.EvaluateKeyword when ReferenceEquals(text, "EVALUATE"): return EvaluateCrLf;
@@ -256,15 +292,39 @@ internal static class GreenFactory
             }
             else if (ReferenceEquals(leadingTrivia, FourSpaceTriviaArray))
             {
-                if (ReferenceEquals(trailingTrivia, SpaceTriviaArray))
+                if (trailingTrivia is null)
+                {
+                    if (kind == SyntaxKind.CloseParenToken) return FourSpaceCloseParen;
+                }
+                else if (ReferenceEquals(trailingTrivia, SpaceTriviaArray))
                 {
                     if (kind == SyntaxKind.VarKeyword && ReferenceEquals(text, "VAR")) return FourSpaceVarSpace;
                     if (kind == SyntaxKind.MeasureKeyword && ReferenceEquals(text, "MEASURE")) return FourSpaceMeasureSpace;
                     if (kind == SyntaxKind.FunctionKeyword && ReferenceEquals(text, "FUNCTION")) return FourSpaceFunctionSpace;
+                    if (kind == SyntaxKind.AxisKeyword && ReferenceEquals(text, "AXIS")) return FourSpaceAxisSpace;
                 }
-                else if (ReferenceEquals(trailingTrivia, LfTriviaArray) && kind == SyntaxKind.ReturnKeyword && ReferenceEquals(text, "RETURN"))
+                else if (ReferenceEquals(trailingTrivia, LfTriviaArray))
                 {
-                    return FourSpaceReturnLf;
+                    if (kind == SyntaxKind.CloseParenToken) return FourSpaceCloseParenLf;
+                    if (kind == SyntaxKind.ReturnKeyword && ReferenceEquals(text, "RETURN")) return FourSpaceReturnLf;
+                }
+            }
+            else if (ReferenceEquals(leadingTrivia, EightSpaceTriviaArray))
+            {
+                if (trailingTrivia is null)
+                {
+                    if (kind == SyntaxKind.CloseParenToken) return EightSpaceCloseParen;
+                }
+                else if (ReferenceEquals(trailingTrivia, LfTriviaArray))
+                {
+                    if (kind == SyntaxKind.CloseParenToken) return EightSpaceCloseParenLf;
+                }
+                else if (ReferenceEquals(trailingTrivia, SpaceTriviaArray))
+                {
+                    if (kind == SyntaxKind.GroupKeyword && ReferenceEquals(text, "GROUP")) return EightSpaceGroupSpace;
+                    if (kind == SyntaxKind.TotalKeyword && ReferenceEquals(text, "TOTAL")) return EightSpaceTotalSpace;
+                    if (kind == SyntaxKind.OrderKeyword && ReferenceEquals(text, "ORDER")) return EightSpaceOrderSpace;
+                    if (kind == SyntaxKind.DensifyKeyword && ReferenceEquals(text, "DENSIFY")) return EightSpaceDensifySpace;
                 }
             }
         }
