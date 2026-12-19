@@ -697,6 +697,87 @@ public abstract class SyntaxNode
         return DiagnosticCollector.Sorted(collected);
     }
 
+    /// <summary>
+    /// Returns <c>true</c> if this syntax subtree and <paramref name="other"/> have identical structure,
+    /// token kinds, missing flags, and token text. When <paramref name="ignoreTrivia"/> is <c>true</c>
+    /// (the default), comments and whitespace are ignored. Runs iteratively (stack-safe at arbitrary depth).
+    /// </summary>
+    public bool IsEquivalentTo(SyntaxNode? other, bool ignoreTrivia = true)
+    {
+        if (other is null) return false;
+        if (ReferenceEquals(Green, other.Green)) return true;
+        return AreGreenNodesEquivalent(Green, other.Green, ignoreTrivia);
+    }
+
+    internal static bool AreGreenNodesEquivalent(GreenNode leftRoot, GreenNode rightRoot, bool ignoreTrivia)
+    {
+        if (ReferenceEquals(leftRoot, rightRoot)) return true;
+
+        var stack = new Stack<(GreenNode Left, GreenNode Right)>();
+        stack.Push((leftRoot, rightRoot));
+
+        while (stack.Count > 0)
+        {
+            var (a, b) = stack.Pop();
+            if (ReferenceEquals(a, b)) continue;
+            if (a.Kind != b.Kind || a.IsToken != b.IsToken || a.IsList != b.IsList || a.SlotCount != b.SlotCount)
+                return false;
+
+            if (a is GreenToken ta)
+            {
+                var tb = (GreenToken)b;
+                if (ta.IsMissing != tb.IsMissing || !string.Equals(ta.Text, tb.Text, StringComparison.Ordinal))
+                    return false;
+
+                if (!ignoreTrivia)
+                {
+                    if (!CompareTriviaLists(ta.LeadingTrivia, tb.LeadingTrivia, stack) ||
+                        !CompareTriviaLists(ta.TrailingTrivia, tb.TrailingTrivia, stack))
+                        return false;
+                }
+                continue;
+            }
+
+            var count = a.SlotCount;
+            for (var i = count - 1; i >= 0; i--)
+            {
+                var sa = a.GetSlot(i);
+                var sb = b.GetSlot(i);
+                if (ReferenceEquals(sa, sb)) continue;
+                if (sa is null || sb is null) return false;
+                stack.Push((sa, sb));
+            }
+        }
+
+        return true;
+    }
+
+    private static bool CompareTriviaLists(
+        IReadOnlyList<GreenTrivia> left,
+        IReadOnlyList<GreenTrivia> right,
+        Stack<(GreenNode Left, GreenNode Right)> stack)
+    {
+        if (ReferenceEquals(left, right)) return true;
+        if (left.Count != right.Count) return false;
+
+        for (var i = 0; i < left.Count; i++)
+        {
+            var ta = left[i];
+            var tb = right[i];
+            if (ReferenceEquals(ta, tb)) continue;
+            if (ta.Kind != tb.Kind || ta.HasStructure != tb.HasStructure) return false;
+            if (ta.HasStructure)
+            {
+                stack.Push((ta.Structure!, tb.Structure!));
+            }
+            else if (!string.Equals(ta.Text, tb.Text, StringComparison.Ordinal))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public string ToFullString() => Green.ToFullString();
 
     public override string ToString()

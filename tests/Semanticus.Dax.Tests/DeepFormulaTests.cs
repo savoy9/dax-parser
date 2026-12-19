@@ -248,6 +248,7 @@ public class DeepFormulaTests
     [InlineData("last-token", 200_000)]
     [InlineData("token-walk-next-prev", 50_000)]
     [InlineData("replace-node", 50_000)]
+    [InlineData("is-equivalent", 50_000)]
     [InlineData("void-visitor", 50_000)]
     [InlineData("walker", 50_000)]
     [InlineData("rewriter", 50_000)]

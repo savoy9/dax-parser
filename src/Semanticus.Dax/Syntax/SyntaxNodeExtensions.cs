@@ -142,6 +142,122 @@ public static class SyntaxNodeExtensions
     }
 
     /// <summary>
+    /// Returns a copy of <paramref name="node"/> with its leading trivia copied from <paramref name="source"/>'s
+    /// first token and its trailing trivia copied from <paramref name="source"/>'s last token.
+    /// Useful when pairing with <see cref="ReplaceNode{TRoot}"/> to preserve surrounding formatting.
+    /// </summary>
+    public static TNode WithTriviaFrom<TNode>(this TNode node, SyntaxNode source)
+        where TNode : SyntaxNode
+    {
+        if (node is null) throw new ArgumentNullException(nameof(node));
+        if (source is null) throw new ArgumentNullException(nameof(source));
+
+        var first = node.GetFirstToken();
+        if (first.Kind == SyntaxKind.None) return node;
+        var last = node.GetLastToken();
+
+        var srcFirst = source.GetFirstToken();
+        var srcLast = source.GetLastToken();
+        var leading = srcFirst.Kind != SyntaxKind.None ? (IEnumerable<SyntaxTrivia>)srcFirst.LeadingTrivia : Array.Empty<SyntaxTrivia>();
+        var trailing = srcLast.Kind != SyntaxKind.None ? (IEnumerable<SyntaxTrivia>)srcLast.TrailingTrivia : Array.Empty<SyntaxTrivia>();
+
+        if (first == last)
+            return node.ReplaceToken(first, first.WithLeadingTrivia(leading).WithTrailingTrivia(trailing));
+
+        return node.ReplaceTokens(
+            [first, last],
+            (orig, _) => orig == first ? orig.WithLeadingTrivia(leading) : orig.WithTrailingTrivia(trailing));
+    }
+
+    /// <summary>
+    /// Returns a copy of <paramref name="node"/> with leading trivia removed from its first token and
+    /// trailing trivia removed from its last token.
+    /// </summary>
+    public static TNode WithoutTrivia<TNode>(this TNode node)
+        where TNode : SyntaxNode
+    {
+        if (node is null) throw new ArgumentNullException(nameof(node));
+
+        var first = node.GetFirstToken();
+        if (first.Kind == SyntaxKind.None) return node;
+        var last = node.GetLastToken();
+
+        if (!first.HasLeadingTrivia && !last.HasTrailingTrivia) return node;
+
+        if (first == last)
+            return node.ReplaceToken(first, first.WithoutTrivia());
+
+        if (first.HasLeadingTrivia && last.HasTrailingTrivia)
+        {
+            return node.ReplaceTokens(
+                [first, last],
+                (orig, _) => orig == first
+                    ? orig.WithLeadingTrivia(Array.Empty<SyntaxTrivia>())
+                    : orig.WithTrailingTrivia(Array.Empty<SyntaxTrivia>()));
+        }
+
+        return first.HasLeadingTrivia
+            ? node.ReplaceToken(first, first.WithLeadingTrivia(Array.Empty<SyntaxTrivia>()))
+            : node.ReplaceToken(last, last.WithTrailingTrivia(Array.Empty<SyntaxTrivia>()));
+    }
+
+    /// <summary>
+    /// Returns a copy of <paramref name="root"/> with all <see cref="SyntaxKind.EndOfLineTrivia"/> items
+    /// normalized to <paramref name="newLine"/> (default <c>"\n"</c>). Returns <paramref name="root"/> unchanged
+    /// when all line endings already match. Runs iteratively without recursion.
+    /// </summary>
+    public static TRoot NormalizeLineEndings<TRoot>(this TRoot root, string newLine = "\n")
+        where TRoot : SyntaxNode
+    {
+        if (root is null) throw new ArgumentNullException(nameof(root));
+        var normalizedTrivia = SyntaxTrivia.EndOfLine(newLine);
+
+        List<SyntaxToken>? tokensToUpdate = null;
+        foreach (var token in root.DescendantTokens())
+        {
+            if (NeedsLineEndingNormalization(token.LeadingTrivia, newLine) ||
+                NeedsLineEndingNormalization(token.TrailingTrivia, newLine))
+            {
+                (tokensToUpdate ??= new List<SyntaxToken>()).Add(token);
+            }
+        }
+
+        if (tokensToUpdate is null) return root;
+
+        return root.ReplaceTokens(tokensToUpdate, (orig, _) =>
+        {
+            var updated = orig;
+            if (NeedsLineEndingNormalization(orig.LeadingTrivia, newLine))
+                updated = updated.WithLeadingTrivia(ReplaceLineEndings(orig.LeadingTrivia, normalizedTrivia));
+            if (NeedsLineEndingNormalization(orig.TrailingTrivia, newLine))
+                updated = updated.WithTrailingTrivia(ReplaceLineEndings(orig.TrailingTrivia, normalizedTrivia));
+            return updated;
+        });
+    }
+
+    private static bool NeedsLineEndingNormalization(SyntaxTriviaList list, string newLine)
+    {
+        for (var i = 0; i < list.Count; i++)
+        {
+            var item = list[i];
+            if (item.Kind == SyntaxKind.EndOfLineTrivia && !string.Equals(item.Text, newLine, StringComparison.Ordinal))
+                return true;
+        }
+        return false;
+    }
+
+    private static List<SyntaxTrivia> ReplaceLineEndings(SyntaxTriviaList list, SyntaxTrivia normalized)
+    {
+        var result = new List<SyntaxTrivia>(list.Count);
+        for (var i = 0; i < list.Count; i++)
+        {
+            var item = list[i];
+            result.Add(item.Kind == SyntaxKind.EndOfLineTrivia ? normalized : item);
+        }
+        return result;
+    }
+
+    /// <summary>
     /// Enumerates all comment trivia (<c>//</c>, <c>--</c>, <c>///</c>, and <c>/* ... */</c>) inside
     /// <paramref name="root"/> in source order without recursion.
     /// </summary>

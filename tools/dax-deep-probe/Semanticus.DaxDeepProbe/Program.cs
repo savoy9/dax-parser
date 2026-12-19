@@ -33,7 +33,7 @@ internal static class Program
         if (args.Length is < 1 or > 2)
         {
             Console.Error.WriteLine("usage: Semanticus.DaxDeepProbe <probe> [terms]");
-            Console.Error.WriteLine("probes: power, descendant-nodes, descendant-nodes-and-tokens, descendant-tokens, descendant-trivia, find-token, first-token, last-token, token-walk-next-prev, replace-node, structured-trivia, visitor, walker, rewriter, render");
+            Console.Error.WriteLine("probes: power, descendant-nodes, descendant-nodes-and-tokens, descendant-tokens, descendant-trivia, find-token, first-token, last-token, token-walk-next-prev, replace-node, is-equivalent, structured-trivia, visitor, walker, rewriter, render");
             return 64;
         }
 
@@ -52,6 +52,7 @@ internal static class Program
             case "last-token": return LastToken(terms);
             case "token-walk-next-prev": return TokenWalkNextPrev(terms);
             case "replace-node": return ReplaceNodeProbe(terms);
+            case "is-equivalent": return IsEquivalentProbe(terms);
             case "structured-trivia": return StructuredTrivia(terms);
             case "visitor": return Visitor(terms);
             case "void-visitor": return VoidVisitor(terms);
@@ -196,6 +197,23 @@ internal static class Program
             return Fail("replace-node: last token replacement mismatch");
 
         Console.WriteLine($"replace-node terms={terms} ok");
+        return 0;
+    }
+
+    private static int IsEquivalentProbe(int terms)
+    {
+        var a = DaxSyntaxTree.ParseExpression(Chain("1 + ", terms - 1) + "1").Root;
+        var b = DaxSyntaxTree.ParseExpression(Chain("1+ ", terms - 1) + "1").Root;
+        var c = DaxSyntaxTree.ParseExpression(Chain("1 + ", terms - 1) + "2").Root;
+
+        if (!a.IsEquivalentTo(b, ignoreTrivia: true))
+            return Fail("is-equivalent: expected trivia-insensitive equivalence");
+        if (a.IsEquivalentTo(b, ignoreTrivia: false))
+            return Fail("is-equivalent: expected trivia-sensitive inequality");
+        if (a.IsEquivalentTo(c, ignoreTrivia: true))
+            return Fail("is-equivalent: expected tail-value inequality");
+
+        Console.WriteLine($"is-equivalent terms={terms} ok");
         return 0;
     }
 

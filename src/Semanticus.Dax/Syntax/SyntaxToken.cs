@@ -138,6 +138,17 @@ public readonly struct SyntaxToken : IEquatable<SyntaxToken>
         return new SyntaxToken(replacement, null, 0, _tree);
     }
 
+    /// <summary>
+    /// Returns <c>true</c> if this token and <paramref name="other"/> have the same syntax kind, missing flag,
+    /// and source text (optionally ignoring leading and trailing trivia when <paramref name="ignoreTrivia"/> is <c>true</c>).
+    /// </summary>
+    public bool IsEquivalentTo(SyntaxToken other, bool ignoreTrivia = true)
+    {
+        if (ReferenceEquals(Green, other.Green)) return true;
+        if (Green is null || other.Green is null) return false;
+        return SyntaxNode.AreGreenNodesEquivalent(Green, other.Green, ignoreTrivia);
+    }
+
     public string ToFullString() => Green?.ToFullString() ?? string.Empty;
 
     public override string ToString() => Text;
