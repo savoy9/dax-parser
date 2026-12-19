@@ -53,7 +53,7 @@ Console.WriteLine(string.Join(", ", functions));
 - **Zero runtime dependencies:** Pure .NET BCL only (`net8.0` and `net10.0`). No TOM, ANTLR, or Power BI client libraries required.
 - **AOT and trimming:** Both target assemblies declare `IsAotCompatible=True` and `IsTrimmable=True`. CI publishes the .NET 10 Linux x64 probe as a Native AOT executable and shared library (`NativeLib=Shared`) with zero trim or AOT warnings. Python calls the shared library via `ctypes`.
 - **Full DAX grammar:** Expressions, `VAR`/`RETURN` blocks, table and row constructors, UDFs (with parameter type hints and defaults), and complete DAX queries (`DEFINE`, `MEASURE`, `COLUMN`, `TABLE`, `VAR`, `FUNCTION`, `MPARAMETER`, `ENTITY`, definition annotations, `EVALUATE`, `WITH VISUAL SHAPE`, `ORDER BY`, `START AT`).
-- **Roslyn-style API:** Immutable red/green tree with `DescendantNodes`, `DescendantTokens`, `Ancestors`, `FirstAncestorOrSelf<T>`, `FindToken`, `FindNode`, `GetNextToken`, `GetPreviousToken`, `ReplaceNode`/`ReplaceToken`, `IsEquivalentTo`, `WithTriviaFrom`, `NormalizeLineEndings`, `TextChange`/`WithChanges`, `SyntaxTrivia` factories, `DaxSyntaxFacts` quoting helpers, `DaxSyntaxVisitor`, `DaxSyntaxWalker`, and `DaxSyntaxRewriter`.
+- **Roslyn-style API:** Immutable red/green tree with zero-allocation syntax/trivia list enumerators, pooled stack-safe `DescendantNodes`/`DescendantTokens`, `Ancestors`, `FirstAncestorOrSelf<T>`, `FindToken`, `FindNode`, `GetNextToken`, `GetPreviousToken`, `ReplaceNode`/`ReplaceToken`, `IsEquivalentTo`, `WithTriviaFrom`, `NormalizeLineEndings`, `TextChange`/`WithChanges`, `DaxDocComment` (`GetDocumentationComment`), `SyntaxTrivia` factories, `DaxSyntaxFacts` quoting helpers, `DaxSyntaxVisitor`, `DaxSyntaxWalker`, and `DaxSyntaxRewriter`.
 - **Safe on huge inputs:** Configurable nesting depth, cancellation tokens, iterative `DescendantNodes`/`DescendantTokens`/`DescendantTrivia`/`FindToken` walks tested up to 200,000-term generated chains, and stack-safe `GetNextToken`/`GetPreviousToken`, `ReplaceNode`/`ReplaceToken`, `DaxSyntaxVisitor`, `DaxSyntaxWalker`, and `DaxSyntaxRewriter` tested up to 50,000 terms.
 
 ## Cookbook examples
@@ -89,13 +89,29 @@ var enclosingCall = token.Parent?.FirstAncestorOrSelf<CallExpressionSyntax>();
 Console.WriteLine(enclosingCall?.Name); // SUM
 ```
 
+### Read `///` documentation comments on a DAX UDF
+
+```csharp
+const string udf = """
+    /// Computes net margin percentage safely.
+    /// @param {DECIMAL} sales - Total net sales.
+    /// @param {DECIMAL} cost - Total cost of goods.
+    /// @returns Safe ratio between 0 and 1.
+    (sales : DECIMAL VAL, cost : DECIMAL VAL) => DIVIDE(sales - cost, sales, BLANK())
+    """;
+
+var tree = DaxSyntaxTree.ParseUdfBody(udf);
+var doc = tree.Root.GetDocumentationComment();
+Console.WriteLine(doc?.Summary); // Computes net margin percentage safely.
+```
+
 ## Run tests and eval
 
 ```bash
 ./eval.sh
 ```
 
-`./eval.sh` verifies zero library dependencies, builds in Release for `net8.0` and `net10.0` with zero warnings, runs the full conformance and stack-safety test suite on both runtimes, validates the multi-target `.nupkg`, executes the quickstart sample, and runs a 12,000-parse round-trip throughput benchmark.
+`./eval.sh` verifies zero library dependencies, builds in Release for `net8.0` and `net10.0` with zero warnings, runs the full conformance and stack-safety test suite on both runtimes, validates the multi-target `.nupkg`, executes the quickstart sample, and runs both a 12,000-parse round-trip benchmark and a 2,400-tree full AST traversal benchmark.
 
 ## Build a NuGet package locally
 

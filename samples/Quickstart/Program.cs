@@ -130,7 +130,57 @@ static int RunBenchmark()
     var parsesPerSec = totalParses / (elapsedMs / 1000.0);
     var usPerParse = (elapsedMs * 1000.0) / totalParses;
 
+    // Warm up full AST + token + list + trivia traversal.
+    foreach (var (kind, src) in samples)
+    {
+        var warmTree = DaxSyntaxTree.Parse(DaxSourceText.From(src), new DaxParseOptions { SourceKind = kind });
+        WalkTree(warmTree.Root);
+    }
+
+    // Pre-parse cold trees so traversal measures pure red-tree walk allocations (not parsing).
+    const int walkIterations = 400;
+    var walkTrees = new DaxSyntaxTree[walkIterations * samples.Length];
+    var idx = 0;
+    for (var i = 0; i < walkIterations; i++)
+    {
+        foreach (var (kind, src) in samples)
+            walkTrees[idx++] = DaxSyntaxTree.Parse(DaxSourceText.From(src), new DaxParseOptions { SourceKind = kind });
+    }
+
+    var walkAllocBefore = GC.GetAllocatedBytesForCurrentThread();
+    var walkSw = Stopwatch.StartNew();
+    long walkCheckSum = 0;
+    for (var i = 0; i < walkTrees.Length; i++)
+        walkCheckSum += WalkTree(walkTrees[i].Root);
+    walkSw.Stop();
+
+    var walkAllocBytes = GC.GetAllocatedBytesForCurrentThread() - walkAllocBefore;
+    var walkAllocPerTree = walkAllocBytes / walkTrees.Length;
+    var walkElapsedMs = Math.Max(walkSw.Elapsed.TotalMilliseconds, 0.001);
+    var walksPerSec = walkTrees.Length / (walkElapsedMs / 1000.0);
+
     Console.WriteLine(
-        $"{{\"parses\":{totalParses},\"roundtrip_ok\":true,\"elapsed_ms\":{elapsedMs:F1},\"parses_per_sec\":{parsesPerSec:F0},\"avg_us\":{usPerParse:F1},\"alloc_bytes_per_parse\":{allocPerParse},\"chars\":{totalChars}}}");
+        $"{{\"parses\":{totalParses},\"roundtrip_ok\":true,\"elapsed_ms\":{elapsedMs:F1},\"parses_per_sec\":{parsesPerSec:F0},\"avg_us\":{usPerParse:F1},\"alloc_bytes_per_parse\":{allocPerParse},\"walks_per_sec\":{walksPerSec:F0},\"walk_alloc_bytes_per_tree\":{walkAllocPerTree},\"walk_checksum\":{walkCheckSum},\"chars\":{totalChars}}}");
     return 0;
+}
+
+static long WalkTree(SyntaxNode root)
+{
+    long count = 0;
+    foreach (var node in root.DescendantNodes())
+    {
+        count++;
+        if (node is CallExpressionSyntax call)
+        {
+            foreach (var arg in call.ArgumentList.Arguments)
+                count += arg.Span.Length;
+        }
+    }
+    foreach (var tok in root.DescendantTokens())
+    {
+        count++;
+        foreach (var tr in tok.LeadingTrivia) count += tr.Span.Length;
+        foreach (var tr in tok.TrailingTrivia) count += tr.Span.Length;
+    }
+    return count;
 }

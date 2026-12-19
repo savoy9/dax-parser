@@ -186,6 +186,8 @@ summary = {
     "parses_per_sec": int(bench["parses_per_sec"]),
     "avg_us": float(bench["avg_us"]),
     "alloc_bytes_per_parse": int(bench["alloc_bytes_per_parse"]),
+    "walks_per_sec": int(bench["walks_per_sec"]),
+    "walk_alloc_bytes_per_tree": int(bench["walk_alloc_bytes_per_tree"]),
     "quickstart_s": float(qs_s),
     "test_s": float(test_s),
     "src_files": int(src_files),

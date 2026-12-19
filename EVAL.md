@@ -11,13 +11,13 @@ CI also publishes `Semanticus.DaxDeepProbe` with .NET 10 Native AOT on Linux x64
    - **Zero external dependencies:** `src/Semanticus.Dax/Semanticus.Dax.csproj` has `0` `<PackageReference>` and `0` `<ProjectReference>` items.
    - **Clean Release build and NuGet pack:** `0` build warnings or errors, including trim and AOT diagnostics, and a verified multi-target `.nupkg` (`lib/net8.0` + `lib/net10.0`, MIT, `0` dependencies). Tests check `IsAotCompatible=True` and `IsTrimmable=True` on each target assembly.
    - **Conformance and deep-formula tests:** 100% of active tests in `Semanticus.Dax.Tests` pass (`0` failures) across `net8.0` and `net10.0`, including lossless round-trip, full DAX query grammar (`WITH VISUAL SHAPE`, `MPARAMETER`, `ENTITY`, annotations), UDFs, fuzzing, out-of-process 200,000-term stack-safety probes, and self-checking test hygiene.
-   - **Throughput, allocation, and round-trip benchmark:** `samples/Quickstart -- --bench` parses 12,000 real DAX expressions, UDFs, and queries with `100%` lossless round-trip and records `parses_per_sec`, `avg_us`, and deterministic `alloc_bytes_per_parse`.
+   - **Throughput, allocation, traversal, and round-trip benchmark:** `samples/Quickstart -- --bench` parses 12,000 real DAX expressions, UDFs, and queries with `100%` lossless round-trip and walks 2,400 cold trees (`DescendantNodes`, `DescendantTokens`, `Arguments`, and trivia), recording `parses_per_sec`, `avg_us`, deterministic `alloc_bytes_per_parse`, `walks_per_sec`, and deterministic `walk_alloc_bytes_per_tree`.
 3. **Clear and pleasant to use:** Plain-English `README.md` with working copy-paste examples, clean diagnostic messages with spans, and zero leaked internal/monorepo references.
 4. **Simple and lean:** Track `src_files` and `src_loc` on every run. Smaller code at equal or better accuracy and speed counts as a win.
 
 ## Hill-Climb Keep / Revert Rule
 
-- **Keep:** A core metric improves (`passed`, `alloc_bytes_per_parse`, `parses_per_sec`, `avg_us`, `quickstart_s`, or `warnings`) without regressing fresh-start, zero-dependency, or round-trip guarantees, OR code gets simpler (`src_loc` drops) at equal metrics.
+- **Keep:** A core metric improves (`passed`, `alloc_bytes_per_parse`, `walk_alloc_bytes_per_tree`, `parses_per_sec`, `walks_per_sec`, `avg_us`, `quickstart_s`, or `warnings`) without regressing fresh-start, zero-dependency, or round-trip guarantees, OR code gets simpler (`src_loc` drops) at equal metrics.
 - **Revert:** Any test fails, round-trip breaks, a dependency is added, or complexity grows without clear user value. Log the failed idea in `eval-log.jsonl` so it is not repeated.
 - **Pause and review direction:** 3 consecutive runs produce no meaningful gain.
 

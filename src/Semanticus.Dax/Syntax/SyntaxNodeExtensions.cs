@@ -258,6 +258,13 @@ public static class SyntaxNodeExtensions
     }
 
     /// <summary>
+    /// Extracts and parses the contiguous <c>///</c> documentation comment block immediately preceding
+    /// <paramref name="node"/>, or returns <c>null</c> if no documentation comment is attached.
+    /// </summary>
+    public static DaxDocComment? GetDocumentationComment(this SyntaxNode node)
+        => DaxDocComment.Parse(node);
+
+    /// <summary>
     /// Enumerates all comment trivia (<c>//</c>, <c>--</c>, <c>///</c>, and <c>/* ... */</c>) inside
     /// <paramref name="root"/> in source order without recursion.
     /// </summary>
