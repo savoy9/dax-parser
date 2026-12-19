@@ -37,7 +37,7 @@ internal class GreenToken : GreenNode
         Text = template.Text;
         _valueText = template._valueText;
         FullWidth = template.FullWidth;
-        Flags = (template.Flags & ~GreenFlags.Diagnostics) | FlagsFor(diagnostics);
+        Flags = (template.Flags & ~GreenFlags.OwnDiagnostics) | FlagsFor(diagnostics);
     }
 
     internal static GreenToken Create(
@@ -102,7 +102,7 @@ internal class GreenToken : GreenNode
             {
                 var trivia = trailingTrivia[i];
                 width += trivia.FullWidth;
-                flags |= trivia.Flags;
+                flags |= ChildFlags(trivia);
                 onTriviaVisit?.Invoke();
             }
             FullWidth = width;
@@ -148,7 +148,7 @@ internal class GreenToken : GreenNode
             {
                 var trivia = leadingTrivia[i];
                 width += trivia.FullWidth;
-                flags |= trivia.Flags;
+                flags |= ChildFlags(trivia);
                 onTriviaVisit?.Invoke();
             }
             _leadingTriviaWidth = width - text.Length;
@@ -156,7 +156,7 @@ internal class GreenToken : GreenNode
             {
                 var trivia = trailingTrivia[i];
                 width += trivia.FullWidth;
-                flags |= trivia.Flags;
+                flags |= ChildFlags(trivia);
                 onTriviaVisit?.Invoke();
             }
             FullWidth = width;

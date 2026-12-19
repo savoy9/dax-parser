@@ -146,7 +146,7 @@ internal abstract class GreenSyntaxNode : GreenNode
             _s0 = s0;
             var flags = InitFlags(kind, diagnostics);
             var width = 0;
-            if (s0 is not null) { width = s0.FullWidth; flags |= s0.Flags; }
+            if (s0 is not null) { width = s0.FullWidth; flags |= ChildFlags(s0); }
             FullWidth = width;
             Flags = flags;
         }
@@ -169,8 +169,8 @@ internal abstract class GreenSyntaxNode : GreenNode
             _s1 = s1;
             var flags = InitFlags(kind, diagnostics);
             var width = 0;
-            if (s0 is not null) { width += s0.FullWidth; flags |= s0.Flags; }
-            if (s1 is not null) { width += s1.FullWidth; flags |= s1.Flags; }
+            if (s0 is not null) { width += s0.FullWidth; flags |= ChildFlags(s0); }
+            if (s1 is not null) { width += s1.FullWidth; flags |= ChildFlags(s1); }
             FullWidth = width;
             Flags = flags;
         }
@@ -195,9 +195,9 @@ internal abstract class GreenSyntaxNode : GreenNode
             _s2 = s2;
             var flags = InitFlags(kind, diagnostics);
             var width = 0;
-            if (s0 is not null) { width += s0.FullWidth; flags |= s0.Flags; }
-            if (s1 is not null) { width += s1.FullWidth; flags |= s1.Flags; }
-            if (s2 is not null) { width += s2.FullWidth; flags |= s2.Flags; }
+            if (s0 is not null) { width += s0.FullWidth; flags |= ChildFlags(s0); }
+            if (s1 is not null) { width += s1.FullWidth; flags |= ChildFlags(s1); }
+            if (s2 is not null) { width += s2.FullWidth; flags |= ChildFlags(s2); }
             FullWidth = width;
             Flags = flags;
         }
@@ -221,7 +221,7 @@ internal abstract class GreenSyntaxNode : GreenNode
             for (var i = 0; i < slots.Length; i++)
             {
                 var slot = slots[i];
-                if (slot is not null) { width += slot.FullWidth; flags |= slot.Flags; }
+                if (slot is not null) { width += slot.FullWidth; flags |= ChildFlags(slot); }
                 onSlotVisit?.Invoke();
             }
             FullWidth = width;
@@ -300,7 +300,7 @@ internal abstract class GreenSyntaxList : GreenSyntaxNode
             _s0 = s0;
             var flags = FlagsFor(diagnostics);
             var width = 0;
-            if (s0 is not null) { width = s0.FullWidth; flags |= s0.Flags; }
+            if (s0 is not null) { width = s0.FullWidth; flags |= ChildFlags(s0); }
             onSlotVisit?.Invoke();
             FullWidth = width;
             Flags = flags;
@@ -324,8 +324,8 @@ internal abstract class GreenSyntaxList : GreenSyntaxNode
             _s1 = s1;
             var flags = FlagsFor(diagnostics);
             var width = 0;
-            if (s0 is not null) { width += s0.FullWidth; flags |= s0.Flags; }
-            if (s1 is not null) { width += s1.FullWidth; flags |= s1.Flags; }
+            if (s0 is not null) { width += s0.FullWidth; flags |= ChildFlags(s0); }
+            if (s1 is not null) { width += s1.FullWidth; flags |= ChildFlags(s1); }
             if (onSlotVisit is not null) { onSlotVisit(); onSlotVisit(); }
             FullWidth = width;
             Flags = flags;
@@ -351,9 +351,9 @@ internal abstract class GreenSyntaxList : GreenSyntaxNode
             _s2 = s2;
             var flags = FlagsFor(diagnostics);
             var width = 0;
-            if (s0 is not null) { width += s0.FullWidth; flags |= s0.Flags; }
-            if (s1 is not null) { width += s1.FullWidth; flags |= s1.Flags; }
-            if (s2 is not null) { width += s2.FullWidth; flags |= s2.Flags; }
+            if (s0 is not null) { width += s0.FullWidth; flags |= ChildFlags(s0); }
+            if (s1 is not null) { width += s1.FullWidth; flags |= ChildFlags(s1); }
+            if (s2 is not null) { width += s2.FullWidth; flags |= ChildFlags(s2); }
             if (onSlotVisit is not null) { onSlotVisit(); onSlotVisit(); onSlotVisit(); }
             FullWidth = width;
             Flags = flags;
@@ -378,7 +378,7 @@ internal abstract class GreenSyntaxList : GreenSyntaxNode
             for (var i = 0; i < slots.Length; i++)
             {
                 var slot = slots[i];
-                if (slot is not null) { width += slot.FullWidth; flags |= slot.Flags; }
+                if (slot is not null) { width += slot.FullWidth; flags |= ChildFlags(slot); }
                 onSlotVisit?.Invoke();
             }
             FullWidth = width;

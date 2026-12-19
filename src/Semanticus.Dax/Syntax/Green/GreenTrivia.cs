@@ -1,20 +1,18 @@
 namespace Semanticus.Dax.Syntax.Green;
 
 /// <summary>
-/// A green trivia item. Ordinary trivia carries raw text. STRUCTURED trivia
-/// (<see cref="SyntaxKind.SkippedTokensTrivia"/>) carries a <see cref="GreenNode"/> instead: the
-/// <c>SkippedTokens</c> node holding the original tokens with their own trivia, in source order
-/// (A0 §7.4, §11.3). Its text is the structure's full text, so re-hosting a token as skipped source
-/// cannot change a single code unit and round-trip survives recovery.
+/// A green trivia item. Ordinary trivia stores raw text; structured trivia
+/// (<see cref="SyntaxKind.SkippedTokensTrivia"/>) stores its <see cref="GreenNode"/> structure
+/// in the same payload slot so ordinary trivia carries zero extra fields.
 /// </summary>
 internal sealed class GreenTrivia : GreenNode
 {
-    private readonly string? _text;
+    private readonly object _payload;
 
     internal GreenTrivia(SyntaxKind kind, string text, IReadOnlyList<DaxDiagnostic>? diagnostics = null)
         : base(kind, diagnostics)
     {
-        _text = text;
+        _payload = text;
         FullWidth = text.Length;
         Flags = FlagsFor(diagnostics);
     }
@@ -23,24 +21,24 @@ internal sealed class GreenTrivia : GreenNode
     internal GreenTrivia(SyntaxKind kind, GreenNode structure, IReadOnlyList<DaxDiagnostic>? diagnostics = null)
         : base(kind, diagnostics)
     {
-        Structure = structure;
+        _payload = structure;
         FullWidth = structure.FullWidth;
-        Flags = FlagsFor(diagnostics) | structure.Flags | GreenFlags.StructuredTrivia;
+        Flags = FlagsFor(diagnostics) | ChildFlags(structure) | GreenFlags.StructuredTrivia;
         if (kind == SyntaxKind.SkippedTokensTrivia) Flags |= GreenFlags.Skipped;
     }
 
-    internal GreenNode? Structure { get; }
+    internal GreenNode? Structure => _payload as GreenNode;
 
-    internal bool HasStructure => Structure is not null;
+    internal bool HasStructure => _payload is GreenNode;
 
-    internal string Text => _text ?? Structure!.ToFullString();
+    internal string Text => _payload as string ?? ((GreenNode)_payload).ToFullString();
 
     internal override bool IsTrivia => true;
     internal override int SlotCount => 0;
     internal override GreenNode? GetSlot(int index) => null;
 
     internal override GreenNode WithAdditionalDiagnostics(params DaxDiagnostic[] diagnostics)
-        => Structure is not null
-            ? new GreenTrivia(Kind, Structure, Concat(Diagnostics, diagnostics))
-            : new GreenTrivia(Kind, _text!, Concat(Diagnostics, diagnostics));
+        => _payload is GreenNode structure
+            ? new GreenTrivia(Kind, structure, Concat(Diagnostics, diagnostics))
+            : new GreenTrivia(Kind, (string)_payload, Concat(Diagnostics, diagnostics));
 }

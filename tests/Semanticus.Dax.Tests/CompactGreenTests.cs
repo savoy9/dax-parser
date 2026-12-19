@@ -155,4 +155,47 @@ public class CompactGreenTests
             Assert.Equal(expected, results[i]);
         }
     }
+
+    [Fact]
+    public void Diagnostic_side_table_does_not_leak_own_diagnostics_to_parents_and_preserves_trivia_diagnostics()
+    {
+        var tree = Parse("1 + /* unterminated");
+        var root = tree.GetExpressionRoot();
+        var rootDiags = tree.GetDiagnostics();
+        Assert.NotEmpty(rootDiags);
+
+        // Root has ContainsDiagnostics propagated, but zero own diagnostics in the side table.
+        Assert.True(root.ContainsDiagnostics);
+        Assert.Null(root.Green.Diagnostics);
+
+        // Attaching an extra diagnostic to a token that already owns trivia diagnostics preserves both.
+        var tokWithBadTrivia = tree.Root.DescendantTokens().First(t => t.ContainsDiagnostics);
+        var extra = new DaxDiagnostic("DAXP9997", DaxDiagnosticSeverity.Warning, "extra", new TextSpan(0, 1));
+        var augmented = (GreenToken)tokWithBadTrivia.Green!.WithAdditionalDiagnostics(extra);
+        Assert.True(augmented.ContainsDiagnostics);
+        Assert.NotNull(augmented.Diagnostics);
+        Assert.Contains(augmented.Diagnostics!, d => d.Code == "DAXP9997");
+        Assert.True(augmented.LeadingTrivia.Any(t => t.ContainsDiagnostics) || augmented.TrailingTrivia.Any(t => t.ContainsDiagnostics));
+    }
+
+    [Fact]
+    public void Zero_enumerator_descendant_walks_reuse_materialized_nodes_and_traverse_structured_trivia()
+    {
+        var tree = Parse("SUM('Sales'[Amount]) + ) skipped");
+        var root = tree.GetExpressionRoot();
+        var binary = (BinaryExpressionSyntax)root.Expression;
+        var materializedLeft = binary.Left;
+
+        // Materialized direct child is reused by DescendantNodes without allocating a duplicate red wrapper.
+        var walkedLeft = root.DescendantNodes().OfType<CallExpressionSyntax>().First();
+        Assert.Same(materializedLeft, walkedLeft);
+
+        var surfaceTokens = root.DescendantTokens(descendIntoStructuredTrivia: false).Select(t => t.Text).ToArray();
+        var allTokens = root.DescendantTokens(descendIntoStructuredTrivia: true).Select(t => t.Text).ToArray();
+        Assert.DoesNotContain("skipped", surfaceTokens);
+        Assert.Contains("skipped", allTokens);
+
+        var allTrivia = root.DescendantTrivia(descendIntoStructuredTrivia: true).ToArray();
+        Assert.Contains(allTrivia, t => t.Kind == SyntaxKind.SkippedTokensTrivia);
+    }
 }

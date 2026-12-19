@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text;
 
 namespace Semanticus.Dax.Syntax.Green;
@@ -13,22 +14,27 @@ internal enum GreenFlags : byte
     BadToken = 1 << 4,
     RecoveryNode = 1 << 5,
     Unterminated = 1 << 6,
+    OwnDiagnostics = 1 << 7,
     Recovery = Missing | Skipped | BadToken | RecoveryNode
 }
 
 /// <summary>Positionless, immutable green tree element with precomputed width and aggregate flags.</summary>
 internal abstract class GreenNode
 {
+    private static readonly ConditionalWeakTable<GreenNode, IReadOnlyList<DaxDiagnostic>> DiagnosticTable = new();
+
     private readonly ushort _kind;
 
     private protected GreenNode(SyntaxKind kind, IReadOnlyList<DaxDiagnostic>? diagnostics)
     {
         _kind = (ushort)kind;
-        Diagnostics = diagnostics is { Count: > 0 } ? diagnostics : null;
+        if (diagnostics is { Count: > 0 })
+            DiagnosticTable.Add(this, diagnostics);
     }
 
     internal SyntaxKind Kind => (SyntaxKind)_kind;
-    internal IReadOnlyList<DaxDiagnostic>? Diagnostics { get; }
+    internal IReadOnlyList<DaxDiagnostic>? Diagnostics
+        => (Flags & GreenFlags.OwnDiagnostics) != 0 && DiagnosticTable.TryGetValue(this, out var list) ? list : null;
     internal int FullWidth { get; private protected set; }
     internal GreenFlags Flags { get; private protected set; }
 
@@ -285,7 +291,10 @@ internal abstract class GreenNode
     internal int GetTrailingTriviaWidth() => (GetLastTerminal() as GreenToken)?.TrailingTriviaWidth ?? 0;
 
     private protected static GreenFlags FlagsFor(IReadOnlyList<DaxDiagnostic>? diagnostics)
-        => diagnostics is { Count: > 0 } ? GreenFlags.Diagnostics : GreenFlags.None;
+        => diagnostics is { Count: > 0 } ? GreenFlags.Diagnostics | GreenFlags.OwnDiagnostics : GreenFlags.None;
+
+    private protected static GreenFlags ChildFlags(GreenNode child)
+        => child.Flags & ~GreenFlags.OwnDiagnostics;
 
     private protected static IReadOnlyList<DaxDiagnostic>? Concat(IReadOnlyList<DaxDiagnostic>? existing, IReadOnlyList<DaxDiagnostic>? additional)
     {
