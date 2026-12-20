@@ -52,6 +52,8 @@ public sealed class OmittedArgumentSyntax : BaseArgumentSyntax
     internal OmittedArgumentSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
+    internal override bool HasChildNodes => false;
+
     public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitOmittedArgument(this);
     public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitOmittedArgument(this);
 }
@@ -193,6 +195,8 @@ public sealed class TypeHintSyntax : ParameterHintSyntax
     internal TypeHintSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
+    internal override bool HasChildNodes => false;
+
     public override SyntaxToken Token => GetToken(0);
 
     public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitTypeHint(this);
@@ -210,6 +214,8 @@ public sealed class SubtypeHintSyntax : ParameterHintSyntax
     internal SubtypeHintSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
+    internal override bool HasChildNodes => false;
+
     public override SyntaxToken Token => GetToken(0);
 
     public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitSubtypeHint(this);
@@ -226,6 +232,8 @@ public sealed class PassingModeHintSyntax : ParameterHintSyntax
 {
     internal PassingModeHintSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
+
+    internal override bool HasChildNodes => false;
 
     public override SyntaxToken Token => GetToken(0);
 
@@ -266,6 +274,8 @@ public sealed class SkippedTokensSyntax : SyntaxNode
 {
     internal SkippedTokensSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
+
+    internal override bool HasChildNodes => false;
 
     public SyntaxTokenList Tokens => GetTokenList(0);
     public override bool IsRecoveryNode => true;

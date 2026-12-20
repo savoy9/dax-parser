@@ -309,4 +309,48 @@ public class CompactGreenTests
         Assert.NotSame(sumCalls[1].Green, secondSums[1].Green);
         Assert.Same(sumCalls[1].Name.Green, secondSums[1].Name.Green);
     }
+
+    [Fact]
+    public void Leading_only_trivia_tokens_and_trivia_aware_per_parse_cache_deduplicate_variants_cleanly()
+    {
+        const string source = """
+            SWITCH(
+                TRUE(),
+                'Sales'[Amount] > 0, 'Sales'[Amount],
+                'Sales'[Amount]
+            )
+            """;
+
+        var tree = Parse(source);
+        Assert.Empty(tree.GetDiagnostics());
+        Assert.Equal(source, tree.Root.ToFullString());
+
+        // Leading-only indented 'Sales' appears twice with 4-space leading trivia and once bare;
+        // both indented occurrences share the exact same GreenToken (with leading-only trivia)
+        // and all three share the exact same string instance.
+        var salesTokens = tree.Root.DescendantTokens().Where(t => t.Text == "'Sales'").ToArray();
+        Assert.Equal(3, salesTokens.Length);
+        Assert.Same(salesTokens[0].Green, salesTokens[2].Green);
+        Assert.NotSame(salesTokens[0].Green, salesTokens[1].Green);
+        Assert.Same(salesTokens[0].Text, salesTokens[1].Text);
+        Assert.Equal("Sales", salesTokens[0].ValueText);
+        Assert.True(salesTokens[0].HasLeadingTrivia);
+        Assert.False(salesTokens[0].HasTrailingTrivia);
+        Assert.Equal(4, salesTokens[0].Green!.LeadingTriviaWidth);
+        Assert.Equal(0, salesTokens[0].Green!.TrailingTriviaWidth);
+
+        // WithAdditionalDiagnostics preserves leading trivia and ValueText on leading-only decoded and non-decoded tokens.
+        var diag = new DaxDiagnostic("DAXP9995", DaxDiagnosticSeverity.Warning, "note", new TextSpan(0, 1));
+        var salesWithDiag = (GreenToken)salesTokens[0].Green!.WithAdditionalDiagnostics(diag);
+        Assert.Equal("Sales", salesWithDiag.ValueText);
+        Assert.Equal(4, salesWithDiag.LeadingTriviaWidth);
+        Assert.Equal(0, salesWithDiag.TrailingTriviaWidth);
+
+        var trueTok = tree.Root.DescendantTokens().First(t => t.Text == "TRUE");
+        Assert.True(trueTok.HasLeadingTrivia);
+        Assert.False(trueTok.HasTrailingTrivia);
+        var trueWithDiag = (GreenToken)trueTok.Green!.WithAdditionalDiagnostics(diag);
+        Assert.Equal("TRUE", trueWithDiag.ValueText);
+        Assert.Equal(4, trueWithDiag.LeadingTriviaWidth);
+    }
 }

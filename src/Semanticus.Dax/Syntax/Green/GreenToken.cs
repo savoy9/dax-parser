@@ -59,7 +59,9 @@ internal class GreenToken : GreenNode
                     return new GreenToken(kind, text, isMissing, diagnostics, isTerminated);
                 return new GreenTokenWithTrailingTrivia(kind, text, isMissing, trailingTrivia!, diagnostics, onTriviaVisit, isTerminated);
             }
-            return new GreenTokenWithTrivia(kind, text, isMissing, leadingTrivia!, hasTrailing ? trailingTrivia! : NoTrivia, diagnostics, onTriviaVisit, isTerminated);
+            if (!hasTrailing)
+                return new GreenTokenWithLeadingTrivia(kind, text, isMissing, leadingTrivia!, diagnostics, onTriviaVisit, isTerminated);
+            return new GreenTokenWithTrivia(kind, text, isMissing, leadingTrivia!, trailingTrivia!, diagnostics, onTriviaVisit, isTerminated);
         }
 
         if (!hasLeading)
@@ -68,7 +70,9 @@ internal class GreenToken : GreenNode
                 return new GreenDecodedToken(kind, text, valueText, isMissing, diagnostics, isTerminated);
             return new GreenDecodedTokenWithTrailingTrivia(kind, text, valueText, isMissing, trailingTrivia!, diagnostics, onTriviaVisit, isTerminated);
         }
-        return new GreenDecodedTokenWithTrivia(kind, text, valueText, isMissing, leadingTrivia!, hasTrailing ? trailingTrivia! : NoTrivia, diagnostics, onTriviaVisit, isTerminated);
+        if (!hasTrailing)
+            return new GreenDecodedTokenWithLeadingTrivia(kind, text, valueText, isMissing, leadingTrivia!, diagnostics, onTriviaVisit, isTerminated);
+        return new GreenDecodedTokenWithTrivia(kind, text, valueText, isMissing, leadingTrivia!, trailingTrivia!, diagnostics, onTriviaVisit, isTerminated);
     }
 
     internal string Text { get; }
@@ -129,6 +133,47 @@ internal class GreenToken : GreenNode
 
         internal override GreenNode WithAdditionalDiagnostics(params DaxDiagnostic[] diagnostics)
             => new GreenTokenWithTrailingTrivia(this, Concat(Diagnostics, diagnostics));
+    }
+
+    private class GreenTokenWithLeadingTrivia : GreenToken
+    {
+        private readonly IReadOnlyList<GreenTrivia> _leadingTrivia;
+
+        internal GreenTokenWithLeadingTrivia(
+            SyntaxKind kind,
+            string text,
+            bool isMissing,
+            IReadOnlyList<GreenTrivia> leadingTrivia,
+            IReadOnlyList<DaxDiagnostic>? diagnostics,
+            Action? onTriviaVisit,
+            bool isTerminated)
+            : base(kind, text, isMissing, diagnostics, isTerminated)
+        {
+            _leadingTrivia = leadingTrivia;
+            var width = text.Length;
+            var flags = Flags;
+            for (var i = 0; i < leadingTrivia.Count; i++)
+            {
+                var trivia = leadingTrivia[i];
+                width += trivia.FullWidth;
+                flags |= ChildFlags(trivia);
+                onTriviaVisit?.Invoke();
+            }
+            FullWidth = width;
+            Flags = flags;
+        }
+
+        private protected GreenTokenWithLeadingTrivia(GreenTokenWithLeadingTrivia template, IReadOnlyList<DaxDiagnostic>? diagnostics)
+            : base(template, diagnostics)
+        {
+            _leadingTrivia = template._leadingTrivia;
+        }
+
+        internal override IReadOnlyList<GreenTrivia> LeadingTrivia => _leadingTrivia;
+        internal override int LeadingTriviaWidth => FullWidth - Text.Length;
+
+        internal override GreenNode WithAdditionalDiagnostics(params DaxDiagnostic[] diagnostics)
+            => new GreenTokenWithLeadingTrivia(this, Concat(Diagnostics, diagnostics));
     }
 
     private class GreenTokenWithTrivia : GreenToken
@@ -246,6 +291,37 @@ internal class GreenToken : GreenNode
 
         internal override GreenNode WithAdditionalDiagnostics(params DaxDiagnostic[] diagnostics)
             => new GreenDecodedTokenWithTrailingTrivia(this, Concat(Diagnostics, diagnostics));
+    }
+
+    private sealed class GreenDecodedTokenWithLeadingTrivia : GreenTokenWithLeadingTrivia
+    {
+        private string? _valueText;
+
+        internal GreenDecodedTokenWithLeadingTrivia(
+            SyntaxKind kind,
+            string text,
+            string? valueText,
+            bool isMissing,
+            IReadOnlyList<GreenTrivia> leadingTrivia,
+            IReadOnlyList<DaxDiagnostic>? diagnostics,
+            Action? onTriviaVisit,
+            bool isTerminated)
+            : base(kind, text, isMissing, leadingTrivia, diagnostics, onTriviaVisit, isTerminated)
+        {
+            _valueText = valueText;
+        }
+
+        private GreenDecodedTokenWithLeadingTrivia(GreenDecodedTokenWithLeadingTrivia template, IReadOnlyList<DaxDiagnostic>? diagnostics)
+            : base(template, diagnostics)
+        {
+            _valueText = template._valueText;
+        }
+
+        internal override string ValueText => _valueText ??= ValueTextDecoder.Decode(Kind, Text, (Flags & GreenFlags.Unterminated) == 0);
+        private protected override string? RawValueText => _valueText;
+
+        internal override GreenNode WithAdditionalDiagnostics(params DaxDiagnostic[] diagnostics)
+            => new GreenDecodedTokenWithLeadingTrivia(this, Concat(Diagnostics, diagnostics));
     }
 
     private sealed class GreenDecodedTokenWithTrivia : GreenTokenWithTrivia

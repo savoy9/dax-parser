@@ -8,6 +8,8 @@ public sealed class IdentifierNameSyntax : NameSyntax
     internal IdentifierNameSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
+    internal override bool HasChildNodes => false;
+
     public SyntaxToken Identifier => GetToken(0);
 
     /// <summary>Unescaped identifier text (without trivia).</summary>
@@ -35,6 +37,8 @@ public sealed class QuotedNameSyntax : NameSyntax
     internal QuotedNameSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
+    internal override bool HasChildNodes => false;
+
     public SyntaxToken Identifier => GetToken(0);
 
     /// <summary>Unescaped identifier text (without trivia).</summary>
@@ -61,6 +65,8 @@ public sealed class BracketedNameSyntax : NameSyntax
 {
     internal BracketedNameSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
+
+    internal override bool HasChildNodes => false;
 
     public SyntaxToken Identifier => GetToken(0);
 

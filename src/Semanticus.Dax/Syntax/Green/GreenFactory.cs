@@ -280,19 +280,13 @@ internal static class GreenFactory
     internal static GreenTrivia Trivia(DaxTrivia trivia, IReadOnlyList<DaxDiagnostic>? diagnostics = null)
         => Trivia(trivia.Kind, trivia.Text, diagnostics);
 
-    internal static GreenToken Token(
+    internal static GreenToken? TryGetSingletonToken(
         SyntaxKind kind,
         string text,
-        string? valueText,
-        IReadOnlyList<GreenTrivia>? leadingTrivia = null,
-        IReadOnlyList<GreenTrivia>? trailingTrivia = null,
-        IReadOnlyList<DaxDiagnostic>? diagnostics = null,
-        Action? onTriviaVisit = null,
-        bool isTerminated = true)
+        IReadOnlyList<GreenTrivia>? leadingTrivia,
+        IReadOnlyList<GreenTrivia>? trailingTrivia)
     {
-        if (diagnostics is null && onTriviaVisit is null)
-        {
-            if (leadingTrivia is null)
+        if (leadingTrivia is null)
             {
                 if (trailingTrivia is null)
                 {
@@ -452,6 +446,23 @@ internal static class GreenFactory
                     if (kind == SyntaxKind.DensifyKeyword && ReferenceEquals(text, "DENSIFY")) return EightSpaceDensifySpace;
                 }
             }
+        return null;
+    }
+
+    internal static GreenToken Token(
+        SyntaxKind kind,
+        string text,
+        string? valueText,
+        IReadOnlyList<GreenTrivia>? leadingTrivia = null,
+        IReadOnlyList<GreenTrivia>? trailingTrivia = null,
+        IReadOnlyList<DaxDiagnostic>? diagnostics = null,
+        Action? onTriviaVisit = null,
+        bool isTerminated = true)
+    {
+        if (diagnostics is null && onTriviaVisit is null && isTerminated &&
+            TryGetSingletonToken(kind, text, leadingTrivia, trailingTrivia) is { } singleton)
+        {
+            return singleton;
         }
         return GreenToken.Create(kind, text, valueText, false, leadingTrivia, trailingTrivia, diagnostics, onTriviaVisit, isTerminated);
     }

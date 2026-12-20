@@ -555,7 +555,9 @@ internal struct Scanner
 
     // ---- Direct-to-Green attachment for Parser (zero intermediate DaxToken/DaxTrivia allocations) ----
 
-    private const int LocalTokenCacheSize = 64;
+    private const int LocalTextCacheSize = 64;
+    private const int LocalTextCacheMask = LocalTextCacheSize - 1;
+    private const int LocalTokenCacheSize = 128;
     private const int LocalTokenCacheMask = LocalTokenCacheSize - 1;
 
     private struct LocalTokenEntry
@@ -569,6 +571,9 @@ internal struct Scanner
     }
 
     [ThreadStatic]
+    private static string?[]? s_localTextCache;
+
+    [ThreadStatic]
     private static LocalTokenEntry[]? s_localTokenCache;
 
     private GreenLexResult AttachGreen(Action? onMaterialized)
@@ -578,8 +583,11 @@ internal struct Scanner
         var totalTokens = _tokenCount + 1;
         var tokens = ArrayPool<GreenToken>.Shared.Rent(totalTokens);
         var spans = ArrayPool<TextSpan>.Shared.Rent(totalTokens);
-        LocalTokenEntry[]? localCache = null;
-        ulong dirtyMask = 0;
+        string?[]? textCache = null;
+        LocalTokenEntry[]? tokenCache = null;
+        ulong textDirtyMask = 0;
+        ulong tokenDirty0 = 0;
+        ulong tokenDirty1 = 0;
 
         try
         {
@@ -596,7 +604,10 @@ internal struct Scanner
             }
 
             if (onMaterialized is null && _tokenCount >= 4)
-                localCache = s_localTokenCache ??= new LocalTokenEntry[LocalTokenCacheSize];
+            {
+                textCache = s_localTextCache ??= new string?[LocalTextCacheSize];
+                tokenCache = s_localTokenCache ??= new LocalTokenEntry[LocalTokenCacheSize];
+            }
 
             var t = 0;
 
@@ -654,44 +665,62 @@ internal struct Scanner
                 var staticText = TryInternStaticTokenText(e.TokenKind, _src, e.Start, e.Length);
                 GreenToken greenToken;
 
-                if (localCache is not null && own is null && e.Length <= 64 && staticText is null)
+                if (tokenCache is not null && own is null && e.Length <= 64)
                 {
-                    var slice = _src.AsSpan(e.Start, e.Length);
-                    var slot = HashSpan(slice) & LocalTokenCacheMask;
-                    ref var entry = ref localCache[slot];
-                    if (entry.Text is { } cachedText && cachedText.AsSpan().SequenceEqual(slice))
+                    string text;
+                    int textHash;
+                    if (staticText is not null)
                     {
-                        if (entry.Token is { } cachedToken &&
-                            entry.Kind == syntaxKind &&
-                            entry.IsTerminated == e.IsTerminated &&
-                            ReferenceEquals(entry.Leading, leading) &&
-                            ReferenceEquals(entry.Trailing, trailing))
+                        text = staticText;
+                        if (e.IsTerminated && GreenFactory.TryGetSingletonToken(syntaxKind, text, leading, trailing) is { } singleton)
                         {
-                            greenToken = cachedToken;
+                            greenToken = singleton;
+                            goto TokenReady;
                         }
-                        else
-                        {
-                            string? valueText = NeedsLazyDecode(e.TokenKind) ? null : cachedText;
-                            greenToken = GreenFactory.Token(syntaxKind, cachedText, valueText, leading, trailing, null, null, e.IsTerminated);
-                            entry.Token = greenToken;
-                            entry.Leading = leading;
-                            entry.Trailing = trailing;
-                            entry.Kind = syntaxKind;
-                            entry.IsTerminated = e.IsTerminated;
-                        }
+                        textHash = HashSpan(text.AsSpan());
                     }
                     else
                     {
-                        var text = _src.Substring(e.Start, e.Length);
+                        var slice = _src.AsSpan(e.Start, e.Length);
+                        textHash = HashSpan(slice);
+                        var textSlot = textHash & LocalTextCacheMask;
+                        var cachedText = textCache![textSlot];
+                        if (cachedText is not null && cachedText.AsSpan().SequenceEqual(slice))
+                        {
+                            text = cachedText;
+                        }
+                        else
+                        {
+                            text = _src.Substring(e.Start, e.Length);
+                            textCache[textSlot] = text;
+                            textDirtyMask |= 1UL << textSlot;
+                        }
+                    }
+
+                    var tokenHash = (((((int)syntaxKind * 397) ^ textHash) * 397) ^ HashTriviaList(leading)) * 397 ^ HashTriviaList(trailing);
+                    var tokenSlot = (tokenHash ^ (tokenHash >> 7)) & LocalTokenCacheMask;
+                    ref var entry = ref tokenCache[tokenSlot];
+                    if (entry.Token is { } cachedToken &&
+                        entry.Kind == syntaxKind &&
+                        entry.IsTerminated == e.IsTerminated &&
+                        ReferenceEquals(entry.Text, text) &&
+                        ReferenceEquals(entry.Leading, leading) &&
+                        ReferenceEquals(entry.Trailing, trailing))
+                    {
+                        greenToken = cachedToken;
+                    }
+                    else
+                    {
                         string? valueText = NeedsLazyDecode(e.TokenKind) ? null : text;
-                        greenToken = GreenFactory.Token(syntaxKind, text, valueText, leading, trailing, null, null, e.IsTerminated);
+                        greenToken = GreenToken.Create(syntaxKind, text, valueText, false, leading, trailing, null, null, e.IsTerminated);
                         entry.Text = text;
                         entry.Token = greenToken;
                         entry.Leading = leading;
                         entry.Trailing = trailing;
                         entry.Kind = syntaxKind;
                         entry.IsTerminated = e.IsTerminated;
-                        dirtyMask |= 1UL << slot;
+                        if (tokenSlot < 64) tokenDirty0 |= 1UL << tokenSlot;
+                        else tokenDirty1 |= 1UL << (tokenSlot - 64);
                     }
                 }
                 else
@@ -701,6 +730,7 @@ internal struct Scanner
                     greenToken = GreenFactory.Token(syntaxKind, text, valueText, leading, trailing, own, onMaterialized, e.IsTerminated);
                 }
 
+                TokenReady:
                 tokens[t] = greenToken;
                 spans[t] = span;
                 if (next >= count) hasTerminalRecovery = e.IsTerminalRecovery;
@@ -729,13 +759,34 @@ internal struct Scanner
         }
         finally
         {
-            while (dirtyMask != 0)
+            while (textDirtyMask != 0)
             {
-                var bit = System.Numerics.BitOperations.TrailingZeroCount(dirtyMask);
-                localCache![bit] = default;
-                dirtyMask &= dirtyMask - 1;
+                var bit = System.Numerics.BitOperations.TrailingZeroCount(textDirtyMask);
+                textCache![bit] = null;
+                textDirtyMask &= textDirtyMask - 1;
+            }
+            while (tokenDirty0 != 0)
+            {
+                var bit = System.Numerics.BitOperations.TrailingZeroCount(tokenDirty0);
+                tokenCache![bit] = default;
+                tokenDirty0 &= tokenDirty0 - 1;
+            }
+            while (tokenDirty1 != 0)
+            {
+                var bit = System.Numerics.BitOperations.TrailingZeroCount(tokenDirty1);
+                tokenCache![64 + bit] = default;
+                tokenDirty1 &= tokenDirty1 - 1;
             }
         }
+    }
+
+    private static int HashTriviaList(IReadOnlyList<GreenTrivia>? trivia)
+    {
+        if (trivia is null || trivia.Count == 0) return 0;
+        var first = trivia[0];
+        var h = ((int)first.Kind * 31) ^ first.FullWidth ^ (trivia.Count << 16);
+        if (first.Text.Length > 0) h = (h * 31) ^ first.Text[0];
+        return h;
     }
 
     private static int HashSpan(ReadOnlySpan<char> span)

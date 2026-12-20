@@ -310,4 +310,35 @@ public sealed class RedTreeNavigationTests
             }
         }
     }
+
+    [Fact]
+    public void Compact_separated_list_cache_and_zero_alloc_first_last_token_preserve_identity()
+    {
+        // Multi-argument separated list (4 items, 7 green slots) and trailing-comma single-item list.
+        var tree = DaxSyntaxTree.ParseExpression("SWITCH(TRUE(), [A], 1, [B])");
+        var call = (CallExpressionSyntax)tree.GetExpressionRoot().Expression;
+        var args = call.ArgumentList.Arguments;
+        Assert.Equal(4, args.Count);
+
+        var firstArg = args[0];
+        var lastArg = args[3];
+        Assert.Same(firstArg, call.ArgumentList.ChildNodes().First());
+        Assert.Same(lastArg, call.ArgumentList.ChildNodes().Last());
+
+        // Zero-allocation GetFirstToken / GetLastToken preserve cached red parents through lists.
+        Assert.Same(call.Name, call.GetFirstToken().Parent);
+        Assert.Same(call.ArgumentList, call.GetLastToken().Parent);
+        Assert.Same(((ArgumentSyntax)lastArg).Expression, lastArg.GetLastToken().Parent);
+
+        // Trailing-comma argument list F(1,) parses as [ArgumentSyntax(1), ',', OmittedArgumentSyntax()] and preserves identity.
+        var trailingComma = DaxSyntaxTree.ParseExpression("F(1,)");
+        var trailingCall = (CallExpressionSyntax)trailingComma.GetExpressionRoot().Expression;
+        Assert.Equal(2, trailingCall.ArgumentList.Arguments.Count);
+        var arg0 = trailingCall.ArgumentList.Arguments[0];
+        var arg1 = trailingCall.ArgumentList.Arguments[1];
+        Assert.IsType<ArgumentSyntax>(arg0);
+        Assert.IsType<OmittedArgumentSyntax>(arg1);
+        Assert.Same(arg0, trailingCall.ArgumentList.ChildNodes().First());
+        Assert.Same(arg1, trailingCall.ArgumentList.ChildNodes().Last());
+    }
 }

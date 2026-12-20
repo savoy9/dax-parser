@@ -149,6 +149,8 @@ public sealed class LiteralExpressionSyntax : ExpressionSyntax
     internal LiteralExpressionSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
+    internal override bool HasChildNodes => false;
+
     public SyntaxToken Token => GetToken(0);
 
     public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitLiteralExpression(this);
@@ -271,6 +273,8 @@ public sealed class MissingExpressionSyntax : ExpressionSyntax
 {
     internal MissingExpressionSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
+
+    internal override bool HasChildNodes => false;
 
     public override bool IsRecoveryNode => true;
 

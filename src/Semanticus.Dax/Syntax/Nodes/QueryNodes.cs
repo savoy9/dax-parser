@@ -521,6 +521,8 @@ public sealed class UnknownStatementSyntax : QueryStatementSyntax
     internal UnknownStatementSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
+    internal override bool HasChildNodes => false;
+
     public SyntaxTokenList Tokens => GetTokenList(0);
     public override bool IsRecoveryNode => true;
 
