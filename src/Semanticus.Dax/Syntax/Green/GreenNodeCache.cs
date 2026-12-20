@@ -5,12 +5,12 @@ namespace Semanticus.Dax.Syntax.Green;
 
 /// <summary>
 /// Per-parse, zero-retention structural deduplication cache for diagnostic-free immutable green nodes and small lists.
-/// Owned by a pooled <see cref="Parsing.Parser"/> instance and cleared via bitmasks in <c>Parser.Dispose()</c>
-/// so zero references are retained across parses.
+/// Uses a deterministic structural hash (independent of process-randomized object hash codes) and bitmask clearing in
+/// <c>Parser.Dispose()</c> so behavior is identical across runs and zero references are retained across parses.
 /// </summary>
 internal sealed class GreenNodeCache
 {
-    private const int CacheSize = 128;
+    private const int CacheSize = 256;
     private const int CacheMask = CacheSize - 1;
 
     private struct Entry
@@ -24,16 +24,18 @@ internal sealed class GreenNodeCache
     }
 
     private readonly Entry[] _entries = new Entry[CacheSize];
-    private ulong _dirtyLo;
-    private ulong _dirtyHi;
+    private ulong _dirty0;
+    private ulong _dirty1;
+    private ulong _dirty2;
+    private ulong _dirty3;
 
     internal GreenSyntaxNode GetOrAdd(SyntaxKind kind, GreenNode? s0)
     {
         if (s0 is { ContainsDiagnostics: true })
             return GreenSyntaxNode.Create(kind, s0);
 
-        var hash = ((int)kind * 397) ^ RuntimeHelpers.GetHashCode(s0);
-        var slot = (hash ^ (hash >> 7)) & CacheMask;
+        var hash = (((int)kind * 397) ^ NodeHash(s0)) * 397 ^ 1;
+        var slot = (hash ^ (hash >> 8)) & CacheMask;
         ref var entry = ref _entries[slot];
         if (entry.Node is { } cached &&
             entry.Arity == 1 &&
@@ -59,9 +61,8 @@ internal sealed class GreenNodeCache
         if ((s0 is { ContainsDiagnostics: true }) || (s1 is { ContainsDiagnostics: true }))
             return GreenSyntaxNode.Create(kind, s0, s1);
 
-        var hash = ((int)kind * 397) ^ RuntimeHelpers.GetHashCode(s0);
-        hash = (hash * 397) ^ RuntimeHelpers.GetHashCode(s1);
-        var slot = (hash ^ (hash >> 7)) & CacheMask;
+        var hash = (((int)kind * 397) ^ NodeHash(s0)) * 397 ^ NodeHash(s1);
+        var slot = (hash ^ (hash >> 8)) & CacheMask;
         ref var entry = ref _entries[slot];
         if (entry.Node is { } cached &&
             entry.Arity == 2 &&
@@ -92,10 +93,8 @@ internal sealed class GreenNodeCache
             return GreenSyntaxNode.Create(kind, s0, s1, s2);
         }
 
-        var hash = ((int)kind * 397) ^ RuntimeHelpers.GetHashCode(s0);
-        hash = (hash * 397) ^ RuntimeHelpers.GetHashCode(s1);
-        hash = (hash * 397) ^ RuntimeHelpers.GetHashCode(s2);
-        var slot = (hash ^ (hash >> 7)) & CacheMask;
+        var hash = (((((int)kind * 397) ^ NodeHash(s0)) * 397) ^ NodeHash(s1)) * 397 ^ NodeHash(s2);
+        var slot = (hash ^ (hash >> 8)) & CacheMask;
         ref var entry = ref _entries[slot];
         if (entry.Node is { } cached &&
             entry.Arity == 3 &&
@@ -123,8 +122,8 @@ internal sealed class GreenNodeCache
         if (s0 is { ContainsDiagnostics: true })
             return GreenSyntaxList.Create(s0);
 
-        var hash = 11 * 397 ^ RuntimeHelpers.GetHashCode(s0);
-        var slot = (hash ^ (hash >> 7)) & CacheMask;
+        var hash = (11 * 397) ^ NodeHash(s0);
+        var slot = (hash ^ (hash >> 8)) & CacheMask;
         ref var entry = ref _entries[slot];
         if (entry.Node is GreenSyntaxList cached &&
             entry.Arity == 11 &&
@@ -153,10 +152,8 @@ internal sealed class GreenNodeCache
             return GreenSyntaxList.Create(s0, s1, s2);
         }
 
-        var hash = 13 * 397 ^ RuntimeHelpers.GetHashCode(s0);
-        hash = (hash * 397) ^ RuntimeHelpers.GetHashCode(s1);
-        hash = (hash * 397) ^ RuntimeHelpers.GetHashCode(s2);
-        var slot = (hash ^ (hash >> 7)) & CacheMask;
+        var hash = ((((13 * 397) ^ NodeHash(s0)) * 397) ^ NodeHash(s1)) * 397 ^ NodeHash(s2);
+        var slot = (hash ^ (hash >> 8)) & CacheMask;
         ref var entry = ref _entries[slot];
         if (entry.Node is GreenSyntaxList cached &&
             entry.Arity == 13 &&
@@ -180,29 +177,54 @@ internal sealed class GreenNodeCache
 
     internal void Clear()
     {
-        var lo = _dirtyLo;
-        while (lo != 0)
-        {
-            var bit = BitOperations.TrailingZeroCount(lo);
-            _entries[bit] = default;
-            lo &= lo - 1;
-        }
-        _dirtyLo = 0;
+        ClearMask(ref _dirty0, 0);
+        ClearMask(ref _dirty1, 64);
+        ClearMask(ref _dirty2, 128);
+        ClearMask(ref _dirty3, 192);
+    }
 
-        var hi = _dirtyHi;
-        while (hi != 0)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void ClearMask(ref ulong mask, int offset)
+    {
+        var m = mask;
+        while (m != 0)
         {
-            var bit = BitOperations.TrailingZeroCount(hi);
-            _entries[bit + 64] = default;
-            hi &= hi - 1;
+            var bit = BitOperations.TrailingZeroCount(m);
+            _entries[offset + bit] = default;
+            m &= m - 1;
         }
-        _dirtyHi = 0;
+        mask = 0;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void MarkDirty(int slot)
     {
-        if (slot < 64) _dirtyLo |= 1UL << slot;
-        else _dirtyHi |= 1UL << (slot - 64);
+        var bit = 1UL << (slot & 63);
+        switch (slot >> 6)
+        {
+            case 0: _dirty0 |= bit; break;
+            case 1: _dirty1 |= bit; break;
+            case 2: _dirty2 |= bit; break;
+            default: _dirty3 |= bit; break;
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static int NodeHash(GreenNode? node)
+    {
+        if (node is null) return 0;
+        var h = ((int)node.Kind * 31) ^ node.FullWidth;
+        if (node is GreenToken tok)
+        {
+            var text = tok.Text;
+            var len = text.Length;
+            h = (h * 31) ^ len;
+            if (len > 0) h = (h * 31) ^ text[0] ^ (text[len - 1] << 7);
+        }
+        else
+        {
+            h = (h * 31) ^ node.SlotCount;
+        }
+        return h;
     }
 }
