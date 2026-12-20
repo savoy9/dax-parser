@@ -8,6 +8,8 @@ public sealed class ExpressionCompilationUnitSyntax : CompilationUnitSyntax
     internal ExpressionCompilationUnitSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
+    internal override bool HasSingleChildSlot => true;
+
     public SyntaxToken LeadingEqualsToken => GetToken(0);
     public ExpressionSyntax Expression => (ExpressionSyntax)GetRequiredNode(1);
     public override SyntaxToken EndOfFileToken => GetToken(2);
@@ -30,6 +32,8 @@ public sealed class UdfBodyCompilationUnitSyntax : CompilationUnitSyntax
 {
     internal UdfBodyCompilationUnitSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
+
+    internal override bool HasSingleChildSlot => true;
 
     public LambdaExpressionSyntax Lambda => (LambdaExpressionSyntax)GetRequiredNode(0);
     public override SyntaxToken EndOfFileToken => GetToken(1);
@@ -80,6 +84,8 @@ public sealed class VisualCalculationCompilationUnitSyntax : CompilationUnitSynt
 {
     internal VisualCalculationCompilationUnitSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
+
+    internal override bool HasSingleChildSlot => true;
 
     public SyntaxToken LeadingEqualsToken => GetToken(0);
     public ExpressionSyntax Expression => (ExpressionSyntax)GetRequiredNode(1);

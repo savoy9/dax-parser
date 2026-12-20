@@ -8,6 +8,8 @@ public sealed class DefineSectionSyntax : SyntaxNode
     internal DefineSectionSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
+    internal override bool HasSingleChildSlot => true;
+
     public SyntaxToken DefineKeyword => GetToken(0);
     public SyntaxList<QueryDefinitionSyntax> Definitions => GetList<QueryDefinitionSyntax>(1);
 
@@ -28,6 +30,8 @@ public sealed class DefinitionAnnotationSyntax : SyntaxNode
 {
     internal DefinitionAnnotationSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
+
+    internal override bool HasSingleChildSlot => true;
 
     public SyntaxToken NameToken => GetToken(0);
     public SyntaxToken EqualsToken => GetToken(1);
@@ -144,6 +148,8 @@ public sealed class QueryVariableDefinitionSyntax : QueryDefinitionSyntax
 {
     internal QueryVariableDefinitionSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
+
+    internal override bool HasSingleChildSlot => true;
 
     public SyntaxToken VarKeyword => GetToken(0);
     public override SyntaxToken Keyword => VarKeyword;
@@ -290,6 +296,8 @@ public sealed class OrderByClauseSyntax : SyntaxNode
     internal OrderByClauseSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
+    internal override bool HasSingleChildSlot => true;
+
     public SyntaxToken OrderKeyword => GetToken(0);
     public SyntaxToken ByKeyword => GetToken(1);
     public SeparatedSyntaxList<OrderByItemSyntax> Items => GetSeparatedList<OrderByItemSyntax>(2);
@@ -313,6 +321,8 @@ public sealed class OrderByItemSyntax : SyntaxNode
     internal OrderByItemSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
+    internal override bool HasSingleChildSlot => true;
+
     public ExpressionSyntax Expression => (ExpressionSyntax)GetRequiredNode(0);
     public SyntaxToken DirectionToken => GetToken(1);
 
@@ -333,6 +343,8 @@ public sealed class StartAtClauseSyntax : SyntaxNode
 {
     internal StartAtClauseSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
+
+    internal override bool HasSingleChildSlot => true;
 
     public SyntaxToken StartKeyword => GetToken(0);
     public SyntaxToken AtKeyword => GetToken(1);
@@ -440,6 +452,8 @@ public sealed class VisualGroupClauseSyntax : SyntaxNode
     internal VisualGroupClauseSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
+    internal override bool HasSingleChildSlot => true;
+
     public SyntaxToken GroupKeyword => GetToken(0);
     public SeparatedSyntaxList<ExpressionSyntax> Items => GetSeparatedList<ExpressionSyntax>(1);
 
@@ -461,6 +475,8 @@ public sealed class VisualTotalClauseSyntax : SyntaxNode
     internal VisualTotalClauseSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
+    internal override bool HasSingleChildSlot => true;
+
     public SyntaxToken TotalKeyword => GetToken(0);
     public SeparatedSyntaxList<ExpressionSyntax> Items => GetSeparatedList<ExpressionSyntax>(1);
 
@@ -481,6 +497,8 @@ public sealed class VisualDensifyClauseSyntax : SyntaxNode
 {
     internal VisualDensifyClauseSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
+
+    internal override bool HasSingleChildSlot => true;
 
     public SyntaxToken DensifyKeyword => GetToken(0);
     public ExpressionSyntax ColumnName => (ExpressionSyntax)GetRequiredNode(1);

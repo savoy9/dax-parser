@@ -86,11 +86,16 @@ public sealed class BracketedNameSyntax : NameSyntax
 /// <summary>A table-qualified column or measure reference such as <c>'Sales'[Amount]</c>.</summary>
 public sealed class QualifiedNameSyntax : NameSyntax
 {
+    private SyntaxNode? _name;
+
     internal QualifiedNameSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
-    public NameSyntax Qualifier => (NameSyntax)GetRequiredNode(0);
-    public BracketedNameSyntax Name => (BracketedNameSyntax)GetRequiredNode(1);
+    public NameSyntax Qualifier => (NameSyntax)GetInlineSlot0();
+    public BracketedNameSyntax Name => (BracketedNameSyntax)GetInlineSlot(ref _name, 1);
+
+    internal override SyntaxNode GetNodeAt(int index, int position)
+        => index == 0 ? GetInlineSlot0At(position) : GetInlineSlotAt(ref _name, 1, position);
 
     /// <summary>Decoded table or qualifier name (for example, <c>Sales</c> from <c>'Sales'[Amount]</c>).</summary>
     public string QualifierName => Qualifier switch
@@ -122,6 +127,8 @@ public sealed class DottedNameSyntax : NameSyntax
 {
     internal DottedNameSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
+
+    internal override bool HasSingleChildSlot => true;
 
     public SeparatedSyntaxList<IdentifierNameSyntax> Segments => GetSeparatedList<IdentifierNameSyntax>(0);
 

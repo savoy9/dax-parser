@@ -8,6 +8,8 @@ public sealed class ArgumentListSyntax : SyntaxNode
     internal ArgumentListSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
+    internal override bool HasSingleChildSlot => true;
+
     public SyntaxToken OpenParenToken => GetToken(0);
     public SeparatedSyntaxList<BaseArgumentSyntax> Arguments => GetSeparatedList<BaseArgumentSyntax>(1);
     public SyntaxToken CloseParenToken => GetToken(2);
@@ -30,6 +32,8 @@ public sealed class ArgumentSyntax : BaseArgumentSyntax
 {
     internal ArgumentSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
+
+    internal override bool HasSingleChildSlot => true;
 
     public ExpressionSyntax Expression => (ExpressionSyntax)GetRequiredNode(0);
 
@@ -58,6 +62,8 @@ public sealed class VariableDeclarationSyntax : SyntaxNode
     internal VariableDeclarationSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
+    internal override bool HasSingleChildSlot => true;
+
     public SyntaxToken VarKeyword => GetToken(0);
     public SyntaxToken Identifier => GetToken(1);
     public SyntaxToken EqualsToken => GetToken(2);
@@ -83,6 +89,8 @@ public sealed class ReturnClauseSyntax : SyntaxNode
     internal ReturnClauseSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
+    internal override bool HasSingleChildSlot => true;
+
     public SyntaxToken ReturnKeyword => GetToken(0);
     public ExpressionSyntax Expression => (ExpressionSyntax)GetRequiredNode(1);
 
@@ -103,6 +111,8 @@ public sealed class ParameterListSyntax : SyntaxNode
 {
     internal ParameterListSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
+
+    internal override bool HasSingleChildSlot => true;
 
     public SyntaxToken OpenParenToken => GetToken(0);
     public SeparatedSyntaxList<ParameterSyntax> Parameters => GetSeparatedList<ParameterSyntax>(1);
@@ -149,6 +159,8 @@ public sealed class ParameterTypeClauseSyntax : SyntaxNode
 {
     internal ParameterTypeClauseSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
+
+    internal override bool HasSingleChildSlot => true;
 
     public SyntaxToken ColonToken => GetToken(0);
     public SyntaxList<ParameterHintSyntax> Hints => GetList<ParameterHintSyntax>(1);
@@ -231,6 +243,8 @@ public sealed class DefaultValueClauseSyntax : SyntaxNode
 {
     internal DefaultValueClauseSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
+
+    internal override bool HasSingleChildSlot => true;
 
     public SyntaxToken EqualsToken => GetToken(0);
     public ExpressionSyntax Expression => (ExpressionSyntax)GetRequiredNode(1);

@@ -148,4 +148,166 @@ public sealed class RedTreeNavigationTests
         Assert.Same(singleArg, sumCall.ArgumentList.Arguments[0]);
         Assert.Same(singleArg, sumCall.ArgumentList.ChildNodes().Single());
     }
+
+    [Fact]
+    public void Inline_two_child_nodes_preserve_identity_across_all_access_paths()
+    {
+        // Shared green singleton on both sides of 1 + 1, accessing Right before Left.
+        var addTree = DaxSyntaxTree.ParseExpression("1 + 1");
+        var add = (BinaryExpressionSyntax)addTree.GetExpressionRoot().Expression;
+        var right = add.Right;
+        var left = add.Left;
+        Assert.NotSame(left, right);
+        Assert.Equal(0, left.Position);
+        Assert.Equal(4, right.Position);
+        Assert.Same(left, add.ChildNodes().First());
+        Assert.Same(right, add.ChildNodes().Last());
+        Assert.Same(left, add.GetFirstToken().Parent);
+        Assert.Same(right, add.GetLastToken().Parent);
+        Assert.Same(left, addTree.Root.FindToken(0).Parent);
+        Assert.Same(right, addTree.Root.FindToken(4).Parent);
+
+        // VariableExpressionSyntax with 1 VAR and 2 VARs, QualifiedNameSyntax, MembershipExpressionSyntax, CallExpressionSyntax.
+        const string varSource = """
+            VAR a = 'Sales'[Amount]
+            VAR b = 'Date'[Year] IN { 2025, 2026 }
+            RETURN CALCULATE(a, b)
+            """;
+        var varTree = DaxSyntaxTree.ParseExpression(varSource);
+        var varExpr = (VariableExpressionSyntax)varTree.GetExpressionRoot().Expression;
+        var ret = varExpr.Return;
+        var decl0 = varExpr.Declarations[0];
+        var decl1 = varExpr.Declarations[1];
+        Assert.Same(ret, varExpr.Return);
+        Assert.Same(decl0, varExpr.Declarations[0]);
+        Assert.Same(decl1, varExpr.Declarations[1]);
+        var varChildren = varExpr.ChildNodes().ToList();
+        Assert.Equal(3, varChildren.Count);
+        Assert.Same(decl0, varChildren[0]);
+        Assert.Same(decl1, varChildren[1]);
+        Assert.Same(ret, varChildren[2]);
+
+        var qual = (QualifiedNameSyntax)decl0.Initializer;
+        Assert.Same(qual.Qualifier, qual.ChildNodes().First());
+        Assert.Same(qual.Name, qual.ChildNodes().Last());
+
+        var membership = (MembershipExpressionSyntax)decl1.Initializer;
+        Assert.Same(membership.Left, membership.ChildNodes().First());
+        Assert.Same(membership.Right, membership.ChildNodes().Last());
+
+        // Single-VAR VariableExpressionSyntax caches the single declaration inline with Return in its own slot.
+        var singleVarTree = DaxSyntaxTree.ParseExpression("VAR x = 1 RETURN x");
+        var singleVar = (VariableExpressionSyntax)singleVarTree.GetExpressionRoot().Expression;
+        var singleDecl = singleVar.Declarations[0];
+        var singleRet = singleVar.Return;
+        Assert.Same(singleDecl, singleVar.ChildNodes().First());
+        Assert.Same(singleRet, singleVar.ChildNodes().Last());
+
+        // LambdaExpressionSyntax caches ParameterList and Body inline.
+        var udfTree = DaxSyntaxTree.ParseUdfBody("(x : INT64, y : INT64) => x + y");
+        var lambda = udfTree.GetUdfBodyRoot().Lambda;
+        Assert.Same(lambda.ParameterList, lambda.ChildNodes().First());
+        Assert.Same(lambda.Body, lambda.ChildNodes().Last());
+    }
+
+    [Fact]
+    public void Inline_single_child_and_list_nodes_handle_zero_width_missing_children()
+    {
+        var missingAdd = DaxSyntaxTree.ParseExpression("1 + ");
+        var bin = (BinaryExpressionSyntax)missingAdd.GetExpressionRoot().Expression;
+        Assert.IsType<MissingExpressionSyntax>(bin.Right);
+        Assert.Same(bin.Left, bin.ChildNodes().First());
+        Assert.Same(bin.Right, bin.ChildNodes().Last());
+
+        var missingParen = DaxSyntaxTree.ParseExpression("()");
+        var paren = (ParenthesizedExpressionSyntax)missingParen.GetExpressionRoot().Expression;
+        Assert.IsType<MissingExpressionSyntax>(paren.Expression);
+        Assert.Same(paren.Expression, paren.ChildNodes().Single());
+
+        var omittedArgs = DaxSyntaxTree.ParseExpression("F(, , )");
+        var call = (CallExpressionSyntax)omittedArgs.GetExpressionRoot().Expression;
+        var args = call.ArgumentList.Arguments;
+        Assert.Equal(3, args.Count);
+        var childArgs = call.ArgumentList.ChildNodes().ToList();
+        for (var i = 0; i < 3; i++)
+            Assert.Same(args[i], childArgs[i]);
+    }
+
+    [Fact]
+    public void Inline_red_cache_is_thread_safe_under_concurrent_materialization()
+    {
+        const string source = """
+            VAR x = CALCULATE(SUM('Sales'[Amount]), 'Date'[Year] = 2026)
+            VAR y = (x + 1) * (-2)
+            RETURN DIVIDE(x, y, 0)
+            """;
+
+        for (var round = 0; round < 10; round++)
+        {
+            var tree = DaxSyntaxTree.ParseExpression(source);
+            var root = tree.GetExpressionRoot();
+            var snapshots = new SyntaxNode[16][];
+
+            Parallel.For(0, snapshots.Length, i =>
+            {
+                // Alternate traversal directions and access paths across threads.
+                snapshots[i] = (i & 1) == 0
+                    ? root.DescendantNodes().ToArray()
+                    : root.DescendantNodes().Reverse().Reverse().ToArray();
+            });
+
+            var baseline = snapshots[0];
+            for (var i = 1; i < snapshots.Length; i++)
+            {
+                Assert.Equal(baseline.Length, snapshots[i].Length);
+                for (var j = 0; j < baseline.Length; j++)
+                    Assert.Same(baseline[j], snapshots[i][j]);
+            }
+        }
+    }
+
+    [Fact]
+    public void Red_node_identity_is_consistent_across_all_syntax_node_kinds()
+    {
+        var trees = new[]
+        {
+            DaxSyntaxTree.ParseExpression("VAR a = (1 + -2) RETURN CALCULATE(MyTeam.Fn('Sales'[Amount]), 'Date'[Year] IN { (1, 2), (3, 4) })"),
+            DaxSyntaxTree.ParseQuery("""
+                DEFINE
+                    VAR Base = 10
+                    MEASURE 'Sales'[Total] = SUM('Sales'[Amount])
+                        FORMAT_STRING = "$#,0"
+                    FUNCTION Demo.Add = (x : INT64 VAL = 1) => x + Base
+                WITH VISUAL SHAPE
+                    AXIS ROWS
+                        GROUP 'Date'[Year]
+                        TOTAL 'Date'[Year]
+                        ORDER BY 'Date'[Year] ASC
+                    DENSIFY "IsTotal"
+                EVALUATE
+                    SUMMARIZECOLUMNS('Date'[Year], "T", [Total])
+                ORDER BY 'Date'[Year] DESC
+                START AT 2025
+                """),
+            DaxSyntaxTree.ParseVisualCalculation("= RUNNINGSUM([Sales])"),
+            DaxSyntaxTree.ParseUdfBody("(a : DECIMAL, b : DECIMAL = 0) => a + b"),
+            DaxSyntaxTree.ParseFormulaDefinition("MEASURE 'Sales'[M] = 1 + 2")
+        };
+
+        foreach (var tree in trees)
+        {
+            foreach (var node in tree.Root.DescendantNodes().Prepend(tree.Root))
+            {
+                var viaChildNodes = node.ChildNodes().ToList();
+                var viaChildNodesAndTokens = node.ChildNodesAndTokens()
+                    .Where(c => c.IsNode)
+                    .Select(c => c.AsNode()!)
+                    .ToList();
+
+                Assert.Equal(viaChildNodes.Count, viaChildNodesAndTokens.Count);
+                for (var i = 0; i < viaChildNodes.Count; i++)
+                    Assert.Same(viaChildNodes[i], viaChildNodesAndTokens[i]);
+            }
+        }
+    }
 }
