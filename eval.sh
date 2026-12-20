@@ -104,6 +104,7 @@ pkgs = glob.glob(sys.argv[1] + "/*.nupkg")
 assert len(pkgs) == 1, f"expected 1 nupkg, got {pkgs}"
 with zipfile.ZipFile(pkgs[0]) as z:
     names = set(z.namelist())
+    assert "README.md" in names, "missing README.md in nupkg"
     assert "lib/net8.0/Semanticus.Dax.dll" in names, "missing lib/net8.0/Semanticus.Dax.dll"
     assert "lib/net8.0/Semanticus.Dax.xml" in names, "missing lib/net8.0/Semanticus.Dax.xml"
     assert "lib/net10.0/Semanticus.Dax.dll" in names, "missing lib/net10.0/Semanticus.Dax.dll"
@@ -112,6 +113,13 @@ with zipfile.ZipFile(pkgs[0]) as z:
     xml = z.read(nuspec).decode("utf-8")
     assert '<license type="expression">MIT</license>' in xml, "missing MIT license in nuspec"
     assert "<dependency " not in xml, "unexpected dependency in nuspec"
+
+snupkgs = glob.glob(sys.argv[1] + "/*.snupkg")
+assert len(snupkgs) == 1, f"expected 1 snupkg, got {snupkgs}"
+with zipfile.ZipFile(snupkgs[0]) as z:
+    snames = set(z.namelist())
+    assert "lib/net8.0/Semanticus.Dax.pdb" in snames, "missing lib/net8.0/Semanticus.Dax.pdb in snupkg"
+    assert "lib/net10.0/Semanticus.Dax.pdb" in snames, "missing lib/net10.0/Semanticus.Dax.pdb in snupkg"
 PY
 
 # 5. 2-minute fresh-start quickstart smoke check.

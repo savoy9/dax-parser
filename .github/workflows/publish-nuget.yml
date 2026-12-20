@@ -1,0 +1,68 @@
+name: Publish NuGet
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Git tag or branch to pack and push (defaults to current ref)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check NUGET_API_KEY secret
+        id: key_check
+        env:
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        run: |
+          if [ -z "$NUGET_API_KEY" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::NUGET_API_KEY secret is not configured yet. Add NUGET_API_KEY in repo Settings -> Secrets -> Actions, then re-run this workflow to publish to NuGet.org."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repository
+        if: steps.key_check.outputs.configured == 'true'
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.inputs.ref || github.ref }}
+
+      - name: Setup .NET SDK
+        if: steps.key_check.outputs.configured == 'true'
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - name: Run eval.sh
+        if: steps.key_check.outputs.configured == 'true'
+        run: ./eval.sh
+
+      - name: Pack deterministic .nupkg and .snupkg
+        if: steps.key_check.outputs.configured == 'true'
+        run: |
+          dotnet pack src/Semanticus.Dax/Semanticus.Dax.csproj \
+            -c Release \
+            -p:ContinuousIntegrationBuild=true \
+            -o "$RUNNER_TEMP/nuget-out" \
+            --nologo
+          ls -la "$RUNNER_TEMP/nuget-out"
+
+      - name: Push package and symbols to NuGet.org
+        if: steps.key_check.outputs.configured == 'true'
+        env:
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        run: |
+          dotnet nuget push "$RUNNER_TEMP/nuget-out/*.nupkg" \
+            --source https://api.nuget.org/v3/index.json \
+            --api-key "$NUGET_API_KEY" \
+            --skip-duplicate

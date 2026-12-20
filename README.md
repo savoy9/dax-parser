@@ -4,6 +4,14 @@ A standalone, zero-dependency C# DAX lexer and full-fidelity syntax parser for .
 
 It parses DAX expressions, user-defined functions (UDFs), and full DAX queries into a lossless red/green syntax tree. Every comment, space, and token stays in the tree, so `tree.Root.ToFullString()` always matches the original source text even on invalid DAX.
 
+## Install
+
+```bash
+dotnet add package Semanticus.Dax
+```
+
+Packages (`Semanticus.Dax.*.nupkg` and `.snupkg` symbols) are also attached to every [GitHub Release](https://github.com/tenfingerseddy/dax-parser/releases).
+
 ## 2-minute quickstart
 
 Requirements: [.NET 10 SDK](https://dotnet.microsoft.com/download) to build and run the sample (the library package targets both `net8.0` and `net10.0`).
@@ -51,7 +59,8 @@ Console.WriteLine(string.Join(", ", functions));
 ## What is included
 
 - **Zero runtime dependencies:** Pure .NET BCL only (`net8.0` and `net10.0`). No TOM, ANTLR, or Power BI client libraries required.
-- **AOT and trimming:** Both target assemblies declare `IsAotCompatible=True` and `IsTrimmable=True`. CI publishes the .NET 10 Linux x64 probe as a Native AOT executable and shared library (`NativeLib=Shared`) with zero trim or AOT warnings. Python calls the shared library via `ctypes`.
+- **AOT, trimming, and Python/Spark FFI:** Both target assemblies declare `IsAotCompatible=True` and `IsTrimmable=True`. CI publishes a .NET 10 Linux x64 Native AOT executable and shared libraries (`NativeLib=Shared`) with zero trim or AOT warnings, verified directly from Python via `ctypes`. See [samples/NativeAotFfi](samples/NativeAotFfi/README.md) for a ready-to-run C-ABI + Python sample.
+- **Stable v1.0 public API:** All 104 public types carry XML documentation and are guarded by an automated public API snapshot test (`PublicApiTests`) across `.NET 8` and `.NET 10`.
 - **Full DAX grammar:** Expressions, `VAR`/`RETURN` blocks, table and row constructors, UDFs (with parameter type hints and defaults), and complete DAX queries (`DEFINE`, `MEASURE`, `COLUMN`, `TABLE`, `VAR`, `FUNCTION`, `MPARAMETER`, `ENTITY`, definition annotations, `EVALUATE`, `WITH VISUAL SHAPE`, `ORDER BY`, `START AT`).
 - **Roslyn-style API:** Immutable red/green tree with zero-allocation syntax/trivia list enumerators, pooled stack-safe `DescendantNodes`/`DescendantTokens`, `Ancestors`, `FirstAncestorOrSelf<T>`, `FindToken`, `FindNode`, `GetNextToken`, `GetPreviousToken`, `ReplaceNode`/`ReplaceToken`, `IsEquivalentTo`, `WithTriviaFrom`, `NormalizeLineEndings`, `TextChange`/`WithChanges`, `DaxDocComment` (`GetDocumentationComment`), `SyntaxTrivia` factories, `DaxSyntaxFacts` quoting helpers, `DaxSyntaxVisitor`, `DaxSyntaxWalker`, and `DaxSyntaxRewriter`.
 - **Safe on huge inputs:** Configurable nesting depth, cancellation tokens, iterative `DescendantNodes`/`DescendantTokens`/`DescendantTrivia`/`FindToken` walks tested up to 200,000-term generated chains, and stack-safe `GetNextToken`/`GetPreviousToken`, `ReplaceNode`/`ReplaceToken`, `DaxSyntaxVisitor`, `DaxSyntaxWalker`, and `DaxSyntaxRewriter` tested up to 50,000 terms.
@@ -103,6 +112,15 @@ const string udf = """
 var tree = DaxSyntaxTree.ParseUdfBody(udf);
 var doc = tree.Root.GetDocumentationComment();
 Console.WriteLine(doc?.Summary); // Computes net margin percentage safely.
+```
+
+## Call from Python or Fabric Spark via Native AOT
+
+Compile the standalone sample in [samples/NativeAotFfi](samples/NativeAotFfi/README.md) into a native shared library (`.so`, `.dylib`, or `.dll`) and call it from Python with `ctypes` and no .NET runtime required:
+
+```bash
+dotnet publish samples/NativeAotFfi/NativeAotFfi.csproj -c Release -r linux-x64 -warnaserror -o dist/native-ffi
+python3 samples/NativeAotFfi/example.py dist/native-ffi/SemanticusDaxFfi.so
 ```
 
 ## Run tests and eval

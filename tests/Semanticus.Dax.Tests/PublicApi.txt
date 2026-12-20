@@ -1,0 +1,1299 @@
+public sealed class Semanticus.Dax.DaxDiagnostic
+  public DaxDiagnostic(string code, Semanticus.Dax.DaxDiagnosticSeverity severity, string message, Semanticus.Dax.Text.TextSpan span)
+  public Semanticus.Dax.DaxDiagnosticSeverity Severity { get; }
+  public Semanticus.Dax.Text.TextSpan Span { get; }
+  public override string ToString()
+  public string Code { get; }
+  public string Message { get; }
+public static class Semanticus.Dax.DaxDiagnosticCodes
+  public const string CandidateLengthExceeded = "DAXL1007"
+  public const string ElementCountExceeded = "DAXL1008"
+  public const string UnrecognizedCharacter = "DAXL1001"
+  public const string UnterminatedBracketedIdentifier = "DAXL1004"
+  public const string UnterminatedDateLiteral = "DAXL1005"
+  public const string UnterminatedDelimitedComment = "DAXL1006"
+  public const string UnterminatedQuotedIdentifier = "DAXL1003"
+  public const string UnterminatedString = "DAXL1002"
+public enum Semanticus.Dax.DaxDiagnosticSeverity
+  Hidden = 0
+  Info = 1
+  Warning = 2
+  Error = 3
+public sealed class Semanticus.Dax.DaxLexOptions
+  public DaxLexOptions()
+  public int MaximumCandidateLength { get; init; }
+  public int MaximumLexicalElementCount { get; init; }
+  public static Semanticus.Dax.DaxLexOptions Default { get; }
+public sealed class Semanticus.Dax.DaxLexResult
+  public Semanticus.Dax.Text.DaxSourceText Source { get; }
+  public System.Collections.Generic.IReadOnlyList<Semanticus.Dax.DaxDiagnostic> Diagnostics { get; }
+  public System.Collections.Generic.IReadOnlyList<Semanticus.Dax.DaxToken> Tokens { get; }
+public static class Semanticus.Dax.DaxLexer
+  public static Semanticus.Dax.DaxLexResult Lex(Semanticus.Dax.Text.DaxSourceText source, Semanticus.Dax.DaxLexOptions options = null, System.Threading.CancellationToken cancellationToken = null)
+public sealed class Semanticus.Dax.DaxToken
+  public Semanticus.Dax.DaxTokenKind Kind { get; }
+  public Semanticus.Dax.Text.TextSpan Span { get; }
+  public System.Collections.Generic.IReadOnlyList<Semanticus.Dax.DaxTrivia> LeadingTrivia { get; }
+  public System.Collections.Generic.IReadOnlyList<Semanticus.Dax.DaxTrivia> TrailingTrivia { get; }
+  public bool IsTerminated { get; }
+  public override string ToString()
+  public string Text { get; }
+  public string ValueText { get; }
+public enum Semanticus.Dax.DaxTokenKind
+  None = 0
+  BadToken = 1
+  EndOfFileToken = 2
+  IdentifierToken = 3
+  QuotedIdentifierToken = 4
+  BracketedIdentifierToken = 5
+  IntegerLiteralToken = 6
+  DecimalLiteralToken = 7
+  ScientificLiteralToken = 8
+  DateLiteralToken = 9
+  StringLiteralToken = 10
+  DefineKeyword = 11
+  EvaluateKeyword = 12
+  OrderKeyword = 13
+  ByKeyword = 14
+  StartKeyword = 15
+  AtKeyword = 16
+  VarKeyword = 17
+  ReturnKeyword = 18
+  MeasureKeyword = 19
+  ColumnKeyword = 20
+  TableKeyword = 21
+  FunctionKeyword = 22
+  WithKeyword = 23
+  VisualKeyword = 24
+  ShapeKeyword = 25
+  AxisKeyword = 26
+  GroupKeyword = 27
+  TotalKeyword = 28
+  DensifyKeyword = 29
+  InKeyword = 30
+  NotKeyword = 31
+  OpenParenToken = 32
+  CloseParenToken = 33
+  OpenBraceToken = 34
+  CloseBraceToken = 35
+  CommaToken = 36
+  DotToken = 37
+  AtToken = 38
+  ColonToken = 39
+  PlusToken = 40
+  MinusToken = 41
+  StarToken = 42
+  SlashToken = 43
+  CaretToken = 44
+  AmpersandToken = 45
+  EqualsToken = 46
+  StrictEqualsToken = 47
+  NotEqualsToken = 48
+  LessThanToken = 49
+  LessThanOrEqualsToken = 50
+  GreaterThanToken = 51
+  GreaterThanOrEqualsToken = 52
+  AndAndToken = 53
+  OrOrToken = 54
+  LambdaArrowToken = 55
+public sealed class Semanticus.Dax.DaxTrivia
+  public Semanticus.Dax.DaxTriviaKind Kind { get; }
+  public Semanticus.Dax.Text.TextSpan Span { get; }
+  public bool IsTerminated { get; }
+  public override string ToString()
+  public string Text { get; }
+public enum Semanticus.Dax.DaxTriviaKind
+  None = 0
+  WhitespaceTrivia = 1
+  EndOfLineTrivia = 2
+  ByteOrderMarkTrivia = 3
+  SlashSlashCommentTrivia = 4
+  DashDashCommentTrivia = 5
+  DocumentationCommentTrivia = 6
+  DelimitedCommentTrivia = 7
+  SkippedTokensTrivia = 8
+public sealed class Semanticus.Dax.Syntax.ArgumentListSyntax : Semanticus.Dax.Syntax.SyntaxNode
+  public Semanticus.Dax.Syntax.ArgumentListSyntax Update(Semanticus.Dax.Syntax.SyntaxToken openParenToken, Semanticus.Dax.Syntax.SeparatedSyntaxList<Semanticus.Dax.Syntax.BaseArgumentSyntax> arguments, Semanticus.Dax.Syntax.SyntaxToken closeParenToken)
+  public Semanticus.Dax.Syntax.ArgumentListSyntax WithArguments(Semanticus.Dax.Syntax.SeparatedSyntaxList<Semanticus.Dax.Syntax.BaseArgumentSyntax> arguments)
+  public Semanticus.Dax.Syntax.ArgumentListSyntax WithCloseParenToken(Semanticus.Dax.Syntax.SyntaxToken closeParenToken)
+  public Semanticus.Dax.Syntax.ArgumentListSyntax WithOpenParenToken(Semanticus.Dax.Syntax.SyntaxToken openParenToken)
+  public Semanticus.Dax.Syntax.SeparatedSyntaxList<Semanticus.Dax.Syntax.BaseArgumentSyntax> Arguments { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken CloseParenToken { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken OpenParenToken { get; }
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public sealed class Semanticus.Dax.Syntax.ArgumentSyntax : Semanticus.Dax.Syntax.BaseArgumentSyntax
+  public Semanticus.Dax.Syntax.ArgumentSyntax Update(Semanticus.Dax.Syntax.ExpressionSyntax expression)
+  public Semanticus.Dax.Syntax.ArgumentSyntax WithExpression(Semanticus.Dax.Syntax.ExpressionSyntax expression)
+  public Semanticus.Dax.Syntax.ExpressionSyntax Expression { get; }
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public abstract class Semanticus.Dax.Syntax.BaseArgumentSyntax : Semanticus.Dax.Syntax.SyntaxNode
+public sealed class Semanticus.Dax.Syntax.BinaryExpressionSyntax : Semanticus.Dax.Syntax.ExpressionSyntax
+  public Semanticus.Dax.Syntax.BinaryExpressionSyntax Update(Semanticus.Dax.Syntax.ExpressionSyntax left, Semanticus.Dax.Syntax.SyntaxToken operatorToken, Semanticus.Dax.Syntax.ExpressionSyntax right)
+  public Semanticus.Dax.Syntax.BinaryExpressionSyntax WithLeft(Semanticus.Dax.Syntax.ExpressionSyntax left)
+  public Semanticus.Dax.Syntax.BinaryExpressionSyntax WithOperatorToken(Semanticus.Dax.Syntax.SyntaxToken operatorToken)
+  public Semanticus.Dax.Syntax.BinaryExpressionSyntax WithRight(Semanticus.Dax.Syntax.ExpressionSyntax right)
+  public Semanticus.Dax.Syntax.ExpressionSyntax Left { get; }
+  public Semanticus.Dax.Syntax.ExpressionSyntax Right { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken OperatorToken { get; }
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public sealed class Semanticus.Dax.Syntax.BracketedNameSyntax : Semanticus.Dax.Syntax.NameSyntax
+  public Semanticus.Dax.Syntax.BracketedNameSyntax Update(Semanticus.Dax.Syntax.SyntaxToken identifier)
+  public Semanticus.Dax.Syntax.BracketedNameSyntax WithIdentifier(Semanticus.Dax.Syntax.SyntaxToken identifier)
+  public Semanticus.Dax.Syntax.SyntaxToken Identifier { get; }
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+  public static Semanticus.Dax.Syntax.BracketedNameSyntax Create(Semanticus.Dax.Syntax.SyntaxToken identifier, Semanticus.Dax.Syntax.DaxSyntaxTree syntaxTree = null)
+  public string ValueText { get; }
+public sealed class Semanticus.Dax.Syntax.CallExpressionSyntax : Semanticus.Dax.Syntax.ExpressionSyntax
+  public Semanticus.Dax.Syntax.ArgumentListSyntax ArgumentList { get; }
+  public Semanticus.Dax.Syntax.CallExpressionSyntax Update(Semanticus.Dax.Syntax.NameSyntax name, Semanticus.Dax.Syntax.ArgumentListSyntax argumentList)
+  public Semanticus.Dax.Syntax.CallExpressionSyntax WithArgumentList(Semanticus.Dax.Syntax.ArgumentListSyntax argumentList)
+  public Semanticus.Dax.Syntax.CallExpressionSyntax WithName(Semanticus.Dax.Syntax.NameSyntax name)
+  public Semanticus.Dax.Syntax.NameSyntax Name { get; }
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+  public string FunctionName { get; }
+public sealed class Semanticus.Dax.Syntax.ColumnDefinitionSyntax : Semanticus.Dax.Syntax.QueryDefinitionSyntax
+  public Semanticus.Dax.Syntax.ColumnDefinitionSyntax Update(Semanticus.Dax.Syntax.SyntaxToken columnKeyword, Semanticus.Dax.Syntax.NameSyntax name, Semanticus.Dax.Syntax.SyntaxToken equalsToken, Semanticus.Dax.Syntax.ExpressionSyntax expression)
+  public Semanticus.Dax.Syntax.ColumnDefinitionSyntax Update(Semanticus.Dax.Syntax.SyntaxToken columnKeyword, Semanticus.Dax.Syntax.NameSyntax name, Semanticus.Dax.Syntax.SyntaxToken equalsToken, Semanticus.Dax.Syntax.ExpressionSyntax expression, Semanticus.Dax.Syntax.SyntaxList<Semanticus.Dax.Syntax.DefinitionAnnotationSyntax> annotations)
+  public Semanticus.Dax.Syntax.ColumnDefinitionSyntax WithAnnotations(Semanticus.Dax.Syntax.SyntaxList<Semanticus.Dax.Syntax.DefinitionAnnotationSyntax> annotations)
+  public Semanticus.Dax.Syntax.ColumnDefinitionSyntax WithColumnKeyword(Semanticus.Dax.Syntax.SyntaxToken columnKeyword)
+  public Semanticus.Dax.Syntax.ColumnDefinitionSyntax WithEqualsToken(Semanticus.Dax.Syntax.SyntaxToken equalsToken)
+  public Semanticus.Dax.Syntax.ColumnDefinitionSyntax WithExpression(Semanticus.Dax.Syntax.ExpressionSyntax expression)
+  public Semanticus.Dax.Syntax.ColumnDefinitionSyntax WithName(Semanticus.Dax.Syntax.NameSyntax name)
+  public Semanticus.Dax.Syntax.ExpressionSyntax Expression { get; }
+  public Semanticus.Dax.Syntax.NameSyntax Name { get; }
+  public Semanticus.Dax.Syntax.SyntaxList<Semanticus.Dax.Syntax.DefinitionAnnotationSyntax> Annotations { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken ColumnKeyword { get; }
+  public override Semanticus.Dax.Syntax.SyntaxToken EqualsToken { get; }
+  public override Semanticus.Dax.Syntax.SyntaxToken Keyword { get; }
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public abstract class Semanticus.Dax.Syntax.CompilationUnitSyntax : Semanticus.Dax.Syntax.SyntaxNode
+  public abstract Semanticus.Dax.Syntax.SyntaxToken EndOfFileToken { get; }
+public sealed class Semanticus.Dax.Syntax.DaxDocComment
+  public System.Collections.Generic.IReadOnlyList<Semanticus.Dax.Syntax.DaxDocParameter> Parameters { get; }
+  public System.Collections.Generic.IReadOnlyList<Semanticus.Dax.Syntax.DaxDocTag> Tags { get; }
+  public System.Collections.Generic.IReadOnlyList<string> RawLines { get; }
+  public static Semanticus.Dax.Syntax.DaxDocComment Parse(Semanticus.Dax.Syntax.SyntaxNode node)
+  public static Semanticus.Dax.Syntax.DaxDocComment Parse(System.Collections.Generic.IEnumerable<string> lines)
+  public string Returns { get; }
+  public string Summary { get; }
+public sealed class Semanticus.Dax.Syntax.DaxDocParameter
+  public string Description { get; }
+  public string Name { get; }
+  public string Type { get; }
+public sealed class Semanticus.Dax.Syntax.DaxDocTag
+  public string Name { get; }
+  public string Value { get; }
+public enum Semanticus.Dax.Syntax.DaxLanguageVersion
+  V1 = 0
+  Latest = 1
+public sealed class Semanticus.Dax.Syntax.DaxParseOptions
+  public DaxParseOptions()
+  public Semanticus.Dax.Syntax.DaxLanguageVersion LanguageVersion { get; init; }
+  public Semanticus.Dax.Syntax.DaxSourceKind SourceKind { get; init; }
+  public Semanticus.Dax.Syntax.DaxTargetCapabilities TargetCapabilities { get; init; }
+  public bool AllowLeadingEquals { get; init; }
+  public int MaximumNestingDepth { get; init; }
+  public static Semanticus.Dax.Syntax.DaxParseOptions Default { get; }
+public static class Semanticus.Dax.Syntax.DaxParserDiagnosticCodes
+  public const string AtExpected = "DAXP1204"
+  public const string ByExpected = "DAXP1203"
+  public const string CloseBraceExpected = "DAXP1003"
+  public const string CloseParenExpected = "DAXP1002"
+  public const string CommaExpected = "DAXP1004"
+  public const string DefinitionEqualsExpected = "DAXP1202"
+  public const string DefinitionNameExpected = "DAXP1201"
+  public const string DottedNameCannotQualify = "DAXP1042"
+  public const string DottedNameNotCallable = "DAXP1040"
+  public const string DuplicateParameterHint = "DAXP1066"
+  public const string EmptyDottedSegment = "DAXP1041"
+  public const string EvaluateStatementExpected = "DAXP1200"
+  public const string ExpressionExpected = "DAXP1001"
+  public const string IdentifierExpected = "DAXP1008"
+  public const string KeywordNotPermittedAsName = "DAXP1043"
+  public const string KeywordNotPermittedAsParameterName = "DAXP1069"
+  public const string KeywordNotPermittedAsVariableName = "DAXP1084"
+  public const string LambdaArrowExpected = "DAXP1060"
+  public const string LambdaOnlyAtUdfRoot = "DAXP1067"
+  public const string LeadingEqualsNotPermitted = "DAXP1020"
+  public const string MaximumNestingDepthExceeded = "DAXP1007"
+  public const string NotCallable = "DAXP1045"
+  public const string ParameterHintExpected = "DAXP1062"
+  public const string ParameterHintsOutOfOrder = "DAXP1065"
+  public const string ParameterListOpenParenExpected = "DAXP1068"
+  public const string ParameterNameExpected = "DAXP1061"
+  public const string ReturnExpected = "DAXP1080"
+  public const string TooManyParameterHints = "DAXP1064"
+  public const string UnexpectedContentAfterExpression = "DAXP1006"
+  public const string UnexpectedTokensSkipped = "DAXP1005"
+  public const string UnknownQueryStatement = "DAXP1205"
+  public const string UnrecognizedParameterHint = "DAXP1063"
+  public const string VariableEqualsExpected = "DAXP1082"
+  public const string VariableNameCannotBeDelimited = "DAXP1083"
+  public const string VariableNameExpected = "DAXP1081"
+  public const string VisualShapeKeywordExpected = "DAXP1206"
+  public static Semanticus.Dax.DaxDiagnosticSeverity GetDefaultSeverity(string code)
+  public static string GetDefaultMessage(string code)
+public enum Semanticus.Dax.Syntax.DaxSourceKind
+  Expression = 0
+  Measure = 1
+  CalculatedColumn = 2
+  CalculatedTable = 3
+  CalculationItem = 4
+  FormatStringExpression = 5
+  RowLevelSecurity = 6
+  DetailRows = 7
+  DataCoverage = 8
+  UdfBody = 9
+  Query = 10
+  VisualCalculation = 11
+  FormulaDefinition = 12
+public static class Semanticus.Dax.Syntax.DaxSyntaxFacts
+  public static bool IsBinaryOperator(Semanticus.Dax.Syntax.SyntaxKind kind)
+  public static bool IsCommentTrivia(Semanticus.Dax.Syntax.SyntaxKind kind)
+  public static bool IsIdentifier(Semanticus.Dax.Syntax.SyntaxKind kind)
+  public static bool IsKeyword(Semanticus.Dax.Syntax.SyntaxKind kind)
+  public static bool IsLiteral(Semanticus.Dax.Syntax.SyntaxKind kind)
+  public static bool IsPrefixUnaryOperator(Semanticus.Dax.Syntax.SyntaxKind kind)
+  public static bool IsRightAssociative(Semanticus.Dax.Syntax.SyntaxKind kind)
+  public static bool IsTrivia(Semanticus.Dax.Syntax.SyntaxKind kind)
+  public static bool IsValidBareIdentifier(string text)
+  public static int GetBinaryOperatorPrecedence(Semanticus.Dax.Syntax.SyntaxKind kind)
+  public static string GetFixedText(Semanticus.Dax.Syntax.SyntaxKind kind)
+  public static string QuoteBracketedName(string name)
+  public static string QuoteStringLiteral(string value)
+  public static string QuoteTableName(string name)
+public abstract class Semanticus.Dax.Syntax.DaxSyntaxRewriter : Semanticus.Dax.Syntax.DaxSyntaxVisitor<Semanticus.Dax.Syntax.SyntaxNode>
+  protected DaxSyntaxRewriter(bool visitIntoStructuredTrivia = false)
+  protected bool VisitIntoStructuredTrivia { get; }
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitArgument(Semanticus.Dax.Syntax.ArgumentSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitArgumentList(Semanticus.Dax.Syntax.ArgumentListSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitBinaryExpression(Semanticus.Dax.Syntax.BinaryExpressionSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitBracketedName(Semanticus.Dax.Syntax.BracketedNameSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitCallExpression(Semanticus.Dax.Syntax.CallExpressionSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitColumnDefinition(Semanticus.Dax.Syntax.ColumnDefinitionSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitDefaultValueClause(Semanticus.Dax.Syntax.DefaultValueClauseSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitDefineSection(Semanticus.Dax.Syntax.DefineSectionSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitDefinitionAnnotation(Semanticus.Dax.Syntax.DefinitionAnnotationSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitDottedName(Semanticus.Dax.Syntax.DottedNameSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitEntityDefinition(Semanticus.Dax.Syntax.EntityDefinitionSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitEvaluateStatement(Semanticus.Dax.Syntax.EvaluateStatementSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitExpressionCompilationUnit(Semanticus.Dax.Syntax.ExpressionCompilationUnitSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitFormulaDefinitionCompilationUnit(Semanticus.Dax.Syntax.FormulaDefinitionCompilationUnitSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitFunctionDefinition(Semanticus.Dax.Syntax.FunctionDefinitionSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitIdentifierName(Semanticus.Dax.Syntax.IdentifierNameSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitLambdaExpression(Semanticus.Dax.Syntax.LambdaExpressionSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitLiteralExpression(Semanticus.Dax.Syntax.LiteralExpressionSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitMParameterDefinition(Semanticus.Dax.Syntax.MParameterDefinitionSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitMeasureDefinition(Semanticus.Dax.Syntax.MeasureDefinitionSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitMembershipExpression(Semanticus.Dax.Syntax.MembershipExpressionSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitMissingExpression(Semanticus.Dax.Syntax.MissingExpressionSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitOmittedArgument(Semanticus.Dax.Syntax.OmittedArgumentSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitOrderByClause(Semanticus.Dax.Syntax.OrderByClauseSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitOrderByItem(Semanticus.Dax.Syntax.OrderByItemSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitParameter(Semanticus.Dax.Syntax.ParameterSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitParameterList(Semanticus.Dax.Syntax.ParameterListSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitParameterTypeClause(Semanticus.Dax.Syntax.ParameterTypeClauseSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitParenthesizedExpression(Semanticus.Dax.Syntax.ParenthesizedExpressionSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitPassingModeHint(Semanticus.Dax.Syntax.PassingModeHintSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitPrefixUnaryExpression(Semanticus.Dax.Syntax.PrefixUnaryExpressionSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitQualifiedName(Semanticus.Dax.Syntax.QualifiedNameSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitQueryCompilationUnit(Semanticus.Dax.Syntax.QueryCompilationUnitSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitQueryVariableDefinition(Semanticus.Dax.Syntax.QueryVariableDefinitionSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitQuotedName(Semanticus.Dax.Syntax.QuotedNameSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitReturnClause(Semanticus.Dax.Syntax.ReturnClauseSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitRowConstructorExpression(Semanticus.Dax.Syntax.RowConstructorExpressionSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitSkippedTokens(Semanticus.Dax.Syntax.SkippedTokensSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitStartAtClause(Semanticus.Dax.Syntax.StartAtClauseSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitSubtypeHint(Semanticus.Dax.Syntax.SubtypeHintSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitTableConstructorExpression(Semanticus.Dax.Syntax.TableConstructorExpressionSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitTableDefinition(Semanticus.Dax.Syntax.TableDefinitionSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitTypeHint(Semanticus.Dax.Syntax.TypeHintSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitUdfBodyCompilationUnit(Semanticus.Dax.Syntax.UdfBodyCompilationUnitSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitUnknownStatement(Semanticus.Dax.Syntax.UnknownStatementSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitVariableDeclaration(Semanticus.Dax.Syntax.VariableDeclarationSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitVariableExpression(Semanticus.Dax.Syntax.VariableExpressionSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitVisualAxisClause(Semanticus.Dax.Syntax.VisualAxisClauseSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitVisualCalculationCompilationUnit(Semanticus.Dax.Syntax.VisualCalculationCompilationUnitSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitVisualDensifyClause(Semanticus.Dax.Syntax.VisualDensifyClauseSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitVisualGroupClause(Semanticus.Dax.Syntax.VisualGroupClauseSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitVisualShapeClause(Semanticus.Dax.Syntax.VisualShapeClauseSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitVisualTotalClause(Semanticus.Dax.Syntax.VisualTotalClauseSyntax node)
+  public virtual Semanticus.Dax.Syntax.SeparatedSyntaxList<TNode> VisitList<TNode>(Semanticus.Dax.Syntax.SeparatedSyntaxList<TNode> list)
+  public virtual Semanticus.Dax.Syntax.SyntaxList<TNode> VisitList<TNode>(Semanticus.Dax.Syntax.SyntaxList<TNode> list)
+  public virtual Semanticus.Dax.Syntax.SyntaxToken VisitToken(Semanticus.Dax.Syntax.SyntaxToken token)
+  public virtual Semanticus.Dax.Syntax.SyntaxTokenList VisitList(Semanticus.Dax.Syntax.SyntaxTokenList list)
+  public virtual Semanticus.Dax.Syntax.SyntaxTrivia VisitTrivia(Semanticus.Dax.Syntax.SyntaxTrivia trivia)
+public sealed class Semanticus.Dax.Syntax.DaxSyntaxTree
+  public Semanticus.Dax.Syntax.CompilationUnitSyntax Root { get; }
+  public Semanticus.Dax.Syntax.DaxParseOptions Options { get; }
+  public Semanticus.Dax.Syntax.DaxSyntaxTree WithChangedText(Semanticus.Dax.Text.DaxSourceText newText, System.Threading.CancellationToken cancellationToken = null)
+  public Semanticus.Dax.Syntax.DaxSyntaxTree WithChanges(System.Collections.Generic.IEnumerable<Semanticus.Dax.Text.TextChange> changes, System.Threading.CancellationToken cancellationToken = null)
+  public Semanticus.Dax.Syntax.DaxSyntaxTree WithChanges(params Semanticus.Dax.Text.TextChange[] changes)
+  public Semanticus.Dax.Syntax.ExpressionCompilationUnitSyntax GetExpressionRoot()
+  public Semanticus.Dax.Syntax.FormulaDefinitionCompilationUnitSyntax GetFormulaDefinitionRoot()
+  public Semanticus.Dax.Syntax.QueryCompilationUnitSyntax GetQueryRoot()
+  public Semanticus.Dax.Syntax.UdfBodyCompilationUnitSyntax GetUdfBodyRoot()
+  public Semanticus.Dax.Syntax.VisualCalculationCompilationUnitSyntax GetVisualCalculationRoot()
+  public Semanticus.Dax.Text.DaxSourceText Text { get; }
+  public Semanticus.Dax.Text.LinePosition GetLinePosition(int position)
+  public Semanticus.Dax.Text.LinePositionSpan GetLineSpan(Semanticus.Dax.Text.TextSpan span)
+  public System.Collections.Generic.IReadOnlyList<Semanticus.Dax.DaxDiagnostic> GetDiagnostics(System.Threading.CancellationToken cancellationToken = null)
+  public bool TryGetExpressionRoot(out Semanticus.Dax.Syntax.ExpressionCompilationUnitSyntax root)
+  public bool TryGetFormulaDefinitionRoot(out Semanticus.Dax.Syntax.FormulaDefinitionCompilationUnitSyntax root)
+  public bool TryGetQueryRoot(out Semanticus.Dax.Syntax.QueryCompilationUnitSyntax root)
+  public bool TryGetUdfBodyRoot(out Semanticus.Dax.Syntax.UdfBodyCompilationUnitSyntax root)
+  public bool TryGetVisualCalculationRoot(out Semanticus.Dax.Syntax.VisualCalculationCompilationUnitSyntax root)
+  public static Semanticus.Dax.Syntax.DaxSyntaxTree Parse(Semanticus.Dax.Text.DaxSourceText text, Semanticus.Dax.Syntax.DaxParseOptions options = null, System.Threading.CancellationToken cancellationToken = null)
+  public static Semanticus.Dax.Syntax.DaxSyntaxTree ParseExpression(string text, Semanticus.Dax.Syntax.DaxParseOptions options = null, System.Threading.CancellationToken cancellationToken = null)
+  public static Semanticus.Dax.Syntax.DaxSyntaxTree ParseFormulaDefinition(string text, Semanticus.Dax.Syntax.DaxParseOptions options = null, System.Threading.CancellationToken cancellationToken = null)
+  public static Semanticus.Dax.Syntax.DaxSyntaxTree ParseQuery(string text, Semanticus.Dax.Syntax.DaxParseOptions options = null, System.Threading.CancellationToken cancellationToken = null)
+  public static Semanticus.Dax.Syntax.DaxSyntaxTree ParseUdfBody(string text, Semanticus.Dax.Syntax.DaxParseOptions options = null, System.Threading.CancellationToken cancellationToken = null)
+  public static Semanticus.Dax.Syntax.DaxSyntaxTree ParseVisualCalculation(string text, Semanticus.Dax.Syntax.DaxParseOptions options = null, System.Threading.CancellationToken cancellationToken = null)
+public abstract class Semanticus.Dax.Syntax.DaxSyntaxVisitor
+  protected DaxSyntaxVisitor()
+  protected virtual void DefaultVisit(Semanticus.Dax.Syntax.SyntaxNode node)
+  public virtual void Visit(Semanticus.Dax.Syntax.SyntaxNode node)
+  public virtual void VisitArgument(Semanticus.Dax.Syntax.ArgumentSyntax node)
+  public virtual void VisitArgumentList(Semanticus.Dax.Syntax.ArgumentListSyntax node)
+  public virtual void VisitBinaryExpression(Semanticus.Dax.Syntax.BinaryExpressionSyntax node)
+  public virtual void VisitBracketedName(Semanticus.Dax.Syntax.BracketedNameSyntax node)
+  public virtual void VisitCallExpression(Semanticus.Dax.Syntax.CallExpressionSyntax node)
+  public virtual void VisitColumnDefinition(Semanticus.Dax.Syntax.ColumnDefinitionSyntax node)
+  public virtual void VisitDefaultValueClause(Semanticus.Dax.Syntax.DefaultValueClauseSyntax node)
+  public virtual void VisitDefineSection(Semanticus.Dax.Syntax.DefineSectionSyntax node)
+  public virtual void VisitDefinitionAnnotation(Semanticus.Dax.Syntax.DefinitionAnnotationSyntax node)
+  public virtual void VisitDottedName(Semanticus.Dax.Syntax.DottedNameSyntax node)
+  public virtual void VisitEntityDefinition(Semanticus.Dax.Syntax.EntityDefinitionSyntax node)
+  public virtual void VisitEvaluateStatement(Semanticus.Dax.Syntax.EvaluateStatementSyntax node)
+  public virtual void VisitExpressionCompilationUnit(Semanticus.Dax.Syntax.ExpressionCompilationUnitSyntax node)
+  public virtual void VisitFormulaDefinitionCompilationUnit(Semanticus.Dax.Syntax.FormulaDefinitionCompilationUnitSyntax node)
+  public virtual void VisitFunctionDefinition(Semanticus.Dax.Syntax.FunctionDefinitionSyntax node)
+  public virtual void VisitIdentifierName(Semanticus.Dax.Syntax.IdentifierNameSyntax node)
+  public virtual void VisitLambdaExpression(Semanticus.Dax.Syntax.LambdaExpressionSyntax node)
+  public virtual void VisitLiteralExpression(Semanticus.Dax.Syntax.LiteralExpressionSyntax node)
+  public virtual void VisitMParameterDefinition(Semanticus.Dax.Syntax.MParameterDefinitionSyntax node)
+  public virtual void VisitMeasureDefinition(Semanticus.Dax.Syntax.MeasureDefinitionSyntax node)
+  public virtual void VisitMembershipExpression(Semanticus.Dax.Syntax.MembershipExpressionSyntax node)
+  public virtual void VisitMissingExpression(Semanticus.Dax.Syntax.MissingExpressionSyntax node)
+  public virtual void VisitOmittedArgument(Semanticus.Dax.Syntax.OmittedArgumentSyntax node)
+  public virtual void VisitOrderByClause(Semanticus.Dax.Syntax.OrderByClauseSyntax node)
+  public virtual void VisitOrderByItem(Semanticus.Dax.Syntax.OrderByItemSyntax node)
+  public virtual void VisitParameter(Semanticus.Dax.Syntax.ParameterSyntax node)
+  public virtual void VisitParameterList(Semanticus.Dax.Syntax.ParameterListSyntax node)
+  public virtual void VisitParameterTypeClause(Semanticus.Dax.Syntax.ParameterTypeClauseSyntax node)
+  public virtual void VisitParenthesizedExpression(Semanticus.Dax.Syntax.ParenthesizedExpressionSyntax node)
+  public virtual void VisitPassingModeHint(Semanticus.Dax.Syntax.PassingModeHintSyntax node)
+  public virtual void VisitPrefixUnaryExpression(Semanticus.Dax.Syntax.PrefixUnaryExpressionSyntax node)
+  public virtual void VisitQualifiedName(Semanticus.Dax.Syntax.QualifiedNameSyntax node)
+  public virtual void VisitQueryCompilationUnit(Semanticus.Dax.Syntax.QueryCompilationUnitSyntax node)
+  public virtual void VisitQueryVariableDefinition(Semanticus.Dax.Syntax.QueryVariableDefinitionSyntax node)
+  public virtual void VisitQuotedName(Semanticus.Dax.Syntax.QuotedNameSyntax node)
+  public virtual void VisitReturnClause(Semanticus.Dax.Syntax.ReturnClauseSyntax node)
+  public virtual void VisitRowConstructorExpression(Semanticus.Dax.Syntax.RowConstructorExpressionSyntax node)
+  public virtual void VisitSkippedTokens(Semanticus.Dax.Syntax.SkippedTokensSyntax node)
+  public virtual void VisitStartAtClause(Semanticus.Dax.Syntax.StartAtClauseSyntax node)
+  public virtual void VisitSubtypeHint(Semanticus.Dax.Syntax.SubtypeHintSyntax node)
+  public virtual void VisitTableConstructorExpression(Semanticus.Dax.Syntax.TableConstructorExpressionSyntax node)
+  public virtual void VisitTableDefinition(Semanticus.Dax.Syntax.TableDefinitionSyntax node)
+  public virtual void VisitTypeHint(Semanticus.Dax.Syntax.TypeHintSyntax node)
+  public virtual void VisitUdfBodyCompilationUnit(Semanticus.Dax.Syntax.UdfBodyCompilationUnitSyntax node)
+  public virtual void VisitUnknownStatement(Semanticus.Dax.Syntax.UnknownStatementSyntax node)
+  public virtual void VisitVariableDeclaration(Semanticus.Dax.Syntax.VariableDeclarationSyntax node)
+  public virtual void VisitVariableExpression(Semanticus.Dax.Syntax.VariableExpressionSyntax node)
+  public virtual void VisitVisualAxisClause(Semanticus.Dax.Syntax.VisualAxisClauseSyntax node)
+  public virtual void VisitVisualCalculationCompilationUnit(Semanticus.Dax.Syntax.VisualCalculationCompilationUnitSyntax node)
+  public virtual void VisitVisualDensifyClause(Semanticus.Dax.Syntax.VisualDensifyClauseSyntax node)
+  public virtual void VisitVisualGroupClause(Semanticus.Dax.Syntax.VisualGroupClauseSyntax node)
+  public virtual void VisitVisualShapeClause(Semanticus.Dax.Syntax.VisualShapeClauseSyntax node)
+  public virtual void VisitVisualTotalClause(Semanticus.Dax.Syntax.VisualTotalClauseSyntax node)
+public abstract class Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult>
+  protected DaxSyntaxVisitor<TResult>()
+  protected virtual TResult DefaultVisit(Semanticus.Dax.Syntax.SyntaxNode node)
+  public virtual TResult Visit(Semanticus.Dax.Syntax.SyntaxNode node)
+  public virtual TResult VisitArgument(Semanticus.Dax.Syntax.ArgumentSyntax node)
+  public virtual TResult VisitArgumentList(Semanticus.Dax.Syntax.ArgumentListSyntax node)
+  public virtual TResult VisitBinaryExpression(Semanticus.Dax.Syntax.BinaryExpressionSyntax node)
+  public virtual TResult VisitBracketedName(Semanticus.Dax.Syntax.BracketedNameSyntax node)
+  public virtual TResult VisitCallExpression(Semanticus.Dax.Syntax.CallExpressionSyntax node)
+  public virtual TResult VisitColumnDefinition(Semanticus.Dax.Syntax.ColumnDefinitionSyntax node)
+  public virtual TResult VisitDefaultValueClause(Semanticus.Dax.Syntax.DefaultValueClauseSyntax node)
+  public virtual TResult VisitDefineSection(Semanticus.Dax.Syntax.DefineSectionSyntax node)
+  public virtual TResult VisitDefinitionAnnotation(Semanticus.Dax.Syntax.DefinitionAnnotationSyntax node)
+  public virtual TResult VisitDottedName(Semanticus.Dax.Syntax.DottedNameSyntax node)
+  public virtual TResult VisitEntityDefinition(Semanticus.Dax.Syntax.EntityDefinitionSyntax node)
+  public virtual TResult VisitEvaluateStatement(Semanticus.Dax.Syntax.EvaluateStatementSyntax node)
+  public virtual TResult VisitExpressionCompilationUnit(Semanticus.Dax.Syntax.ExpressionCompilationUnitSyntax node)
+  public virtual TResult VisitFormulaDefinitionCompilationUnit(Semanticus.Dax.Syntax.FormulaDefinitionCompilationUnitSyntax node)
+  public virtual TResult VisitFunctionDefinition(Semanticus.Dax.Syntax.FunctionDefinitionSyntax node)
+  public virtual TResult VisitIdentifierName(Semanticus.Dax.Syntax.IdentifierNameSyntax node)
+  public virtual TResult VisitLambdaExpression(Semanticus.Dax.Syntax.LambdaExpressionSyntax node)
+  public virtual TResult VisitLiteralExpression(Semanticus.Dax.Syntax.LiteralExpressionSyntax node)
+  public virtual TResult VisitMParameterDefinition(Semanticus.Dax.Syntax.MParameterDefinitionSyntax node)
+  public virtual TResult VisitMeasureDefinition(Semanticus.Dax.Syntax.MeasureDefinitionSyntax node)
+  public virtual TResult VisitMembershipExpression(Semanticus.Dax.Syntax.MembershipExpressionSyntax node)
+  public virtual TResult VisitMissingExpression(Semanticus.Dax.Syntax.MissingExpressionSyntax node)
+  public virtual TResult VisitOmittedArgument(Semanticus.Dax.Syntax.OmittedArgumentSyntax node)
+  public virtual TResult VisitOrderByClause(Semanticus.Dax.Syntax.OrderByClauseSyntax node)
+  public virtual TResult VisitOrderByItem(Semanticus.Dax.Syntax.OrderByItemSyntax node)
+  public virtual TResult VisitParameter(Semanticus.Dax.Syntax.ParameterSyntax node)
+  public virtual TResult VisitParameterList(Semanticus.Dax.Syntax.ParameterListSyntax node)
+  public virtual TResult VisitParameterTypeClause(Semanticus.Dax.Syntax.ParameterTypeClauseSyntax node)
+  public virtual TResult VisitParenthesizedExpression(Semanticus.Dax.Syntax.ParenthesizedExpressionSyntax node)
+  public virtual TResult VisitPassingModeHint(Semanticus.Dax.Syntax.PassingModeHintSyntax node)
+  public virtual TResult VisitPrefixUnaryExpression(Semanticus.Dax.Syntax.PrefixUnaryExpressionSyntax node)
+  public virtual TResult VisitQualifiedName(Semanticus.Dax.Syntax.QualifiedNameSyntax node)
+  public virtual TResult VisitQueryCompilationUnit(Semanticus.Dax.Syntax.QueryCompilationUnitSyntax node)
+  public virtual TResult VisitQueryVariableDefinition(Semanticus.Dax.Syntax.QueryVariableDefinitionSyntax node)
+  public virtual TResult VisitQuotedName(Semanticus.Dax.Syntax.QuotedNameSyntax node)
+  public virtual TResult VisitReturnClause(Semanticus.Dax.Syntax.ReturnClauseSyntax node)
+  public virtual TResult VisitRowConstructorExpression(Semanticus.Dax.Syntax.RowConstructorExpressionSyntax node)
+  public virtual TResult VisitSkippedTokens(Semanticus.Dax.Syntax.SkippedTokensSyntax node)
+  public virtual TResult VisitStartAtClause(Semanticus.Dax.Syntax.StartAtClauseSyntax node)
+  public virtual TResult VisitSubtypeHint(Semanticus.Dax.Syntax.SubtypeHintSyntax node)
+  public virtual TResult VisitTableConstructorExpression(Semanticus.Dax.Syntax.TableConstructorExpressionSyntax node)
+  public virtual TResult VisitTableDefinition(Semanticus.Dax.Syntax.TableDefinitionSyntax node)
+  public virtual TResult VisitTypeHint(Semanticus.Dax.Syntax.TypeHintSyntax node)
+  public virtual TResult VisitUdfBodyCompilationUnit(Semanticus.Dax.Syntax.UdfBodyCompilationUnitSyntax node)
+  public virtual TResult VisitUnknownStatement(Semanticus.Dax.Syntax.UnknownStatementSyntax node)
+  public virtual TResult VisitVariableDeclaration(Semanticus.Dax.Syntax.VariableDeclarationSyntax node)
+  public virtual TResult VisitVariableExpression(Semanticus.Dax.Syntax.VariableExpressionSyntax node)
+  public virtual TResult VisitVisualAxisClause(Semanticus.Dax.Syntax.VisualAxisClauseSyntax node)
+  public virtual TResult VisitVisualCalculationCompilationUnit(Semanticus.Dax.Syntax.VisualCalculationCompilationUnitSyntax node)
+  public virtual TResult VisitVisualDensifyClause(Semanticus.Dax.Syntax.VisualDensifyClauseSyntax node)
+  public virtual TResult VisitVisualGroupClause(Semanticus.Dax.Syntax.VisualGroupClauseSyntax node)
+  public virtual TResult VisitVisualShapeClause(Semanticus.Dax.Syntax.VisualShapeClauseSyntax node)
+  public virtual TResult VisitVisualTotalClause(Semanticus.Dax.Syntax.VisualTotalClauseSyntax node)
+public abstract class Semanticus.Dax.Syntax.DaxSyntaxWalker : Semanticus.Dax.Syntax.DaxSyntaxVisitor
+  protected DaxSyntaxWalker(Semanticus.Dax.Syntax.SyntaxWalkerDepth depth = Nodes)
+  protected Semanticus.Dax.Syntax.SyntaxWalkerDepth Depth { get; }
+  protected override void DefaultVisit(Semanticus.Dax.Syntax.SyntaxNode node)
+  public override void Visit(Semanticus.Dax.Syntax.SyntaxNode node)
+  public virtual void VisitToken(Semanticus.Dax.Syntax.SyntaxToken token)
+  public virtual void VisitTrivia(Semanticus.Dax.Syntax.SyntaxTrivia trivia)
+public sealed class Semanticus.Dax.Syntax.DaxTargetCapabilities
+  public DaxTargetCapabilities(int? compatibilityLevel = null, string productVersion = null, System.Collections.Generic.IEnumerable<string> capabilities = null)
+  public System.Collections.Generic.IReadOnlySet<string> Capabilities { get; }
+  public bool Has(string capability)
+  public int? CompatibilityLevel { get; }
+  public static Semanticus.Dax.Syntax.DaxTargetCapabilities Unknown { get; }
+  public string ProductVersion { get; }
+public sealed class Semanticus.Dax.Syntax.DefaultValueClauseSyntax : Semanticus.Dax.Syntax.SyntaxNode
+  public Semanticus.Dax.Syntax.DefaultValueClauseSyntax Update(Semanticus.Dax.Syntax.SyntaxToken equalsToken, Semanticus.Dax.Syntax.ExpressionSyntax expression)
+  public Semanticus.Dax.Syntax.DefaultValueClauseSyntax WithEqualsToken(Semanticus.Dax.Syntax.SyntaxToken equalsToken)
+  public Semanticus.Dax.Syntax.DefaultValueClauseSyntax WithExpression(Semanticus.Dax.Syntax.ExpressionSyntax expression)
+  public Semanticus.Dax.Syntax.ExpressionSyntax Expression { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken EqualsToken { get; }
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public sealed class Semanticus.Dax.Syntax.DefineSectionSyntax : Semanticus.Dax.Syntax.SyntaxNode
+  public Semanticus.Dax.Syntax.DefineSectionSyntax Update(Semanticus.Dax.Syntax.SyntaxToken defineKeyword, Semanticus.Dax.Syntax.SyntaxList<Semanticus.Dax.Syntax.QueryDefinitionSyntax> definitions)
+  public Semanticus.Dax.Syntax.DefineSectionSyntax WithDefineKeyword(Semanticus.Dax.Syntax.SyntaxToken defineKeyword)
+  public Semanticus.Dax.Syntax.DefineSectionSyntax WithDefinitions(Semanticus.Dax.Syntax.SyntaxList<Semanticus.Dax.Syntax.QueryDefinitionSyntax> definitions)
+  public Semanticus.Dax.Syntax.SyntaxList<Semanticus.Dax.Syntax.QueryDefinitionSyntax> Definitions { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken DefineKeyword { get; }
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public sealed class Semanticus.Dax.Syntax.DefinitionAnnotationSyntax : Semanticus.Dax.Syntax.SyntaxNode
+  public Semanticus.Dax.Syntax.DefinitionAnnotationSyntax Update(Semanticus.Dax.Syntax.SyntaxToken nameToken, Semanticus.Dax.Syntax.SyntaxToken equalsToken, Semanticus.Dax.Syntax.ExpressionSyntax value)
+  public Semanticus.Dax.Syntax.DefinitionAnnotationSyntax WithEqualsToken(Semanticus.Dax.Syntax.SyntaxToken equalsToken)
+  public Semanticus.Dax.Syntax.DefinitionAnnotationSyntax WithNameToken(Semanticus.Dax.Syntax.SyntaxToken nameToken)
+  public Semanticus.Dax.Syntax.DefinitionAnnotationSyntax WithValue(Semanticus.Dax.Syntax.ExpressionSyntax value)
+  public Semanticus.Dax.Syntax.ExpressionSyntax Value { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken EqualsToken { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken NameToken { get; }
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public sealed class Semanticus.Dax.Syntax.DottedNameSyntax : Semanticus.Dax.Syntax.NameSyntax
+  public Semanticus.Dax.Syntax.DottedNameSyntax Update(Semanticus.Dax.Syntax.SeparatedSyntaxList<Semanticus.Dax.Syntax.IdentifierNameSyntax> segments)
+  public Semanticus.Dax.Syntax.DottedNameSyntax WithSegments(Semanticus.Dax.Syntax.SeparatedSyntaxList<Semanticus.Dax.Syntax.IdentifierNameSyntax> segments)
+  public Semanticus.Dax.Syntax.SeparatedSyntaxList<Semanticus.Dax.Syntax.IdentifierNameSyntax> Segments { get; }
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+  public string ValueText { get; }
+public sealed class Semanticus.Dax.Syntax.EntityDefinitionSyntax : Semanticus.Dax.Syntax.QueryDefinitionSyntax
+  public Semanticus.Dax.Syntax.EntityDefinitionSyntax Update(Semanticus.Dax.Syntax.SyntaxToken entityKeyword, Semanticus.Dax.Syntax.NameSyntax name, Semanticus.Dax.Syntax.SyntaxToken equalsToken, Semanticus.Dax.Syntax.ExpressionSyntax expression, Semanticus.Dax.Syntax.SyntaxList<Semanticus.Dax.Syntax.DefinitionAnnotationSyntax> annotations)
+  public Semanticus.Dax.Syntax.EntityDefinitionSyntax WithAnnotations(Semanticus.Dax.Syntax.SyntaxList<Semanticus.Dax.Syntax.DefinitionAnnotationSyntax> annotations)
+  public Semanticus.Dax.Syntax.EntityDefinitionSyntax WithEntityKeyword(Semanticus.Dax.Syntax.SyntaxToken entityKeyword)
+  public Semanticus.Dax.Syntax.EntityDefinitionSyntax WithEqualsToken(Semanticus.Dax.Syntax.SyntaxToken equalsToken)
+  public Semanticus.Dax.Syntax.EntityDefinitionSyntax WithExpression(Semanticus.Dax.Syntax.ExpressionSyntax expression)
+  public Semanticus.Dax.Syntax.EntityDefinitionSyntax WithName(Semanticus.Dax.Syntax.NameSyntax name)
+  public Semanticus.Dax.Syntax.ExpressionSyntax Expression { get; }
+  public Semanticus.Dax.Syntax.NameSyntax Name { get; }
+  public Semanticus.Dax.Syntax.SyntaxList<Semanticus.Dax.Syntax.DefinitionAnnotationSyntax> Annotations { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken EntityKeyword { get; }
+  public override Semanticus.Dax.Syntax.SyntaxToken EqualsToken { get; }
+  public override Semanticus.Dax.Syntax.SyntaxToken Keyword { get; }
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public sealed class Semanticus.Dax.Syntax.EvaluateStatementSyntax : Semanticus.Dax.Syntax.QueryStatementSyntax
+  public Semanticus.Dax.Syntax.EvaluateStatementSyntax Update(Semanticus.Dax.Syntax.SyntaxToken evaluateKeyword, Semanticus.Dax.Syntax.ExpressionSyntax expression, Semanticus.Dax.Syntax.VisualShapeClauseSyntax visualShape, Semanticus.Dax.Syntax.OrderByClauseSyntax orderBy, Semanticus.Dax.Syntax.StartAtClauseSyntax startAt)
+  public Semanticus.Dax.Syntax.EvaluateStatementSyntax WithEvaluateKeyword(Semanticus.Dax.Syntax.SyntaxToken evaluateKeyword)
+  public Semanticus.Dax.Syntax.EvaluateStatementSyntax WithExpression(Semanticus.Dax.Syntax.ExpressionSyntax expression)
+  public Semanticus.Dax.Syntax.EvaluateStatementSyntax WithOrderBy(Semanticus.Dax.Syntax.OrderByClauseSyntax orderBy)
+  public Semanticus.Dax.Syntax.EvaluateStatementSyntax WithStartAt(Semanticus.Dax.Syntax.StartAtClauseSyntax startAt)
+  public Semanticus.Dax.Syntax.EvaluateStatementSyntax WithVisualShape(Semanticus.Dax.Syntax.VisualShapeClauseSyntax visualShape)
+  public Semanticus.Dax.Syntax.ExpressionSyntax Expression { get; }
+  public Semanticus.Dax.Syntax.OrderByClauseSyntax OrderBy { get; }
+  public Semanticus.Dax.Syntax.StartAtClauseSyntax StartAt { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken EvaluateKeyword { get; }
+  public Semanticus.Dax.Syntax.VisualShapeClauseSyntax VisualShape { get; }
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public sealed class Semanticus.Dax.Syntax.ExpressionCompilationUnitSyntax : Semanticus.Dax.Syntax.CompilationUnitSyntax
+  public Semanticus.Dax.Syntax.ExpressionCompilationUnitSyntax Update(Semanticus.Dax.Syntax.SyntaxToken leadingEqualsToken, Semanticus.Dax.Syntax.ExpressionSyntax expression, Semanticus.Dax.Syntax.SyntaxToken endOfFileToken)
+  public Semanticus.Dax.Syntax.ExpressionCompilationUnitSyntax WithEndOfFileToken(Semanticus.Dax.Syntax.SyntaxToken endOfFileToken)
+  public Semanticus.Dax.Syntax.ExpressionCompilationUnitSyntax WithExpression(Semanticus.Dax.Syntax.ExpressionSyntax expression)
+  public Semanticus.Dax.Syntax.ExpressionCompilationUnitSyntax WithLeadingEqualsToken(Semanticus.Dax.Syntax.SyntaxToken leadingEqualsToken)
+  public Semanticus.Dax.Syntax.ExpressionSyntax Expression { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken LeadingEqualsToken { get; }
+  public override Semanticus.Dax.Syntax.SyntaxToken EndOfFileToken { get; }
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public abstract class Semanticus.Dax.Syntax.ExpressionSyntax : Semanticus.Dax.Syntax.SyntaxNode
+public sealed class Semanticus.Dax.Syntax.FormulaDefinitionCompilationUnitSyntax : Semanticus.Dax.Syntax.CompilationUnitSyntax
+  public Semanticus.Dax.Syntax.ExpressionSyntax Expression { get; }
+  public Semanticus.Dax.Syntax.FormulaDefinitionCompilationUnitSyntax Update(Semanticus.Dax.Syntax.SyntaxToken definitionKeyword, Semanticus.Dax.Syntax.NameSyntax targetName, Semanticus.Dax.Syntax.SyntaxToken equalsToken, Semanticus.Dax.Syntax.ExpressionSyntax expression, Semanticus.Dax.Syntax.SyntaxToken endOfFileToken)
+  public Semanticus.Dax.Syntax.FormulaDefinitionCompilationUnitSyntax WithDefinitionKeyword(Semanticus.Dax.Syntax.SyntaxToken definitionKeyword)
+  public Semanticus.Dax.Syntax.FormulaDefinitionCompilationUnitSyntax WithEndOfFileToken(Semanticus.Dax.Syntax.SyntaxToken endOfFileToken)
+  public Semanticus.Dax.Syntax.FormulaDefinitionCompilationUnitSyntax WithEqualsToken(Semanticus.Dax.Syntax.SyntaxToken equalsToken)
+  public Semanticus.Dax.Syntax.FormulaDefinitionCompilationUnitSyntax WithExpression(Semanticus.Dax.Syntax.ExpressionSyntax expression)
+  public Semanticus.Dax.Syntax.FormulaDefinitionCompilationUnitSyntax WithTargetName(Semanticus.Dax.Syntax.NameSyntax targetName)
+  public Semanticus.Dax.Syntax.NameSyntax TargetName { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken DefinitionKeyword { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken EqualsToken { get; }
+  public override Semanticus.Dax.Syntax.SyntaxToken EndOfFileToken { get; }
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public sealed class Semanticus.Dax.Syntax.FunctionDefinitionSyntax : Semanticus.Dax.Syntax.QueryDefinitionSyntax
+  public Semanticus.Dax.Syntax.FunctionDefinitionSyntax Update(Semanticus.Dax.Syntax.SyntaxToken functionKeyword, Semanticus.Dax.Syntax.NameSyntax name, Semanticus.Dax.Syntax.SyntaxToken equalsToken, Semanticus.Dax.Syntax.LambdaExpressionSyntax lambda)
+  public Semanticus.Dax.Syntax.FunctionDefinitionSyntax Update(Semanticus.Dax.Syntax.SyntaxToken functionKeyword, Semanticus.Dax.Syntax.NameSyntax name, Semanticus.Dax.Syntax.SyntaxToken equalsToken, Semanticus.Dax.Syntax.LambdaExpressionSyntax lambda, Semanticus.Dax.Syntax.SyntaxList<Semanticus.Dax.Syntax.DefinitionAnnotationSyntax> annotations)
+  public Semanticus.Dax.Syntax.FunctionDefinitionSyntax WithAnnotations(Semanticus.Dax.Syntax.SyntaxList<Semanticus.Dax.Syntax.DefinitionAnnotationSyntax> annotations)
+  public Semanticus.Dax.Syntax.FunctionDefinitionSyntax WithEqualsToken(Semanticus.Dax.Syntax.SyntaxToken equalsToken)
+  public Semanticus.Dax.Syntax.FunctionDefinitionSyntax WithFunctionKeyword(Semanticus.Dax.Syntax.SyntaxToken functionKeyword)
+  public Semanticus.Dax.Syntax.FunctionDefinitionSyntax WithLambda(Semanticus.Dax.Syntax.LambdaExpressionSyntax lambda)
+  public Semanticus.Dax.Syntax.FunctionDefinitionSyntax WithName(Semanticus.Dax.Syntax.NameSyntax name)
+  public Semanticus.Dax.Syntax.LambdaExpressionSyntax Lambda { get; }
+  public Semanticus.Dax.Syntax.NameSyntax Name { get; }
+  public Semanticus.Dax.Syntax.SyntaxList<Semanticus.Dax.Syntax.DefinitionAnnotationSyntax> Annotations { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken FunctionKeyword { get; }
+  public override Semanticus.Dax.Syntax.SyntaxToken EqualsToken { get; }
+  public override Semanticus.Dax.Syntax.SyntaxToken Keyword { get; }
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public sealed class Semanticus.Dax.Syntax.IdentifierNameSyntax : Semanticus.Dax.Syntax.NameSyntax
+  public Semanticus.Dax.Syntax.IdentifierNameSyntax Update(Semanticus.Dax.Syntax.SyntaxToken identifier)
+  public Semanticus.Dax.Syntax.IdentifierNameSyntax WithIdentifier(Semanticus.Dax.Syntax.SyntaxToken identifier)
+  public Semanticus.Dax.Syntax.SyntaxToken Identifier { get; }
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+  public static Semanticus.Dax.Syntax.IdentifierNameSyntax Create(Semanticus.Dax.Syntax.SyntaxToken identifier, Semanticus.Dax.Syntax.DaxSyntaxTree syntaxTree = null)
+  public string ValueText { get; }
+public sealed class Semanticus.Dax.Syntax.LambdaExpressionSyntax : Semanticus.Dax.Syntax.ExpressionSyntax
+  public Semanticus.Dax.Syntax.ExpressionSyntax Body { get; }
+  public Semanticus.Dax.Syntax.LambdaExpressionSyntax Update(Semanticus.Dax.Syntax.ParameterListSyntax parameterList, Semanticus.Dax.Syntax.SyntaxToken arrowToken, Semanticus.Dax.Syntax.ExpressionSyntax body)
+  public Semanticus.Dax.Syntax.LambdaExpressionSyntax WithArrowToken(Semanticus.Dax.Syntax.SyntaxToken arrowToken)
+  public Semanticus.Dax.Syntax.LambdaExpressionSyntax WithBody(Semanticus.Dax.Syntax.ExpressionSyntax body)
+  public Semanticus.Dax.Syntax.LambdaExpressionSyntax WithParameterList(Semanticus.Dax.Syntax.ParameterListSyntax parameterList)
+  public Semanticus.Dax.Syntax.ParameterListSyntax ParameterList { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken ArrowToken { get; }
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public sealed class Semanticus.Dax.Syntax.LiteralExpressionSyntax : Semanticus.Dax.Syntax.ExpressionSyntax
+  public Semanticus.Dax.Syntax.LiteralExpressionSyntax Update(Semanticus.Dax.Syntax.SyntaxToken token)
+  public Semanticus.Dax.Syntax.LiteralExpressionSyntax WithToken(Semanticus.Dax.Syntax.SyntaxToken token)
+  public Semanticus.Dax.Syntax.SyntaxToken Token { get; }
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public sealed class Semanticus.Dax.Syntax.MParameterDefinitionSyntax : Semanticus.Dax.Syntax.QueryDefinitionSyntax
+  public Semanticus.Dax.Syntax.ExpressionSyntax Expression { get; }
+  public Semanticus.Dax.Syntax.MParameterDefinitionSyntax Update(Semanticus.Dax.Syntax.SyntaxToken mParameterKeyword, Semanticus.Dax.Syntax.NameSyntax name, Semanticus.Dax.Syntax.SyntaxToken equalsToken, Semanticus.Dax.Syntax.ExpressionSyntax expression, Semanticus.Dax.Syntax.SyntaxList<Semanticus.Dax.Syntax.DefinitionAnnotationSyntax> annotations)
+  public Semanticus.Dax.Syntax.MParameterDefinitionSyntax WithAnnotations(Semanticus.Dax.Syntax.SyntaxList<Semanticus.Dax.Syntax.DefinitionAnnotationSyntax> annotations)
+  public Semanticus.Dax.Syntax.MParameterDefinitionSyntax WithEqualsToken(Semanticus.Dax.Syntax.SyntaxToken equalsToken)
+  public Semanticus.Dax.Syntax.MParameterDefinitionSyntax WithExpression(Semanticus.Dax.Syntax.ExpressionSyntax expression)
+  public Semanticus.Dax.Syntax.MParameterDefinitionSyntax WithMParameterKeyword(Semanticus.Dax.Syntax.SyntaxToken mParameterKeyword)
+  public Semanticus.Dax.Syntax.MParameterDefinitionSyntax WithName(Semanticus.Dax.Syntax.NameSyntax name)
+  public Semanticus.Dax.Syntax.NameSyntax Name { get; }
+  public Semanticus.Dax.Syntax.SyntaxList<Semanticus.Dax.Syntax.DefinitionAnnotationSyntax> Annotations { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken MParameterKeyword { get; }
+  public override Semanticus.Dax.Syntax.SyntaxToken EqualsToken { get; }
+  public override Semanticus.Dax.Syntax.SyntaxToken Keyword { get; }
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public sealed class Semanticus.Dax.Syntax.MeasureDefinitionSyntax : Semanticus.Dax.Syntax.QueryDefinitionSyntax
+  public Semanticus.Dax.Syntax.ExpressionSyntax Expression { get; }
+  public Semanticus.Dax.Syntax.MeasureDefinitionSyntax Update(Semanticus.Dax.Syntax.SyntaxToken measureKeyword, Semanticus.Dax.Syntax.NameSyntax name, Semanticus.Dax.Syntax.SyntaxToken equalsToken, Semanticus.Dax.Syntax.ExpressionSyntax expression)
+  public Semanticus.Dax.Syntax.MeasureDefinitionSyntax Update(Semanticus.Dax.Syntax.SyntaxToken measureKeyword, Semanticus.Dax.Syntax.NameSyntax name, Semanticus.Dax.Syntax.SyntaxToken equalsToken, Semanticus.Dax.Syntax.ExpressionSyntax expression, Semanticus.Dax.Syntax.SyntaxList<Semanticus.Dax.Syntax.DefinitionAnnotationSyntax> annotations)
+  public Semanticus.Dax.Syntax.MeasureDefinitionSyntax WithAnnotations(Semanticus.Dax.Syntax.SyntaxList<Semanticus.Dax.Syntax.DefinitionAnnotationSyntax> annotations)
+  public Semanticus.Dax.Syntax.MeasureDefinitionSyntax WithEqualsToken(Semanticus.Dax.Syntax.SyntaxToken equalsToken)
+  public Semanticus.Dax.Syntax.MeasureDefinitionSyntax WithExpression(Semanticus.Dax.Syntax.ExpressionSyntax expression)
+  public Semanticus.Dax.Syntax.MeasureDefinitionSyntax WithMeasureKeyword(Semanticus.Dax.Syntax.SyntaxToken measureKeyword)
+  public Semanticus.Dax.Syntax.MeasureDefinitionSyntax WithName(Semanticus.Dax.Syntax.NameSyntax name)
+  public Semanticus.Dax.Syntax.NameSyntax Name { get; }
+  public Semanticus.Dax.Syntax.SyntaxList<Semanticus.Dax.Syntax.DefinitionAnnotationSyntax> Annotations { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken MeasureKeyword { get; }
+  public override Semanticus.Dax.Syntax.SyntaxToken EqualsToken { get; }
+  public override Semanticus.Dax.Syntax.SyntaxToken Keyword { get; }
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public sealed class Semanticus.Dax.Syntax.MembershipExpressionSyntax : Semanticus.Dax.Syntax.ExpressionSyntax
+  public Semanticus.Dax.Syntax.ExpressionSyntax Left { get; }
+  public Semanticus.Dax.Syntax.ExpressionSyntax Right { get; }
+  public Semanticus.Dax.Syntax.MembershipExpressionSyntax Update(Semanticus.Dax.Syntax.ExpressionSyntax left, Semanticus.Dax.Syntax.SyntaxToken inKeyword, Semanticus.Dax.Syntax.ExpressionSyntax right)
+  public Semanticus.Dax.Syntax.MembershipExpressionSyntax WithInKeyword(Semanticus.Dax.Syntax.SyntaxToken inKeyword)
+  public Semanticus.Dax.Syntax.MembershipExpressionSyntax WithLeft(Semanticus.Dax.Syntax.ExpressionSyntax left)
+  public Semanticus.Dax.Syntax.MembershipExpressionSyntax WithRight(Semanticus.Dax.Syntax.ExpressionSyntax right)
+  public Semanticus.Dax.Syntax.SyntaxToken InKeyword { get; }
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public sealed class Semanticus.Dax.Syntax.MissingExpressionSyntax : Semanticus.Dax.Syntax.ExpressionSyntax
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override bool IsRecoveryNode { get; }
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public abstract class Semanticus.Dax.Syntax.NameSyntax : Semanticus.Dax.Syntax.ExpressionSyntax
+public sealed class Semanticus.Dax.Syntax.OmittedArgumentSyntax : Semanticus.Dax.Syntax.BaseArgumentSyntax
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public sealed class Semanticus.Dax.Syntax.OrderByClauseSyntax : Semanticus.Dax.Syntax.SyntaxNode
+  public Semanticus.Dax.Syntax.OrderByClauseSyntax Update(Semanticus.Dax.Syntax.SyntaxToken orderKeyword, Semanticus.Dax.Syntax.SyntaxToken byKeyword, Semanticus.Dax.Syntax.SeparatedSyntaxList<Semanticus.Dax.Syntax.OrderByItemSyntax> items)
+  public Semanticus.Dax.Syntax.OrderByClauseSyntax WithByKeyword(Semanticus.Dax.Syntax.SyntaxToken byKeyword)
+  public Semanticus.Dax.Syntax.OrderByClauseSyntax WithItems(Semanticus.Dax.Syntax.SeparatedSyntaxList<Semanticus.Dax.Syntax.OrderByItemSyntax> items)
+  public Semanticus.Dax.Syntax.OrderByClauseSyntax WithOrderKeyword(Semanticus.Dax.Syntax.SyntaxToken orderKeyword)
+  public Semanticus.Dax.Syntax.SeparatedSyntaxList<Semanticus.Dax.Syntax.OrderByItemSyntax> Items { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken ByKeyword { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken OrderKeyword { get; }
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public sealed class Semanticus.Dax.Syntax.OrderByItemSyntax : Semanticus.Dax.Syntax.SyntaxNode
+  public Semanticus.Dax.Syntax.ExpressionSyntax Expression { get; }
+  public Semanticus.Dax.Syntax.OrderByItemSyntax Update(Semanticus.Dax.Syntax.ExpressionSyntax expression, Semanticus.Dax.Syntax.SyntaxToken directionToken)
+  public Semanticus.Dax.Syntax.OrderByItemSyntax WithDirectionToken(Semanticus.Dax.Syntax.SyntaxToken directionToken)
+  public Semanticus.Dax.Syntax.OrderByItemSyntax WithExpression(Semanticus.Dax.Syntax.ExpressionSyntax expression)
+  public Semanticus.Dax.Syntax.SyntaxToken DirectionToken { get; }
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public abstract class Semanticus.Dax.Syntax.ParameterHintSyntax : Semanticus.Dax.Syntax.SyntaxNode
+  public abstract Semanticus.Dax.Syntax.SyntaxToken Token { get; }
+public sealed class Semanticus.Dax.Syntax.ParameterListSyntax : Semanticus.Dax.Syntax.SyntaxNode
+  public Semanticus.Dax.Syntax.ParameterListSyntax Update(Semanticus.Dax.Syntax.SyntaxToken openParenToken, Semanticus.Dax.Syntax.SeparatedSyntaxList<Semanticus.Dax.Syntax.ParameterSyntax> parameters, Semanticus.Dax.Syntax.SyntaxToken closeParenToken)
+  public Semanticus.Dax.Syntax.ParameterListSyntax WithCloseParenToken(Semanticus.Dax.Syntax.SyntaxToken closeParenToken)
+  public Semanticus.Dax.Syntax.ParameterListSyntax WithOpenParenToken(Semanticus.Dax.Syntax.SyntaxToken openParenToken)
+  public Semanticus.Dax.Syntax.ParameterListSyntax WithParameters(Semanticus.Dax.Syntax.SeparatedSyntaxList<Semanticus.Dax.Syntax.ParameterSyntax> parameters)
+  public Semanticus.Dax.Syntax.SeparatedSyntaxList<Semanticus.Dax.Syntax.ParameterSyntax> Parameters { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken CloseParenToken { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken OpenParenToken { get; }
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public sealed class Semanticus.Dax.Syntax.ParameterSyntax : Semanticus.Dax.Syntax.SyntaxNode
+  public Semanticus.Dax.Syntax.DefaultValueClauseSyntax Default { get; }
+  public Semanticus.Dax.Syntax.ParameterSyntax Update(Semanticus.Dax.Syntax.SyntaxToken identifier, Semanticus.Dax.Syntax.ParameterTypeClauseSyntax typeClause, Semanticus.Dax.Syntax.DefaultValueClauseSyntax defaultValue)
+  public Semanticus.Dax.Syntax.ParameterSyntax WithDefault(Semanticus.Dax.Syntax.DefaultValueClauseSyntax defaultValue)
+  public Semanticus.Dax.Syntax.ParameterSyntax WithIdentifier(Semanticus.Dax.Syntax.SyntaxToken identifier)
+  public Semanticus.Dax.Syntax.ParameterSyntax WithTypeClause(Semanticus.Dax.Syntax.ParameterTypeClauseSyntax typeClause)
+  public Semanticus.Dax.Syntax.ParameterTypeClauseSyntax TypeClause { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken Identifier { get; }
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public sealed class Semanticus.Dax.Syntax.ParameterTypeClauseSyntax : Semanticus.Dax.Syntax.SyntaxNode
+  public Semanticus.Dax.Syntax.ParameterTypeClauseSyntax Update(Semanticus.Dax.Syntax.SyntaxToken colonToken, Semanticus.Dax.Syntax.SyntaxList<Semanticus.Dax.Syntax.ParameterHintSyntax> hints)
+  public Semanticus.Dax.Syntax.ParameterTypeClauseSyntax WithColonToken(Semanticus.Dax.Syntax.SyntaxToken colonToken)
+  public Semanticus.Dax.Syntax.ParameterTypeClauseSyntax WithHints(Semanticus.Dax.Syntax.SyntaxList<Semanticus.Dax.Syntax.ParameterHintSyntax> hints)
+  public Semanticus.Dax.Syntax.PassingModeHintSyntax PassingModeHint { get; }
+  public Semanticus.Dax.Syntax.SubtypeHintSyntax SubtypeHint { get; }
+  public Semanticus.Dax.Syntax.SyntaxList<Semanticus.Dax.Syntax.ParameterHintSyntax> Hints { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken ColonToken { get; }
+  public Semanticus.Dax.Syntax.TypeHintSyntax TypeHint { get; }
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public sealed class Semanticus.Dax.Syntax.ParenthesizedExpressionSyntax : Semanticus.Dax.Syntax.ExpressionSyntax
+  public Semanticus.Dax.Syntax.ExpressionSyntax Expression { get; }
+  public Semanticus.Dax.Syntax.ParenthesizedExpressionSyntax Update(Semanticus.Dax.Syntax.SyntaxToken openParenToken, Semanticus.Dax.Syntax.ExpressionSyntax expression, Semanticus.Dax.Syntax.SyntaxToken closeParenToken)
+  public Semanticus.Dax.Syntax.ParenthesizedExpressionSyntax WithCloseParenToken(Semanticus.Dax.Syntax.SyntaxToken closeParenToken)
+  public Semanticus.Dax.Syntax.ParenthesizedExpressionSyntax WithExpression(Semanticus.Dax.Syntax.ExpressionSyntax expression)
+  public Semanticus.Dax.Syntax.ParenthesizedExpressionSyntax WithOpenParenToken(Semanticus.Dax.Syntax.SyntaxToken openParenToken)
+  public Semanticus.Dax.Syntax.SyntaxToken CloseParenToken { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken OpenParenToken { get; }
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public sealed class Semanticus.Dax.Syntax.PassingModeHintSyntax : Semanticus.Dax.Syntax.ParameterHintSyntax
+  public Semanticus.Dax.Syntax.PassingModeHintSyntax Update(Semanticus.Dax.Syntax.SyntaxToken token)
+  public Semanticus.Dax.Syntax.PassingModeHintSyntax WithToken(Semanticus.Dax.Syntax.SyntaxToken token)
+  public override Semanticus.Dax.Syntax.SyntaxToken Token { get; }
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public sealed class Semanticus.Dax.Syntax.PrefixUnaryExpressionSyntax : Semanticus.Dax.Syntax.ExpressionSyntax
+  public Semanticus.Dax.Syntax.ExpressionSyntax Operand { get; }
+  public Semanticus.Dax.Syntax.PrefixUnaryExpressionSyntax Update(Semanticus.Dax.Syntax.SyntaxToken operatorToken, Semanticus.Dax.Syntax.ExpressionSyntax operand)
+  public Semanticus.Dax.Syntax.PrefixUnaryExpressionSyntax WithOperand(Semanticus.Dax.Syntax.ExpressionSyntax operand)
+  public Semanticus.Dax.Syntax.PrefixUnaryExpressionSyntax WithOperatorToken(Semanticus.Dax.Syntax.SyntaxToken operatorToken)
+  public Semanticus.Dax.Syntax.SyntaxToken OperatorToken { get; }
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public sealed class Semanticus.Dax.Syntax.QualifiedNameSyntax : Semanticus.Dax.Syntax.NameSyntax
+  public Semanticus.Dax.Syntax.BracketedNameSyntax Name { get; }
+  public Semanticus.Dax.Syntax.NameSyntax Qualifier { get; }
+  public Semanticus.Dax.Syntax.QualifiedNameSyntax Update(Semanticus.Dax.Syntax.NameSyntax qualifier, Semanticus.Dax.Syntax.BracketedNameSyntax name)
+  public Semanticus.Dax.Syntax.QualifiedNameSyntax WithName(Semanticus.Dax.Syntax.BracketedNameSyntax name)
+  public Semanticus.Dax.Syntax.QualifiedNameSyntax WithQualifier(Semanticus.Dax.Syntax.NameSyntax qualifier)
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+  public string ObjectName { get; }
+  public string QualifierName { get; }
+public sealed class Semanticus.Dax.Syntax.QueryCompilationUnitSyntax : Semanticus.Dax.Syntax.CompilationUnitSyntax
+  public Semanticus.Dax.Syntax.DefineSectionSyntax DefineSection { get; }
+  public Semanticus.Dax.Syntax.QueryCompilationUnitSyntax Update(Semanticus.Dax.Syntax.DefineSectionSyntax defineSection, Semanticus.Dax.Syntax.VisualShapeClauseSyntax visualShape, Semanticus.Dax.Syntax.SyntaxList<Semanticus.Dax.Syntax.QueryStatementSyntax> statements, Semanticus.Dax.Syntax.SyntaxToken endOfFileToken)
+  public Semanticus.Dax.Syntax.QueryCompilationUnitSyntax WithDefineSection(Semanticus.Dax.Syntax.DefineSectionSyntax defineSection)
+  public Semanticus.Dax.Syntax.QueryCompilationUnitSyntax WithEndOfFileToken(Semanticus.Dax.Syntax.SyntaxToken endOfFileToken)
+  public Semanticus.Dax.Syntax.QueryCompilationUnitSyntax WithStatements(Semanticus.Dax.Syntax.SyntaxList<Semanticus.Dax.Syntax.QueryStatementSyntax> statements)
+  public Semanticus.Dax.Syntax.QueryCompilationUnitSyntax WithVisualShape(Semanticus.Dax.Syntax.VisualShapeClauseSyntax visualShape)
+  public Semanticus.Dax.Syntax.SyntaxList<Semanticus.Dax.Syntax.QueryStatementSyntax> Statements { get; }
+  public Semanticus.Dax.Syntax.VisualShapeClauseSyntax VisualShape { get; }
+  public override Semanticus.Dax.Syntax.SyntaxToken EndOfFileToken { get; }
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public abstract class Semanticus.Dax.Syntax.QueryDefinitionSyntax : Semanticus.Dax.Syntax.SyntaxNode
+  public abstract Semanticus.Dax.Syntax.SyntaxToken EqualsToken { get; }
+  public abstract Semanticus.Dax.Syntax.SyntaxToken Keyword { get; }
+public abstract class Semanticus.Dax.Syntax.QueryStatementSyntax : Semanticus.Dax.Syntax.SyntaxNode
+public sealed class Semanticus.Dax.Syntax.QueryVariableDefinitionSyntax : Semanticus.Dax.Syntax.QueryDefinitionSyntax
+  public Semanticus.Dax.Syntax.ExpressionSyntax Initializer { get; }
+  public Semanticus.Dax.Syntax.QueryVariableDefinitionSyntax Update(Semanticus.Dax.Syntax.SyntaxToken varKeyword, Semanticus.Dax.Syntax.SyntaxToken identifier, Semanticus.Dax.Syntax.SyntaxToken equalsToken, Semanticus.Dax.Syntax.ExpressionSyntax initializer)
+  public Semanticus.Dax.Syntax.QueryVariableDefinitionSyntax WithEqualsToken(Semanticus.Dax.Syntax.SyntaxToken equalsToken)
+  public Semanticus.Dax.Syntax.QueryVariableDefinitionSyntax WithIdentifier(Semanticus.Dax.Syntax.SyntaxToken identifier)
+  public Semanticus.Dax.Syntax.QueryVariableDefinitionSyntax WithInitializer(Semanticus.Dax.Syntax.ExpressionSyntax initializer)
+  public Semanticus.Dax.Syntax.QueryVariableDefinitionSyntax WithVarKeyword(Semanticus.Dax.Syntax.SyntaxToken varKeyword)
+  public Semanticus.Dax.Syntax.SyntaxToken Identifier { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken VarKeyword { get; }
+  public override Semanticus.Dax.Syntax.SyntaxToken EqualsToken { get; }
+  public override Semanticus.Dax.Syntax.SyntaxToken Keyword { get; }
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public sealed class Semanticus.Dax.Syntax.QuotedNameSyntax : Semanticus.Dax.Syntax.NameSyntax
+  public Semanticus.Dax.Syntax.QuotedNameSyntax Update(Semanticus.Dax.Syntax.SyntaxToken identifier)
+  public Semanticus.Dax.Syntax.QuotedNameSyntax WithIdentifier(Semanticus.Dax.Syntax.SyntaxToken identifier)
+  public Semanticus.Dax.Syntax.SyntaxToken Identifier { get; }
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+  public static Semanticus.Dax.Syntax.QuotedNameSyntax Create(Semanticus.Dax.Syntax.SyntaxToken identifier, Semanticus.Dax.Syntax.DaxSyntaxTree syntaxTree = null)
+  public string ValueText { get; }
+public sealed class Semanticus.Dax.Syntax.ReturnClauseSyntax : Semanticus.Dax.Syntax.SyntaxNode
+  public Semanticus.Dax.Syntax.ExpressionSyntax Expression { get; }
+  public Semanticus.Dax.Syntax.ReturnClauseSyntax Update(Semanticus.Dax.Syntax.SyntaxToken returnKeyword, Semanticus.Dax.Syntax.ExpressionSyntax expression)
+  public Semanticus.Dax.Syntax.ReturnClauseSyntax WithExpression(Semanticus.Dax.Syntax.ExpressionSyntax expression)
+  public Semanticus.Dax.Syntax.ReturnClauseSyntax WithReturnKeyword(Semanticus.Dax.Syntax.SyntaxToken returnKeyword)
+  public Semanticus.Dax.Syntax.SyntaxToken ReturnKeyword { get; }
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public sealed class Semanticus.Dax.Syntax.RowConstructorExpressionSyntax : Semanticus.Dax.Syntax.ExpressionSyntax
+  public Semanticus.Dax.Syntax.RowConstructorExpressionSyntax Update(Semanticus.Dax.Syntax.SyntaxToken openParenToken, Semanticus.Dax.Syntax.SeparatedSyntaxList<Semanticus.Dax.Syntax.ExpressionSyntax> fields, Semanticus.Dax.Syntax.SyntaxToken closeParenToken)
+  public Semanticus.Dax.Syntax.RowConstructorExpressionSyntax WithCloseParenToken(Semanticus.Dax.Syntax.SyntaxToken closeParenToken)
+  public Semanticus.Dax.Syntax.RowConstructorExpressionSyntax WithFields(Semanticus.Dax.Syntax.SeparatedSyntaxList<Semanticus.Dax.Syntax.ExpressionSyntax> fields)
+  public Semanticus.Dax.Syntax.RowConstructorExpressionSyntax WithOpenParenToken(Semanticus.Dax.Syntax.SyntaxToken openParenToken)
+  public Semanticus.Dax.Syntax.SeparatedSyntaxList<Semanticus.Dax.Syntax.ExpressionSyntax> Fields { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken CloseParenToken { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken OpenParenToken { get; }
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public readonly struct Semanticus.Dax.Syntax.SeparatedSyntaxList<TNode> : System.Collections.Generic.IEnumerable<TNode>, System.Collections.Generic.IReadOnlyCollection<TNode>, System.Collections.Generic.IReadOnlyList<TNode>, System.Collections.IEnumerable
+  public Semanticus.Dax.Syntax.SeparatedSyntaxList<TNode>.Enumerator GetEnumerator()
+  public Semanticus.Dax.Syntax.SyntaxToken GetSeparator(int index)
+  public Semanticus.Dax.Text.TextSpan FullSpan { get; }
+  public System.Collections.Generic.IEnumerable<Semanticus.Dax.Syntax.SyntaxNodeOrToken> GetWithSeparators()
+  public TNode this[int index] { get; }
+  public int Count { get; }
+  public int SeparatorCount { get; }
+  public static Semanticus.Dax.Syntax.SeparatedSyntaxList<TNode> Create(System.Collections.Generic.IReadOnlyList<TNode> nodes, System.Collections.Generic.IReadOnlyList<Semanticus.Dax.Syntax.SyntaxToken> separators)
+public struct Semanticus.Dax.Syntax.SeparatedSyntaxList<TNode>.Enumerator : System.Collections.Generic.IEnumerator<TNode>, System.Collections.IEnumerator, System.IDisposable
+  public TNode Current { get; }
+  public bool MoveNext()
+  public void Dispose()
+  public void Reset()
+public sealed class Semanticus.Dax.Syntax.SkippedTokensSyntax : Semanticus.Dax.Syntax.SyntaxNode
+  public Semanticus.Dax.Syntax.SkippedTokensSyntax Update(Semanticus.Dax.Syntax.SyntaxTokenList tokens)
+  public Semanticus.Dax.Syntax.SkippedTokensSyntax WithTokens(Semanticus.Dax.Syntax.SyntaxTokenList tokens)
+  public Semanticus.Dax.Syntax.SyntaxTokenList Tokens { get; }
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override bool IsRecoveryNode { get; }
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public sealed class Semanticus.Dax.Syntax.StartAtClauseSyntax : Semanticus.Dax.Syntax.SyntaxNode
+  public Semanticus.Dax.Syntax.SeparatedSyntaxList<Semanticus.Dax.Syntax.ExpressionSyntax> Values { get; }
+  public Semanticus.Dax.Syntax.StartAtClauseSyntax Update(Semanticus.Dax.Syntax.SyntaxToken startKeyword, Semanticus.Dax.Syntax.SyntaxToken atKeyword, Semanticus.Dax.Syntax.SeparatedSyntaxList<Semanticus.Dax.Syntax.ExpressionSyntax> values)
+  public Semanticus.Dax.Syntax.StartAtClauseSyntax WithAtKeyword(Semanticus.Dax.Syntax.SyntaxToken atKeyword)
+  public Semanticus.Dax.Syntax.StartAtClauseSyntax WithStartKeyword(Semanticus.Dax.Syntax.SyntaxToken startKeyword)
+  public Semanticus.Dax.Syntax.StartAtClauseSyntax WithValues(Semanticus.Dax.Syntax.SeparatedSyntaxList<Semanticus.Dax.Syntax.ExpressionSyntax> values)
+  public Semanticus.Dax.Syntax.SyntaxToken AtKeyword { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken StartKeyword { get; }
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public sealed class Semanticus.Dax.Syntax.SubtypeHintSyntax : Semanticus.Dax.Syntax.ParameterHintSyntax
+  public Semanticus.Dax.Syntax.SubtypeHintSyntax Update(Semanticus.Dax.Syntax.SyntaxToken token)
+  public Semanticus.Dax.Syntax.SubtypeHintSyntax WithToken(Semanticus.Dax.Syntax.SyntaxToken token)
+  public override Semanticus.Dax.Syntax.SyntaxToken Token { get; }
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public enum Semanticus.Dax.Syntax.SyntaxKind
+  None = 0
+  OpenParenToken = 1
+  CloseParenToken = 2
+  OpenBraceToken = 3
+  CloseBraceToken = 4
+  CommaToken = 5
+  DotToken = 6
+  AtToken = 7
+  ColonToken = 8
+  PlusToken = 100
+  MinusToken = 101
+  StarToken = 102
+  SlashToken = 103
+  CaretToken = 104
+  AmpersandToken = 105
+  EqualsToken = 106
+  StrictEqualsToken = 107
+  NotEqualsToken = 108
+  LessThanToken = 109
+  LessThanOrEqualsToken = 110
+  GreaterThanToken = 111
+  GreaterThanOrEqualsToken = 112
+  AndAndToken = 113
+  OrOrToken = 114
+  LambdaArrowToken = 115
+  IntegerLiteralToken = 200
+  DecimalLiteralToken = 201
+  ScientificLiteralToken = 202
+  DateLiteralToken = 203
+  StringLiteralToken = 204
+  IdentifierToken = 250
+  QuotedIdentifierToken = 251
+  BracketedIdentifierToken = 252
+  BadToken = 300
+  EndOfFileToken = 301
+  DefineKeyword = 1000
+  EvaluateKeyword = 1001
+  OrderKeyword = 1002
+  ByKeyword = 1003
+  StartKeyword = 1004
+  AtKeyword = 1005
+  VarKeyword = 1006
+  ReturnKeyword = 1007
+  MeasureKeyword = 1008
+  ColumnKeyword = 1009
+  TableKeyword = 1010
+  FunctionKeyword = 1011
+  WithKeyword = 1012
+  VisualKeyword = 1013
+  ShapeKeyword = 1014
+  AxisKeyword = 1015
+  GroupKeyword = 1016
+  TotalKeyword = 1017
+  DensifyKeyword = 1018
+  InKeyword = 1019
+  NotKeyword = 1020
+  WhitespaceTrivia = 1200
+  EndOfLineTrivia = 1201
+  ByteOrderMarkTrivia = 1202
+  SlashSlashCommentTrivia = 1203
+  DashDashCommentTrivia = 1204
+  DocumentationCommentTrivia = 1205
+  DelimitedCommentTrivia = 1206
+  SkippedTokensTrivia = 1207
+  ParenthesizedExpression = 2000
+  PrefixUnaryExpression = 2001
+  BinaryExpression = 2002
+  MembershipExpression = 2003
+  CallExpression = 2004
+  LiteralExpression = 2005
+  IdentifierName = 2200
+  QuotedName = 2201
+  BracketedName = 2202
+  QualifiedName = 2203
+  DottedName = 2204
+  ArgumentList = 2300
+  Argument = 2301
+  OmittedArgument = 2302
+  VariableExpression = 2400
+  VariableDeclaration = 2401
+  ReturnClause = 2402
+  TableConstructorExpression = 2500
+  RowConstructorExpression = 2501
+  LambdaExpression = 2600
+  ParameterList = 2601
+  Parameter = 2602
+  ParameterTypeClause = 2603
+  TypeHint = 2604
+  SubtypeHint = 2605
+  PassingModeHint = 2606
+  DefaultValueClause = 2607
+  ExpressionCompilationUnit = 3000
+  UdfBodyCompilationUnit = 3001
+  QueryCompilationUnit = 3002
+  VisualCalculationCompilationUnit = 3003
+  FormulaDefinitionCompilationUnit = 3004
+  EvaluateStatement = 3100
+  OrderByClause = 3101
+  OrderByItem = 3102
+  StartAtClause = 3103
+  DefineSection = 3104
+  MeasureDefinition = 3200
+  ColumnDefinition = 3201
+  TableDefinition = 3202
+  QueryVariableDefinition = 3203
+  FunctionDefinition = 3204
+  MParameterDefinition = 3205
+  EntityDefinition = 3206
+  DefinitionAnnotation = 3207
+  VisualShapeClause = 3300
+  VisualAxisClause = 3301
+  VisualGroupClause = 3302
+  VisualTotalClause = 3303
+  VisualDensifyClause = 3304
+  SkippedTokens = 4000
+  MissingExpression = 4001
+  UnknownStatement = 4002
+public readonly struct Semanticus.Dax.Syntax.SyntaxList<TNode> : System.Collections.Generic.IEnumerable<TNode>, System.Collections.Generic.IReadOnlyCollection<TNode>, System.Collections.Generic.IReadOnlyList<TNode>, System.Collections.IEnumerable
+  public Semanticus.Dax.Syntax.SyntaxList<TNode>.Enumerator GetEnumerator()
+  public Semanticus.Dax.Text.TextSpan FullSpan { get; }
+  public TNode this[int index] { get; }
+  public int Count { get; }
+  public static Semanticus.Dax.Syntax.SyntaxList<TNode> Create(System.Collections.Generic.IEnumerable<TNode> nodes)
+public struct Semanticus.Dax.Syntax.SyntaxList<TNode>.Enumerator : System.Collections.Generic.IEnumerator<TNode>, System.Collections.IEnumerator, System.IDisposable
+  public TNode Current { get; }
+  public bool MoveNext()
+  public void Dispose()
+  public void Reset()
+public abstract class Semanticus.Dax.Syntax.SyntaxNode
+  public Semanticus.Dax.Syntax.DaxSyntaxTree SyntaxTree { get; }
+  public Semanticus.Dax.Syntax.SyntaxKind Kind { get; }
+  public Semanticus.Dax.Syntax.SyntaxNode FindNode(Semanticus.Dax.Text.TextSpan span, bool findInsideTrivia = false, bool getInnermostNodeForTie = false)
+  public Semanticus.Dax.Syntax.SyntaxNode Parent { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken FindToken(int position, bool findInsideTrivia = false)
+  public Semanticus.Dax.Syntax.SyntaxToken GetFirstToken(bool includeZeroWidth = false)
+  public Semanticus.Dax.Syntax.SyntaxToken GetLastToken(bool includeZeroWidth = false)
+  public Semanticus.Dax.Text.TextSpan FullSpan { get; }
+  public Semanticus.Dax.Text.TextSpan Span { get; }
+  public System.Collections.Generic.IEnumerable<Semanticus.Dax.Syntax.SyntaxNode> Ancestors()
+  public System.Collections.Generic.IEnumerable<Semanticus.Dax.Syntax.SyntaxNode> AncestorsAndSelf()
+  public System.Collections.Generic.IEnumerable<Semanticus.Dax.Syntax.SyntaxNode> ChildNodes()
+  public System.Collections.Generic.IEnumerable<Semanticus.Dax.Syntax.SyntaxNode> DescendantNodes(System.Func<Semanticus.Dax.Syntax.SyntaxNode, bool> descendIntoChildren = null, bool descendIntoTrivia = false)
+  public System.Collections.Generic.IEnumerable<Semanticus.Dax.Syntax.SyntaxNodeOrToken> ChildNodesAndTokens()
+  public System.Collections.Generic.IEnumerable<Semanticus.Dax.Syntax.SyntaxNodeOrToken> DescendantNodesAndTokens(System.Func<Semanticus.Dax.Syntax.SyntaxNode, bool> descendIntoChildren = null, bool descendIntoTrivia = false)
+  public System.Collections.Generic.IEnumerable<Semanticus.Dax.Syntax.SyntaxToken> DescendantTokens(bool descendIntoStructuredTrivia = false)
+  public System.Collections.Generic.IEnumerable<Semanticus.Dax.Syntax.SyntaxTrivia> DescendantTrivia(bool descendIntoStructuredTrivia = false)
+  public System.Collections.Generic.IReadOnlyList<Semanticus.Dax.DaxDiagnostic> GetDiagnostics()
+  public TNode FirstAncestorOrSelf<TNode>(System.Func<TNode, bool> predicate = null)
+  public abstract TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public abstract void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+  public bool ContainsDiagnostics { get; }
+  public bool ContainsRecovery { get; }
+  public bool IsEquivalentTo(Semanticus.Dax.Syntax.SyntaxNode other, bool ignoreTrivia = true)
+  public int Position { get; }
+  public override string ToString()
+  public string ToFullString()
+  public virtual bool IsRecoveryNode { get; }
+  public void WriteTo(System.IO.TextWriter writer)
+public static class Semanticus.Dax.Syntax.SyntaxNodeExtensions
+  public static Semanticus.Dax.Syntax.DaxDocComment GetDocumentationComment(Semanticus.Dax.Syntax.SyntaxNode node)
+  public static System.Collections.Generic.IEnumerable<Semanticus.Dax.Syntax.BracketedNameSyntax> GetUnqualifiedBracketedReferences(Semanticus.Dax.Syntax.SyntaxNode root)
+  public static System.Collections.Generic.IEnumerable<Semanticus.Dax.Syntax.CallExpressionSyntax> GetFunctionCalls(Semanticus.Dax.Syntax.SyntaxNode root, string functionName = null)
+  public static System.Collections.Generic.IEnumerable<Semanticus.Dax.Syntax.QualifiedNameSyntax> GetQualifiedReferences(Semanticus.Dax.Syntax.SyntaxNode root)
+  public static System.Collections.Generic.IEnumerable<Semanticus.Dax.Syntax.SyntaxToken> GetDeclaredVariables(Semanticus.Dax.Syntax.SyntaxNode root)
+  public static System.Collections.Generic.IEnumerable<Semanticus.Dax.Syntax.SyntaxTrivia> GetComments(Semanticus.Dax.Syntax.SyntaxNode root)
+  public static TNode WithTriviaFrom<TNode>(TNode node, Semanticus.Dax.Syntax.SyntaxNode source)
+  public static TNode WithoutTrivia<TNode>(TNode node)
+  public static TRoot NormalizeLineEndings<TRoot>(TRoot root, string newLine = "
+")
+  public static TRoot ReplaceNode<TRoot>(TRoot root, Semanticus.Dax.Syntax.SyntaxNode oldNode, Semanticus.Dax.Syntax.SyntaxNode newNode)
+  public static TRoot ReplaceNodes<TRoot, TNode>(TRoot root, System.Collections.Generic.IEnumerable<TNode> nodes, System.Func<TNode, TNode, Semanticus.Dax.Syntax.SyntaxNode> computeReplacementNode)
+  public static TRoot ReplaceToken<TRoot>(TRoot root, Semanticus.Dax.Syntax.SyntaxToken oldToken, Semanticus.Dax.Syntax.SyntaxToken newToken)
+  public static TRoot ReplaceTokens<TRoot>(TRoot root, System.Collections.Generic.IEnumerable<Semanticus.Dax.Syntax.SyntaxToken> tokens, System.Func<Semanticus.Dax.Syntax.SyntaxToken, Semanticus.Dax.Syntax.SyntaxToken, Semanticus.Dax.Syntax.SyntaxToken> computeReplacementToken)
+  public static TRoot WithoutComments<TRoot>(TRoot root)
+public readonly struct Semanticus.Dax.Syntax.SyntaxNodeOrToken : System.IEquatable<Semanticus.Dax.Syntax.SyntaxNodeOrToken>
+  public Semanticus.Dax.Syntax.SyntaxKind Kind { get; }
+  public Semanticus.Dax.Syntax.SyntaxNode AsNode()
+  public Semanticus.Dax.Syntax.SyntaxNode Parent { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken AsToken()
+  public Semanticus.Dax.Text.TextSpan FullSpan { get; }
+  public Semanticus.Dax.Text.TextSpan Span { get; }
+  public bool Equals(Semanticus.Dax.Syntax.SyntaxNodeOrToken other)
+  public bool IsNode { get; }
+  public bool IsToken { get; }
+  public override bool Equals(object obj)
+  public override int GetHashCode()
+  public override string ToString()
+  public static bool op_Equality(Semanticus.Dax.Syntax.SyntaxNodeOrToken left, Semanticus.Dax.Syntax.SyntaxNodeOrToken right)
+  public static bool op_Inequality(Semanticus.Dax.Syntax.SyntaxNodeOrToken left, Semanticus.Dax.Syntax.SyntaxNodeOrToken right)
+  public string ToFullString()
+public readonly struct Semanticus.Dax.Syntax.SyntaxToken : System.IEquatable<Semanticus.Dax.Syntax.SyntaxToken>
+  public Semanticus.Dax.Syntax.SyntaxKind Kind { get; }
+  public Semanticus.Dax.Syntax.SyntaxNode Parent { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken GetNextToken(bool includeZeroWidth = false)
+  public Semanticus.Dax.Syntax.SyntaxToken GetPreviousToken(bool includeZeroWidth = false)
+  public Semanticus.Dax.Syntax.SyntaxToken WithKindAndText(Semanticus.Dax.Syntax.SyntaxKind kind, string text, string valueText = null)
+  public Semanticus.Dax.Syntax.SyntaxToken WithLeadingTrivia(System.Collections.Generic.IEnumerable<Semanticus.Dax.Syntax.SyntaxTrivia> trivia)
+  public Semanticus.Dax.Syntax.SyntaxToken WithLeadingTrivia(params Semanticus.Dax.Syntax.SyntaxTrivia[] trivia)
+  public Semanticus.Dax.Syntax.SyntaxToken WithText(string text, string valueText = null)
+  public Semanticus.Dax.Syntax.SyntaxToken WithTrailingTrivia(System.Collections.Generic.IEnumerable<Semanticus.Dax.Syntax.SyntaxTrivia> trivia)
+  public Semanticus.Dax.Syntax.SyntaxToken WithTrailingTrivia(params Semanticus.Dax.Syntax.SyntaxTrivia[] trivia)
+  public Semanticus.Dax.Syntax.SyntaxToken WithoutTrivia()
+  public Semanticus.Dax.Syntax.SyntaxTriviaList LeadingTrivia { get; }
+  public Semanticus.Dax.Syntax.SyntaxTriviaList TrailingTrivia { get; }
+  public Semanticus.Dax.Text.TextSpan FullSpan { get; }
+  public Semanticus.Dax.Text.TextSpan Span { get; }
+  public System.Collections.Generic.IReadOnlyList<Semanticus.Dax.DaxDiagnostic> GetDiagnostics()
+  public bool ContainsDiagnostics { get; }
+  public bool Equals(Semanticus.Dax.Syntax.SyntaxToken other)
+  public bool HasLeadingTrivia { get; }
+  public bool HasTrailingTrivia { get; }
+  public bool IsEquivalentTo(Semanticus.Dax.Syntax.SyntaxToken other, bool ignoreTrivia = true)
+  public bool IsMissing { get; }
+  public int Position { get; }
+  public override bool Equals(object obj)
+  public override int GetHashCode()
+  public override string ToString()
+  public static bool op_Equality(Semanticus.Dax.Syntax.SyntaxToken left, Semanticus.Dax.Syntax.SyntaxToken right)
+  public static bool op_Inequality(Semanticus.Dax.Syntax.SyntaxToken left, Semanticus.Dax.Syntax.SyntaxToken right)
+  public string Text { get; }
+  public string ToFullString()
+  public string ValueText { get; }
+public readonly struct Semanticus.Dax.Syntax.SyntaxTokenList : System.Collections.Generic.IEnumerable<Semanticus.Dax.Syntax.SyntaxToken>, System.Collections.Generic.IReadOnlyCollection<Semanticus.Dax.Syntax.SyntaxToken>, System.Collections.Generic.IReadOnlyList<Semanticus.Dax.Syntax.SyntaxToken>, System.Collections.IEnumerable
+  public Semanticus.Dax.Syntax.SyntaxToken this[int index] { get; }
+  public Semanticus.Dax.Syntax.SyntaxTokenList.Enumerator GetEnumerator()
+  public int Count { get; }
+  public static Semanticus.Dax.Syntax.SyntaxTokenList Create(System.Collections.Generic.IReadOnlyList<Semanticus.Dax.Syntax.SyntaxToken> tokens)
+public struct Semanticus.Dax.Syntax.SyntaxTokenList.Enumerator : System.Collections.Generic.IEnumerator<Semanticus.Dax.Syntax.SyntaxToken>, System.Collections.IEnumerator, System.IDisposable
+  public Semanticus.Dax.Syntax.SyntaxToken Current { get; }
+  public bool MoveNext()
+  public void Dispose()
+  public void Reset()
+public readonly struct Semanticus.Dax.Syntax.SyntaxTrivia : System.IEquatable<Semanticus.Dax.Syntax.SyntaxTrivia>
+  public Semanticus.Dax.Syntax.SyntaxKind Kind { get; }
+  public Semanticus.Dax.Syntax.SyntaxNode GetStructure()
+  public Semanticus.Dax.Syntax.SyntaxToken Token { get; }
+  public Semanticus.Dax.Text.TextSpan FullSpan { get; }
+  public Semanticus.Dax.Text.TextSpan Span { get; }
+  public System.Collections.Generic.IReadOnlyList<Semanticus.Dax.DaxDiagnostic> GetDiagnostics()
+  public bool Equals(Semanticus.Dax.Syntax.SyntaxTrivia other)
+  public bool HasStructure { get; }
+  public int Position { get; }
+  public override bool Equals(object obj)
+  public override int GetHashCode()
+  public override string ToString()
+  public static Semanticus.Dax.Syntax.SyntaxTrivia Comment(string text)
+  public static Semanticus.Dax.Syntax.SyntaxTrivia Create(Semanticus.Dax.Syntax.SyntaxKind kind, string text)
+  public static Semanticus.Dax.Syntax.SyntaxTrivia EndOfLine(string text)
+  public static Semanticus.Dax.Syntax.SyntaxTrivia Whitespace(string text)
+  public static bool op_Equality(Semanticus.Dax.Syntax.SyntaxTrivia left, Semanticus.Dax.Syntax.SyntaxTrivia right)
+  public static bool op_Inequality(Semanticus.Dax.Syntax.SyntaxTrivia left, Semanticus.Dax.Syntax.SyntaxTrivia right)
+  public string Text { get; }
+  public string ToFullString()
+public readonly struct Semanticus.Dax.Syntax.SyntaxTriviaList : System.Collections.Generic.IEnumerable<Semanticus.Dax.Syntax.SyntaxTrivia>, System.Collections.Generic.IReadOnlyCollection<Semanticus.Dax.Syntax.SyntaxTrivia>, System.Collections.Generic.IReadOnlyList<Semanticus.Dax.Syntax.SyntaxTrivia>, System.Collections.IEnumerable
+  public Semanticus.Dax.Syntax.SyntaxTrivia this[int index] { get; }
+  public Semanticus.Dax.Syntax.SyntaxTriviaList.Enumerator GetEnumerator()
+  public int Count { get; }
+public struct Semanticus.Dax.Syntax.SyntaxTriviaList.Enumerator : System.Collections.Generic.IEnumerator<Semanticus.Dax.Syntax.SyntaxTrivia>, System.Collections.IEnumerator, System.IDisposable
+  public Semanticus.Dax.Syntax.SyntaxTrivia Current { get; }
+  public bool MoveNext()
+  public void Dispose()
+  public void Reset()
+public enum Semanticus.Dax.Syntax.SyntaxWalkerDepth
+  Nodes = 0
+  Tokens = 1
+  Trivia = 2
+  StructuredTrivia = 3
+public sealed class Semanticus.Dax.Syntax.TableConstructorExpressionSyntax : Semanticus.Dax.Syntax.ExpressionSyntax
+  public Semanticus.Dax.Syntax.SeparatedSyntaxList<Semanticus.Dax.Syntax.ExpressionSyntax> Elements { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken CloseBraceToken { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken OpenBraceToken { get; }
+  public Semanticus.Dax.Syntax.TableConstructorExpressionSyntax Update(Semanticus.Dax.Syntax.SyntaxToken openBraceToken, Semanticus.Dax.Syntax.SeparatedSyntaxList<Semanticus.Dax.Syntax.ExpressionSyntax> elements, Semanticus.Dax.Syntax.SyntaxToken closeBraceToken)
+  public Semanticus.Dax.Syntax.TableConstructorExpressionSyntax WithCloseBraceToken(Semanticus.Dax.Syntax.SyntaxToken closeBraceToken)
+  public Semanticus.Dax.Syntax.TableConstructorExpressionSyntax WithElements(Semanticus.Dax.Syntax.SeparatedSyntaxList<Semanticus.Dax.Syntax.ExpressionSyntax> elements)
+  public Semanticus.Dax.Syntax.TableConstructorExpressionSyntax WithOpenBraceToken(Semanticus.Dax.Syntax.SyntaxToken openBraceToken)
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public sealed class Semanticus.Dax.Syntax.TableDefinitionSyntax : Semanticus.Dax.Syntax.QueryDefinitionSyntax
+  public Semanticus.Dax.Syntax.ExpressionSyntax Expression { get; }
+  public Semanticus.Dax.Syntax.NameSyntax Name { get; }
+  public Semanticus.Dax.Syntax.SyntaxList<Semanticus.Dax.Syntax.DefinitionAnnotationSyntax> Annotations { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken TableKeyword { get; }
+  public Semanticus.Dax.Syntax.TableDefinitionSyntax Update(Semanticus.Dax.Syntax.SyntaxToken tableKeyword, Semanticus.Dax.Syntax.NameSyntax name, Semanticus.Dax.Syntax.SyntaxToken equalsToken, Semanticus.Dax.Syntax.ExpressionSyntax expression)
+  public Semanticus.Dax.Syntax.TableDefinitionSyntax Update(Semanticus.Dax.Syntax.SyntaxToken tableKeyword, Semanticus.Dax.Syntax.NameSyntax name, Semanticus.Dax.Syntax.SyntaxToken equalsToken, Semanticus.Dax.Syntax.ExpressionSyntax expression, Semanticus.Dax.Syntax.SyntaxList<Semanticus.Dax.Syntax.DefinitionAnnotationSyntax> annotations)
+  public Semanticus.Dax.Syntax.TableDefinitionSyntax WithAnnotations(Semanticus.Dax.Syntax.SyntaxList<Semanticus.Dax.Syntax.DefinitionAnnotationSyntax> annotations)
+  public Semanticus.Dax.Syntax.TableDefinitionSyntax WithEqualsToken(Semanticus.Dax.Syntax.SyntaxToken equalsToken)
+  public Semanticus.Dax.Syntax.TableDefinitionSyntax WithExpression(Semanticus.Dax.Syntax.ExpressionSyntax expression)
+  public Semanticus.Dax.Syntax.TableDefinitionSyntax WithName(Semanticus.Dax.Syntax.NameSyntax name)
+  public Semanticus.Dax.Syntax.TableDefinitionSyntax WithTableKeyword(Semanticus.Dax.Syntax.SyntaxToken tableKeyword)
+  public override Semanticus.Dax.Syntax.SyntaxToken EqualsToken { get; }
+  public override Semanticus.Dax.Syntax.SyntaxToken Keyword { get; }
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public sealed class Semanticus.Dax.Syntax.TypeHintSyntax : Semanticus.Dax.Syntax.ParameterHintSyntax
+  public Semanticus.Dax.Syntax.TypeHintSyntax Update(Semanticus.Dax.Syntax.SyntaxToken token)
+  public Semanticus.Dax.Syntax.TypeHintSyntax WithToken(Semanticus.Dax.Syntax.SyntaxToken token)
+  public override Semanticus.Dax.Syntax.SyntaxToken Token { get; }
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public sealed class Semanticus.Dax.Syntax.UdfBodyCompilationUnitSyntax : Semanticus.Dax.Syntax.CompilationUnitSyntax
+  public Semanticus.Dax.Syntax.LambdaExpressionSyntax Lambda { get; }
+  public Semanticus.Dax.Syntax.UdfBodyCompilationUnitSyntax Update(Semanticus.Dax.Syntax.LambdaExpressionSyntax lambda, Semanticus.Dax.Syntax.SyntaxToken endOfFileToken)
+  public Semanticus.Dax.Syntax.UdfBodyCompilationUnitSyntax WithEndOfFileToken(Semanticus.Dax.Syntax.SyntaxToken endOfFileToken)
+  public Semanticus.Dax.Syntax.UdfBodyCompilationUnitSyntax WithLambda(Semanticus.Dax.Syntax.LambdaExpressionSyntax lambda)
+  public override Semanticus.Dax.Syntax.SyntaxToken EndOfFileToken { get; }
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public sealed class Semanticus.Dax.Syntax.UnknownStatementSyntax : Semanticus.Dax.Syntax.QueryStatementSyntax
+  public Semanticus.Dax.Syntax.SyntaxTokenList Tokens { get; }
+  public Semanticus.Dax.Syntax.UnknownStatementSyntax Update(Semanticus.Dax.Syntax.SyntaxTokenList tokens)
+  public Semanticus.Dax.Syntax.UnknownStatementSyntax WithTokens(Semanticus.Dax.Syntax.SyntaxTokenList tokens)
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override bool IsRecoveryNode { get; }
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public sealed class Semanticus.Dax.Syntax.VariableDeclarationSyntax : Semanticus.Dax.Syntax.SyntaxNode
+  public Semanticus.Dax.Syntax.ExpressionSyntax Initializer { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken EqualsToken { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken Identifier { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken VarKeyword { get; }
+  public Semanticus.Dax.Syntax.VariableDeclarationSyntax Update(Semanticus.Dax.Syntax.SyntaxToken varKeyword, Semanticus.Dax.Syntax.SyntaxToken identifier, Semanticus.Dax.Syntax.SyntaxToken equalsToken, Semanticus.Dax.Syntax.ExpressionSyntax initializer)
+  public Semanticus.Dax.Syntax.VariableDeclarationSyntax WithEqualsToken(Semanticus.Dax.Syntax.SyntaxToken equalsToken)
+  public Semanticus.Dax.Syntax.VariableDeclarationSyntax WithIdentifier(Semanticus.Dax.Syntax.SyntaxToken identifier)
+  public Semanticus.Dax.Syntax.VariableDeclarationSyntax WithInitializer(Semanticus.Dax.Syntax.ExpressionSyntax initializer)
+  public Semanticus.Dax.Syntax.VariableDeclarationSyntax WithVarKeyword(Semanticus.Dax.Syntax.SyntaxToken varKeyword)
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public sealed class Semanticus.Dax.Syntax.VariableExpressionSyntax : Semanticus.Dax.Syntax.ExpressionSyntax
+  public Semanticus.Dax.Syntax.ReturnClauseSyntax Return { get; }
+  public Semanticus.Dax.Syntax.SyntaxList<Semanticus.Dax.Syntax.VariableDeclarationSyntax> Declarations { get; }
+  public Semanticus.Dax.Syntax.VariableExpressionSyntax Update(Semanticus.Dax.Syntax.SyntaxList<Semanticus.Dax.Syntax.VariableDeclarationSyntax> declarations, Semanticus.Dax.Syntax.ReturnClauseSyntax returnClause)
+  public Semanticus.Dax.Syntax.VariableExpressionSyntax WithDeclarations(Semanticus.Dax.Syntax.SyntaxList<Semanticus.Dax.Syntax.VariableDeclarationSyntax> declarations)
+  public Semanticus.Dax.Syntax.VariableExpressionSyntax WithReturn(Semanticus.Dax.Syntax.ReturnClauseSyntax returnClause)
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public sealed class Semanticus.Dax.Syntax.VisualAxisClauseSyntax : Semanticus.Dax.Syntax.SyntaxNode
+  public Semanticus.Dax.Syntax.ExpressionSyntax AxisId { get; }
+  public Semanticus.Dax.Syntax.OrderByClauseSyntax OrderBy { get; }
+  public Semanticus.Dax.Syntax.SyntaxList<Semanticus.Dax.Syntax.SyntaxNode> Clauses { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken AxisKeyword { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken BlanksPositionToken { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken BlanksToken { get; }
+  public Semanticus.Dax.Syntax.VisualAxisClauseSyntax Update(Semanticus.Dax.Syntax.SyntaxToken axisKeyword, Semanticus.Dax.Syntax.ExpressionSyntax axisId, Semanticus.Dax.Syntax.SyntaxList<Semanticus.Dax.Syntax.SyntaxNode> clauses, Semanticus.Dax.Syntax.OrderByClauseSyntax orderBy, Semanticus.Dax.Syntax.SyntaxToken blanksToken, Semanticus.Dax.Syntax.SyntaxToken blanksPositionToken)
+  public Semanticus.Dax.Syntax.VisualAxisClauseSyntax WithAxisId(Semanticus.Dax.Syntax.ExpressionSyntax axisId)
+  public Semanticus.Dax.Syntax.VisualAxisClauseSyntax WithAxisKeyword(Semanticus.Dax.Syntax.SyntaxToken axisKeyword)
+  public Semanticus.Dax.Syntax.VisualAxisClauseSyntax WithBlanksPositionToken(Semanticus.Dax.Syntax.SyntaxToken blanksPositionToken)
+  public Semanticus.Dax.Syntax.VisualAxisClauseSyntax WithBlanksToken(Semanticus.Dax.Syntax.SyntaxToken blanksToken)
+  public Semanticus.Dax.Syntax.VisualAxisClauseSyntax WithClauses(Semanticus.Dax.Syntax.SyntaxList<Semanticus.Dax.Syntax.SyntaxNode> clauses)
+  public Semanticus.Dax.Syntax.VisualAxisClauseSyntax WithOrderBy(Semanticus.Dax.Syntax.OrderByClauseSyntax orderBy)
+  public System.Collections.Generic.IEnumerable<Semanticus.Dax.Syntax.VisualGroupClauseSyntax> Groups { get; }
+  public System.Collections.Generic.IEnumerable<Semanticus.Dax.Syntax.VisualTotalClauseSyntax> Totals { get; }
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public sealed class Semanticus.Dax.Syntax.VisualCalculationCompilationUnitSyntax : Semanticus.Dax.Syntax.CompilationUnitSyntax
+  public Semanticus.Dax.Syntax.ExpressionSyntax Expression { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken LeadingEqualsToken { get; }
+  public Semanticus.Dax.Syntax.VisualCalculationCompilationUnitSyntax Update(Semanticus.Dax.Syntax.SyntaxToken leadingEqualsToken, Semanticus.Dax.Syntax.ExpressionSyntax expression, Semanticus.Dax.Syntax.SyntaxToken endOfFileToken)
+  public Semanticus.Dax.Syntax.VisualCalculationCompilationUnitSyntax WithEndOfFileToken(Semanticus.Dax.Syntax.SyntaxToken endOfFileToken)
+  public Semanticus.Dax.Syntax.VisualCalculationCompilationUnitSyntax WithExpression(Semanticus.Dax.Syntax.ExpressionSyntax expression)
+  public Semanticus.Dax.Syntax.VisualCalculationCompilationUnitSyntax WithLeadingEqualsToken(Semanticus.Dax.Syntax.SyntaxToken leadingEqualsToken)
+  public override Semanticus.Dax.Syntax.SyntaxToken EndOfFileToken { get; }
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public sealed class Semanticus.Dax.Syntax.VisualDensifyClauseSyntax : Semanticus.Dax.Syntax.SyntaxNode
+  public Semanticus.Dax.Syntax.ExpressionSyntax ColumnName { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken DensifyKeyword { get; }
+  public Semanticus.Dax.Syntax.VisualDensifyClauseSyntax Update(Semanticus.Dax.Syntax.SyntaxToken densifyKeyword, Semanticus.Dax.Syntax.ExpressionSyntax columnName)
+  public Semanticus.Dax.Syntax.VisualDensifyClauseSyntax WithColumnName(Semanticus.Dax.Syntax.ExpressionSyntax columnName)
+  public Semanticus.Dax.Syntax.VisualDensifyClauseSyntax WithDensifyKeyword(Semanticus.Dax.Syntax.SyntaxToken densifyKeyword)
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public sealed class Semanticus.Dax.Syntax.VisualGroupClauseSyntax : Semanticus.Dax.Syntax.SyntaxNode
+  public Semanticus.Dax.Syntax.SeparatedSyntaxList<Semanticus.Dax.Syntax.ExpressionSyntax> Items { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken GroupKeyword { get; }
+  public Semanticus.Dax.Syntax.VisualGroupClauseSyntax Update(Semanticus.Dax.Syntax.SyntaxToken groupKeyword, Semanticus.Dax.Syntax.SeparatedSyntaxList<Semanticus.Dax.Syntax.ExpressionSyntax> items)
+  public Semanticus.Dax.Syntax.VisualGroupClauseSyntax WithGroupKeyword(Semanticus.Dax.Syntax.SyntaxToken groupKeyword)
+  public Semanticus.Dax.Syntax.VisualGroupClauseSyntax WithItems(Semanticus.Dax.Syntax.SeparatedSyntaxList<Semanticus.Dax.Syntax.ExpressionSyntax> items)
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public sealed class Semanticus.Dax.Syntax.VisualShapeClauseSyntax : Semanticus.Dax.Syntax.SyntaxNode
+  public Semanticus.Dax.Syntax.SyntaxList<Semanticus.Dax.Syntax.VisualAxisClauseSyntax> Axes { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken ShapeKeyword { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken VisualKeyword { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken WithKeyword { get; }
+  public Semanticus.Dax.Syntax.VisualDensifyClauseSyntax Densify { get; }
+  public Semanticus.Dax.Syntax.VisualShapeClauseSyntax Update(Semanticus.Dax.Syntax.SyntaxToken withKeyword, Semanticus.Dax.Syntax.SyntaxToken visualKeyword, Semanticus.Dax.Syntax.SyntaxToken shapeKeyword, Semanticus.Dax.Syntax.SyntaxList<Semanticus.Dax.Syntax.VisualAxisClauseSyntax> axes, Semanticus.Dax.Syntax.VisualDensifyClauseSyntax densify)
+  public Semanticus.Dax.Syntax.VisualShapeClauseSyntax WithAxes(Semanticus.Dax.Syntax.SyntaxList<Semanticus.Dax.Syntax.VisualAxisClauseSyntax> axes)
+  public Semanticus.Dax.Syntax.VisualShapeClauseSyntax WithDensify(Semanticus.Dax.Syntax.VisualDensifyClauseSyntax densify)
+  public Semanticus.Dax.Syntax.VisualShapeClauseSyntax WithShapeKeyword(Semanticus.Dax.Syntax.SyntaxToken shapeKeyword)
+  public Semanticus.Dax.Syntax.VisualShapeClauseSyntax WithVisualKeyword(Semanticus.Dax.Syntax.SyntaxToken visualKeyword)
+  public Semanticus.Dax.Syntax.VisualShapeClauseSyntax WithWithKeyword(Semanticus.Dax.Syntax.SyntaxToken withKeyword)
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public sealed class Semanticus.Dax.Syntax.VisualTotalClauseSyntax : Semanticus.Dax.Syntax.SyntaxNode
+  public Semanticus.Dax.Syntax.SeparatedSyntaxList<Semanticus.Dax.Syntax.ExpressionSyntax> Items { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken TotalKeyword { get; }
+  public Semanticus.Dax.Syntax.VisualTotalClauseSyntax Update(Semanticus.Dax.Syntax.SyntaxToken totalKeyword, Semanticus.Dax.Syntax.SeparatedSyntaxList<Semanticus.Dax.Syntax.ExpressionSyntax> items)
+  public Semanticus.Dax.Syntax.VisualTotalClauseSyntax WithItems(Semanticus.Dax.Syntax.SeparatedSyntaxList<Semanticus.Dax.Syntax.ExpressionSyntax> items)
+  public Semanticus.Dax.Syntax.VisualTotalClauseSyntax WithTotalKeyword(Semanticus.Dax.Syntax.SyntaxToken totalKeyword)
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public sealed class Semanticus.Dax.Text.DaxSourceText
+  public Semanticus.Dax.Text.DaxSourceText WithChanges(System.Collections.Generic.IEnumerable<Semanticus.Dax.Text.TextChange> changes)
+  public Semanticus.Dax.Text.DaxSourceText WithChanges(params Semanticus.Dax.Text.TextChange[] changes)
+  public Semanticus.Dax.Text.LinePosition GetLinePosition(int position)
+  public Semanticus.Dax.Text.LinePositionSpan GetLineSpan(Semanticus.Dax.Text.TextSpan span)
+  public Semanticus.Dax.Text.TextChange GetTextChange(Semanticus.Dax.Text.DaxSourceText newText)
+  public char this[int position] { get; }
+  public int Length { get; }
+  public int LineCount { get; }
+  public override string ToString()
+  public static Semanticus.Dax.Text.DaxSourceText From(string text, string path = null)
+  public string Path { get; }
+  public string Text { get; }
+  public string ToString(Semanticus.Dax.Text.TextSpan span)
+public readonly struct Semanticus.Dax.Text.LinePosition : System.IEquatable<Semanticus.Dax.Text.LinePosition>
+  public LinePosition(int line, int character)
+  public bool Equals(Semanticus.Dax.Text.LinePosition other)
+  public int Character { get; }
+  public int Line { get; }
+  public override bool Equals(object obj)
+  public override int GetHashCode()
+  public override string ToString()
+  public static bool op_Equality(Semanticus.Dax.Text.LinePosition a, Semanticus.Dax.Text.LinePosition b)
+  public static bool op_Inequality(Semanticus.Dax.Text.LinePosition a, Semanticus.Dax.Text.LinePosition b)
+public readonly struct Semanticus.Dax.Text.LinePositionSpan : System.IEquatable<Semanticus.Dax.Text.LinePositionSpan>
+  public LinePositionSpan(Semanticus.Dax.Text.LinePosition start, Semanticus.Dax.Text.LinePosition end)
+  public Semanticus.Dax.Text.LinePosition End { get; }
+  public Semanticus.Dax.Text.LinePosition Start { get; }
+  public bool Equals(Semanticus.Dax.Text.LinePositionSpan other)
+  public override bool Equals(object obj)
+  public override int GetHashCode()
+  public override string ToString()
+  public static bool op_Equality(Semanticus.Dax.Text.LinePositionSpan a, Semanticus.Dax.Text.LinePositionSpan b)
+  public static bool op_Inequality(Semanticus.Dax.Text.LinePositionSpan a, Semanticus.Dax.Text.LinePositionSpan b)
+public readonly struct Semanticus.Dax.Text.TextChange : System.IEquatable<Semanticus.Dax.Text.TextChange>
+  public Semanticus.Dax.Text.TextSpan Span { get; }
+  public TextChange(Semanticus.Dax.Text.TextSpan span, string newText)
+  public bool Equals(Semanticus.Dax.Text.TextChange other)
+  public override bool Equals(object obj)
+  public override int GetHashCode()
+  public override string ToString()
+  public static bool op_Equality(Semanticus.Dax.Text.TextChange a, Semanticus.Dax.Text.TextChange b)
+  public static bool op_Inequality(Semanticus.Dax.Text.TextChange a, Semanticus.Dax.Text.TextChange b)
+  public string NewText { get; }
+public readonly struct Semanticus.Dax.Text.TextSpan : System.IEquatable<Semanticus.Dax.Text.TextSpan>
+  public TextSpan(int start, int length)
+  public bool Contains(Semanticus.Dax.Text.TextSpan span)
+  public bool Contains(int position)
+  public bool Equals(Semanticus.Dax.Text.TextSpan other)
+  public bool IsEmpty { get; }
+  public bool OverlapsWith(Semanticus.Dax.Text.TextSpan other)
+  public int End { get; }
+  public int Length { get; }
+  public int Start { get; }
+  public override bool Equals(object obj)
+  public override int GetHashCode()
+  public override string ToString()
+  public static Semanticus.Dax.Text.TextSpan FromBounds(int start, int end)
+  public static bool op_Equality(Semanticus.Dax.Text.TextSpan a, Semanticus.Dax.Text.TextSpan b)
+  public static bool op_Inequality(Semanticus.Dax.Text.TextSpan a, Semanticus.Dax.Text.TextSpan b)

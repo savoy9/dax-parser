@@ -36,3 +36,8 @@ jobs:
               if probe(50_000) != 0:
                   sys.exit(f"{probe.__name__} failed")
           PY
+      - name: Build and run Native AOT Python FFI sample
+        run: |
+          dotnet publish samples/NativeAotFfi/NativeAotFfi.csproj -c Release -r linux-x64 \
+            -warnaserror -o "$RUNNER_TEMP/native-ffi"
+          python3 samples/NativeAotFfi/example.py "$RUNNER_TEMP/native-ffi/SemanticusDaxFfi.so"

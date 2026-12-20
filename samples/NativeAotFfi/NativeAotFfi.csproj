@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Copy-pasteable sample showing how to compile Semanticus.Dax into a Native AOT shared library
+    (.so / .dylib / .dll) with C-ABI exports callable from Python (ctypes), Fabric Spark, C, or Rust.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <PublishAot>true</PublishAot>
+    <NativeLib>Shared</NativeLib>
+    <IsPackable>false</IsPackable>
+    <AssemblyName>SemanticusDaxFfi</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Semanticus.Dax\Semanticus.Dax.csproj" />
+  </ItemGroup>
+
+</Project>

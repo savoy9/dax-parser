@@ -17,17 +17,22 @@
     <Deterministic>true</Deterministic>
     <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
 
     <!-- NuGet package metadata -->
     <PackageId>Semanticus.Dax</PackageId>
-    <Version>0.17.0</Version>
+    <Version>1.0.0</Version>
     <Authors>Kane Snyder</Authors>
-    <Description>Standalone, zero-dependency MIT C# DAX lexer and full-fidelity lossless red/green syntax parser for .NET 8 and .NET 10.</Description>
+    <Copyright>Copyright (c) Kane Snyder</Copyright>
+    <Description>Standalone, zero-dependency MIT C# DAX lexer and full-fidelity lossless red/green syntax parser for .NET 8 and .NET 10, with Native AOT and trimming support.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/tenfingerseddy/dax-parser</PackageProjectUrl>
     <RepositoryUrl>https://github.com/tenfingerseddy/dax-parser</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
-    <PackageTags>dax;powerbi;fabric;parser;ast;lexer;syntax;analysis-services</PackageTags>
+    <PackageReleaseNotes>https://github.com/tenfingerseddy/dax-parser/releases</PackageReleaseNotes>
+    <PackageTags>dax;powerbi;fabric;microsoft-fabric;parser;ast;lexer;syntax;aot;native-aot;tmdl;udf;analysis-services</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
 
