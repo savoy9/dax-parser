@@ -105,6 +105,43 @@ public sealed class StackSafetyTests
         Assert.Equal(source, tree.Root.ToFullString());
     }
 
+    [Fact]
+    public void Rewriter_can_opt_out_of_binary_spine_flattening_and_rewrites_separated_lists()
+    {
+        // Build a 40-term chain (> threshold 32) and verify FlattenBinarySpine => false visits every inner binary node.
+        var terms = string.Join(" + ", Enumerable.Repeat("1", 40));
+        var tree = DaxSyntaxTree.ParseExpression(terms);
+        var counter = new CountingBinaryRewriter();
+        var rewritten = counter.Visit(tree.Root)!;
+        Assert.Same(tree.Root, rewritten);
+        Assert.Equal(39, counter.BinaryVisits);
+
+        // Verify lazy SeparatedSyntaxList VisitList handles item removal cleanly.
+        var callTree = DaxSyntaxTree.ParseExpression("F(1, 2, 3)");
+        var dropTwo = new DropLiteralArgumentRewriter("2");
+        var dropped = dropTwo.Visit(callTree.Root)!;
+        Assert.Equal("F(1, 3)", dropped.ToFullString());
+    }
+
+    private sealed class CountingBinaryRewriter : DaxSyntaxRewriter
+    {
+        public int BinaryVisits;
+        protected override bool FlattenBinarySpine => false;
+        public override SyntaxNode? VisitBinaryExpression(BinaryExpressionSyntax node)
+        {
+            BinaryVisits++;
+            return base.VisitBinaryExpression(node);
+        }
+    }
+
+    private sealed class DropLiteralArgumentRewriter(string literalText) : DaxSyntaxRewriter
+    {
+        public override SyntaxNode? VisitArgument(ArgumentSyntax node)
+            => node.Expression is LiteralExpressionSyntax lit && lit.Token.Text == literalText
+                ? null
+                : base.VisitArgument(node);
+    }
+
     private sealed class StructuredOrderWalker : DaxSyntaxWalker
     {
         public StructuredOrderWalker() : base(SyntaxWalkerDepth.StructuredTrivia) { }

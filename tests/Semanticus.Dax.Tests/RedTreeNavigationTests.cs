@@ -120,4 +120,32 @@ public sealed class RedTreeNavigationTests
         // Out-of-bounds span throws ArgumentOutOfRangeException.
         Assert.Throws<ArgumentOutOfRangeException>(() => sumCall.FindNode(new TextSpan(0, 3)));
     }
+
+    [Fact]
+    public void Red_node_identity_is_cached_across_properties_lists_and_walks()
+    {
+        const string source = "CALCULATE(SUM('Sales'[Amount]), 'Date'[Year] = 2026)";
+        var tree = DaxSyntaxTree.ParseExpression(source);
+        var root = tree.GetExpressionRoot();
+        var calc = (CallExpressionSyntax)root.Expression;
+
+        // Direct slot identity across property, ChildNodes, ChildNodesAndTokens, and DescendantNodes.
+        Assert.Same(calc, root.ChildNodes().Single());
+        Assert.Same(calc, root.ChildNodesAndTokens().First(c => c.IsNode).AsNode());
+        Assert.Same(calc, root.DescendantNodes().First());
+
+        // Multi-element SeparatedSyntaxList caching identity.
+        var arg0 = calc.ArgumentList.Arguments[0];
+        var arg1 = calc.ArgumentList.Arguments[1];
+        Assert.Same(arg0, calc.ArgumentList.Arguments[0]);
+        Assert.Same(arg1, calc.ArgumentList.Arguments[1]);
+        Assert.Same(arg0, calc.ArgumentList.ChildNodes().First());
+        Assert.Same(arg1, calc.ArgumentList.ChildNodes().Last());
+
+        // Single-element SeparatedSyntaxList caching identity (SUM('Sales'[Amount])).
+        var sumCall = (CallExpressionSyntax)((ArgumentSyntax)arg0).Expression;
+        var singleArg = sumCall.ArgumentList.Arguments[0];
+        Assert.Same(singleArg, sumCall.ArgumentList.Arguments[0]);
+        Assert.Same(singleArg, sumCall.ArgumentList.ChildNodes().Single());
+    }
 }

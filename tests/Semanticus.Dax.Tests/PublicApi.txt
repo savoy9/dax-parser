@@ -271,6 +271,7 @@ public static class Semanticus.Dax.Syntax.DaxSyntaxFacts
 public abstract class Semanticus.Dax.Syntax.DaxSyntaxRewriter : Semanticus.Dax.Syntax.DaxSyntaxVisitor<Semanticus.Dax.Syntax.SyntaxNode>
   protected DaxSyntaxRewriter(bool visitIntoStructuredTrivia = false)
   protected bool VisitIntoStructuredTrivia { get; }
+  protected virtual bool FlattenBinarySpine { get; }
   public override Semanticus.Dax.Syntax.SyntaxNode VisitArgument(Semanticus.Dax.Syntax.ArgumentSyntax node)
   public override Semanticus.Dax.Syntax.SyntaxNode VisitArgumentList(Semanticus.Dax.Syntax.ArgumentListSyntax node)
   public override Semanticus.Dax.Syntax.SyntaxNode VisitBinaryExpression(Semanticus.Dax.Syntax.BinaryExpressionSyntax node)

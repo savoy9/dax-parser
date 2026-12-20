@@ -9,19 +9,32 @@ public readonly struct SyntaxList<TNode> : IReadOnlyList<TNode> where TNode : Sy
 {
     private readonly GreenSyntaxList? _green;
     private readonly SyntaxNode? _parent;
-    private readonly int _position;
     private readonly DaxSyntaxTree? _tree;
+    private readonly int _position;
+    private readonly int _parentSlot;
 
-    internal SyntaxList(GreenSyntaxList? green, SyntaxNode? parent, int position, DaxSyntaxTree? tree)
+    internal SyntaxList(GreenSyntaxList? green, SyntaxNode? parent, int position, DaxSyntaxTree? tree, int parentSlot = -1)
     {
         _green = green;
         _parent = parent;
-        _position = position;
         _tree = tree;
+        _position = position;
+        _parentSlot = parentSlot;
     }
 
     internal GreenSyntaxList Green => _green ?? GreenSyntaxList.Empty;
+    internal SyntaxNode? Parent => _parent;
+    internal DaxSyntaxTree? Tree => _tree;
+    internal int Position => _position;
+    internal int ParentSlot => _parentSlot;
     public int Count => _green?.SlotCount ?? 0;
+
+    internal TNode GetNodeAt(int index, int position)
+    {
+        if (_parent is not null && _parentSlot >= 0)
+            return (TNode)_parent.GetListElement(_parentSlot, _green!, index, position);
+        return (TNode)((GreenSyntaxNode)_green!.GetSlot(index)!).CreateRed(_parent, position, _tree!);
+    }
 
     public TNode this[int index]
     {
@@ -30,13 +43,13 @@ public readonly struct SyntaxList<TNode> : IReadOnlyList<TNode> where TNode : Sy
             if (_green is null || (uint)index >= (uint)_green.SlotCount) throw new ArgumentOutOfRangeException(nameof(index));
             var position = _position;
             for (var i = 0; i < index; i++) position += _green.GetSlot(i)?.FullWidth ?? 0;
-            return (TNode)((GreenSyntaxNode)_green.GetSlot(index)!).CreateRed(_parent, position, _tree!);
+            return GetNodeAt(index, position);
         }
     }
 
     public TextSpan FullSpan => new(_position, _green?.FullWidth ?? 0);
 
-    public Enumerator GetEnumerator() => new(_green, _parent, _position, _tree);
+    public Enumerator GetEnumerator() => new(this);
 
     IEnumerator<TNode> IEnumerable<TNode>.GetEnumerator() => GetEnumerator();
 
@@ -45,58 +58,54 @@ public readonly struct SyntaxList<TNode> : IReadOnlyList<TNode> where TNode : Sy
     /// <summary>Zero-allocation value-type enumerator for <see cref="SyntaxList{TNode}"/>.</summary>
     public struct Enumerator : IEnumerator<TNode>
     {
-        private readonly GreenSyntaxList? _green;
-        private readonly SyntaxNode? _parent;
-        private readonly DaxSyntaxTree? _tree;
-        private readonly int _startPosition;
+        private readonly SyntaxList<TNode> _list;
         private int _index;
-        private int _position;
+        private int _nextPosition;
         private TNode? _current;
 
-        internal Enumerator(GreenSyntaxList? green, SyntaxNode? parent, int startPosition, DaxSyntaxTree? tree)
+        internal Enumerator(SyntaxList<TNode> list)
         {
-            _green = green;
-            _parent = parent;
-            _tree = tree;
-            _startPosition = startPosition;
+            _list = list;
             _index = -1;
-            _position = startPosition;
+            _nextPosition = list._position;
             _current = null;
         }
 
-        public TNode Current => _current!;
-        object IEnumerator.Current => Current;
+        public readonly TNode Current => _current!;
+        readonly object IEnumerator.Current => Current;
 
         public bool MoveNext()
         {
-            if (_green is null) return false;
+            var green = _list._green;
+            if (green is null) return false;
             var next = _index + 1;
-            if (next >= _green.SlotCount)
+            if (next >= green.SlotCount)
             {
                 _current = null;
                 return false;
             }
             _index = next;
-            var slot = (GreenSyntaxNode)_green.GetSlot(next)!;
-            _current = (TNode)slot.CreateRed(_parent, _position, _tree!);
-            _position += slot.FullWidth;
+            var pos = _nextPosition;
+            var slot = (GreenSyntaxNode)green.GetSlot(next)!;
+            _nextPosition = pos + slot.FullWidth;
+            _current = _list.GetNodeAt(next, pos);
             return true;
         }
 
         public void Reset()
         {
             _index = -1;
-            _position = _startPosition;
+            _nextPosition = _list._position;
             _current = null;
         }
 
-        public void Dispose() { }
+        public readonly void Dispose() { }
     }
 
     public static SyntaxList<TNode> Create(IEnumerable<TNode> nodes)
     {
         if (nodes is null) throw new ArgumentNullException(nameof(nodes));
-        var items = new List<GreenNode?>();
+        var items = nodes is ICollection<TNode> coll ? new List<GreenNode?>(coll.Count) : new List<GreenNode?>();
         DaxSyntaxTree? tree = null;
         foreach (var node in nodes)
         {
@@ -113,21 +122,37 @@ public readonly struct SeparatedSyntaxList<TNode> : IReadOnlyList<TNode> where T
 {
     private readonly GreenSyntaxList? _green;
     private readonly SyntaxNode? _parent;
-    private readonly int _position;
     private readonly DaxSyntaxTree? _tree;
+    private readonly int _position;
+    private readonly int _parentSlot;
 
-    internal SeparatedSyntaxList(GreenSyntaxList? green, SyntaxNode? parent, int position, DaxSyntaxTree? tree)
+    internal SeparatedSyntaxList(GreenSyntaxList? green, SyntaxNode? parent, int position, DaxSyntaxTree? tree, int parentSlot = -1)
     {
         _green = green;
         _parent = parent;
-        _position = position;
         _tree = tree;
+        _position = position;
+        _parentSlot = parentSlot;
     }
 
     internal GreenSyntaxList Green => _green ?? GreenSyntaxList.Empty;
+    internal SyntaxNode? Parent => _parent;
+    internal DaxSyntaxTree? Tree => _tree;
+    internal int Position => _position;
+    internal int ParentSlot => _parentSlot;
     private int SlotCount => _green?.SlotCount ?? 0;
     public int Count => (SlotCount + 1) / 2;
     public int SeparatorCount => SlotCount / 2;
+
+    internal TNode GetNodeAtSlot(int slot, int position)
+    {
+        if (_parent is not null && _parentSlot >= 0)
+            return (TNode)_parent.GetListElement(_parentSlot, _green!, slot, position);
+        return (TNode)((GreenSyntaxNode)_green!.GetSlot(slot)!).CreateRed(_parent, position, _tree!);
+    }
+
+    internal SyntaxToken GetSeparatorAtSlot(int slot, int position)
+        => new((GreenToken)_green!.GetSlot(slot)!, _parent, position, _tree);
 
     public TNode this[int index]
     {
@@ -135,7 +160,7 @@ public readonly struct SeparatedSyntaxList<TNode> : IReadOnlyList<TNode> where T
         {
             if ((uint)index >= (uint)Count) throw new ArgumentOutOfRangeException(nameof(index));
             var slot = index * 2;
-            return (TNode)((GreenSyntaxNode)_green!.GetSlot(slot)!).CreateRed(_parent, SlotPosition(slot), _tree!);
+            return GetNodeAtSlot(slot, SlotPosition(slot));
         }
     }
 
@@ -156,14 +181,14 @@ public readonly struct SeparatedSyntaxList<TNode> : IReadOnlyList<TNode> where T
             if (green is null) continue;
             yield return green is GreenToken token
                 ? new SyntaxNodeOrToken(new SyntaxToken(token, _parent, position, _tree))
-                : new SyntaxNodeOrToken(((GreenSyntaxNode)green).CreateRed(_parent, position, _tree!));
+                : new SyntaxNodeOrToken(GetNodeAtSlot(slot, position));
             position += green.FullWidth;
         }
     }
 
     public TextSpan FullSpan => new(_position, _green?.FullWidth ?? 0);
 
-    public Enumerator GetEnumerator() => new(_green, _parent, _position, _tree);
+    public Enumerator GetEnumerator() => new(this);
 
     IEnumerator<TNode> IEnumerable<TNode>.GetEnumerator() => GetEnumerator();
 
@@ -172,57 +197,53 @@ public readonly struct SeparatedSyntaxList<TNode> : IReadOnlyList<TNode> where T
     /// <summary>Zero-allocation value-type enumerator for <see cref="SeparatedSyntaxList{TNode}"/>.</summary>
     public struct Enumerator : IEnumerator<TNode>
     {
-        private readonly GreenSyntaxList? _green;
-        private readonly SyntaxNode? _parent;
-        private readonly DaxSyntaxTree? _tree;
-        private readonly int _startPosition;
+        private readonly SeparatedSyntaxList<TNode> _list;
         private int _nextSlot;
-        private int _position;
+        private int _nextPosition;
         private TNode? _current;
 
-        internal Enumerator(GreenSyntaxList? green, SyntaxNode? parent, int startPosition, DaxSyntaxTree? tree)
+        internal Enumerator(SeparatedSyntaxList<TNode> list)
         {
-            _green = green;
-            _parent = parent;
-            _tree = tree;
-            _startPosition = startPosition;
+            _list = list;
             _nextSlot = 0;
-            _position = startPosition;
+            _nextPosition = list._position;
             _current = null;
         }
 
-        public TNode Current => _current!;
-        object IEnumerator.Current => Current;
+        public readonly TNode Current => _current!;
+        readonly object IEnumerator.Current => Current;
 
         public bool MoveNext()
         {
-            if (_green is null || _nextSlot >= _green.SlotCount)
+            var green = _list._green;
+            if (green is null || _nextSlot >= green.SlotCount)
             {
                 _current = null;
                 return false;
             }
 
             var slot = _nextSlot;
-            var item = (GreenSyntaxNode)_green.GetSlot(slot)!;
-            _current = (TNode)item.CreateRed(_parent, _position, _tree!);
-            _position += item.FullWidth;
-
+            var pos = _nextPosition;
+            var item = (GreenSyntaxNode)green.GetSlot(slot)!;
+            var advance = item.FullWidth;
             var sepSlot = slot + 1;
-            if (sepSlot < _green.SlotCount)
-                _position += _green.GetSlot(sepSlot)!.FullWidth;
+            if (sepSlot < green.SlotCount)
+                advance += green.GetSlot(sepSlot)!.FullWidth;
 
+            _nextPosition = pos + advance;
             _nextSlot = slot + 2;
+            _current = _list.GetNodeAtSlot(slot, pos);
             return true;
         }
 
         public void Reset()
         {
             _nextSlot = 0;
-            _position = _startPosition;
+            _nextPosition = _list._position;
             _current = null;
         }
 
-        public void Dispose() { }
+        public readonly void Dispose() { }
     }
 
     public static SeparatedSyntaxList<TNode> Create(IReadOnlyList<TNode> nodes, IReadOnlyList<SyntaxToken> separators)
@@ -232,16 +253,18 @@ public readonly struct SeparatedSyntaxList<TNode> : IReadOnlyList<TNode> where T
 
         var items = new List<GreenNode>(nodes.Count);
         DaxSyntaxTree? tree = null;
-        foreach (var node in nodes)
+        for (var i = 0; i < nodes.Count; i++)
         {
+            var node = nodes[i];
             if (node is null) throw new ArgumentException("A list element cannot be null.", nameof(nodes));
             tree ??= node.SyntaxTree;
             items.Add(node.Green);
         }
 
         var greenSeparators = new List<GreenToken>(separators.Count);
-        foreach (var separator in separators)
+        for (var i = 0; i < separators.Count; i++)
         {
+            var separator = separators[i];
             if (separator.Green is null) throw new ArgumentException("A separator cannot be a default SyntaxToken.", nameof(separators));
             greenSeparators.Add(separator.Green);
         }
@@ -262,18 +285,21 @@ public readonly struct SyntaxTokenList : IReadOnlyList<SyntaxToken>
 {
     private readonly GreenSyntaxList? _green;
     private readonly SyntaxNode? _parent;
-    private readonly int _position;
     private readonly DaxSyntaxTree? _tree;
+    private readonly int _position;
 
     internal SyntaxTokenList(GreenSyntaxList? green, SyntaxNode? parent, int position, DaxSyntaxTree? tree)
     {
         _green = green;
         _parent = parent;
-        _position = position;
         _tree = tree;
+        _position = position;
     }
 
     internal GreenSyntaxList Green => _green ?? GreenSyntaxList.Empty;
+    internal SyntaxNode? Parent => _parent;
+    internal DaxSyntaxTree? Tree => _tree;
+    internal int Position => _position;
     public int Count => _green?.SlotCount ?? 0;
 
     public SyntaxToken this[int index]
@@ -287,7 +313,7 @@ public readonly struct SyntaxTokenList : IReadOnlyList<SyntaxToken>
         }
     }
 
-    public Enumerator GetEnumerator() => new(_green, _parent, _position, _tree);
+    public Enumerator GetEnumerator() => new(this);
 
     IEnumerator<SyntaxToken> IEnumerable<SyntaxToken>.GetEnumerator() => GetEnumerator();
 
@@ -296,60 +322,57 @@ public readonly struct SyntaxTokenList : IReadOnlyList<SyntaxToken>
     /// <summary>Zero-allocation value-type enumerator for <see cref="SyntaxTokenList"/>.</summary>
     public struct Enumerator : IEnumerator<SyntaxToken>
     {
-        private readonly GreenSyntaxList? _green;
-        private readonly SyntaxNode? _parent;
-        private readonly DaxSyntaxTree? _tree;
-        private readonly int _startPosition;
+        private readonly SyntaxTokenList _list;
         private int _index;
-        private int _position;
+        private int _nextPosition;
         private SyntaxToken _current;
 
-        internal Enumerator(GreenSyntaxList? green, SyntaxNode? parent, int startPosition, DaxSyntaxTree? tree)
+        internal Enumerator(SyntaxTokenList list)
         {
-            _green = green;
-            _parent = parent;
-            _tree = tree;
-            _startPosition = startPosition;
+            _list = list;
             _index = -1;
-            _position = startPosition;
+            _nextPosition = list._position;
             _current = default;
         }
 
-        public SyntaxToken Current => _current;
-        object IEnumerator.Current => _current;
+        public readonly SyntaxToken Current => _current;
+        readonly object IEnumerator.Current => _current;
 
         public bool MoveNext()
         {
-            if (_green is null) return false;
+            var green = _list._green;
+            if (green is null) return false;
             var next = _index + 1;
-            if (next >= _green.SlotCount)
+            if (next >= green.SlotCount)
             {
                 _current = default;
                 return false;
             }
             _index = next;
-            var token = (GreenToken)_green.GetSlot(next)!;
-            _current = new SyntaxToken(token, _parent, _position, _tree);
-            _position += token.FullWidth;
+            var pos = _nextPosition;
+            var token = (GreenToken)green.GetSlot(next)!;
+            _nextPosition = pos + token.FullWidth;
+            _current = new SyntaxToken(token, _list._parent, pos, _list._tree);
             return true;
         }
 
         public void Reset()
         {
             _index = -1;
-            _position = _startPosition;
+            _nextPosition = _list._position;
             _current = default;
         }
 
-        public void Dispose() { }
+        public readonly void Dispose() { }
     }
 
     public static SyntaxTokenList Create(IReadOnlyList<SyntaxToken> tokens)
     {
         if (tokens is null) throw new ArgumentNullException(nameof(tokens));
         var items = new List<GreenNode?>(tokens.Count);
-        foreach (var token in tokens)
+        for (var i = 0; i < tokens.Count; i++)
         {
+            var token = tokens[i];
             if (token.Green is null) throw new ArgumentException("A default SyntaxToken cannot be a list element.", nameof(tokens));
             items.Add(token.Green);
         }
@@ -362,17 +385,21 @@ public readonly struct SyntaxTriviaList : IReadOnlyList<SyntaxTrivia>
 {
     private readonly IReadOnlyList<GreenTrivia>? _green;
     private readonly SyntaxToken _token;
-    private readonly int _position;
     private readonly DaxSyntaxTree? _tree;
+    private readonly int _position;
 
     internal SyntaxTriviaList(IReadOnlyList<GreenTrivia>? green, SyntaxToken token, int position, DaxSyntaxTree? tree)
     {
         _green = green;
         _token = token;
-        _position = position;
         _tree = tree;
+        _position = position;
     }
 
+    internal IReadOnlyList<GreenTrivia>? Green => _green;
+    internal SyntaxToken Token => _token;
+    internal int Position => _position;
+    internal DaxSyntaxTree? Tree => _tree;
     public int Count => _green?.Count ?? 0;
 
     public SyntaxTrivia this[int index]
@@ -386,7 +413,7 @@ public readonly struct SyntaxTriviaList : IReadOnlyList<SyntaxTrivia>
         }
     }
 
-    public Enumerator GetEnumerator() => new(_green, _token, _position, _tree);
+    public Enumerator GetEnumerator() => new(this);
 
     IEnumerator<SyntaxTrivia> IEnumerable<SyntaxTrivia>.GetEnumerator() => GetEnumerator();
 
@@ -395,52 +422,48 @@ public readonly struct SyntaxTriviaList : IReadOnlyList<SyntaxTrivia>
     /// <summary>Zero-allocation value-type enumerator for <see cref="SyntaxTriviaList"/>.</summary>
     public struct Enumerator : IEnumerator<SyntaxTrivia>
     {
-        private readonly IReadOnlyList<GreenTrivia>? _green;
-        private readonly SyntaxToken _token;
-        private readonly DaxSyntaxTree? _tree;
-        private readonly int _startPosition;
+        private readonly SyntaxTriviaList _list;
         private int _index;
-        private int _position;
+        private int _nextPosition;
         private SyntaxTrivia _current;
 
-        internal Enumerator(IReadOnlyList<GreenTrivia>? green, SyntaxToken token, int startPosition, DaxSyntaxTree? tree)
+        internal Enumerator(SyntaxTriviaList list)
         {
-            _green = green;
-            _token = token;
-            _tree = tree;
-            _startPosition = startPosition;
+            _list = list;
             _index = -1;
-            _position = startPosition;
+            _nextPosition = list._position;
             _current = default;
         }
 
-        public SyntaxTrivia Current => _current;
-        object IEnumerator.Current => _current;
+        public readonly SyntaxTrivia Current => _current;
+        readonly object IEnumerator.Current => _current;
 
         public bool MoveNext()
         {
-            if (_green is null) return false;
+            var green = _list._green;
+            if (green is null) return false;
             var next = _index + 1;
-            if (next >= _green.Count)
+            if (next >= green.Count)
             {
                 _current = default;
                 return false;
             }
             _index = next;
-            var trivia = _green[next];
-            _current = new SyntaxTrivia(trivia, _token, _position, _tree);
-            _position += trivia.FullWidth;
+            var pos = _nextPosition;
+            var trivia = green[next];
+            _nextPosition = pos + trivia.FullWidth;
+            _current = new SyntaxTrivia(trivia, _list._token, pos, _list._tree);
             return true;
         }
 
         public void Reset()
         {
             _index = -1;
-            _position = _startPosition;
+            _nextPosition = _list._position;
             _current = default;
         }
 
-        public void Dispose() { }
+        public readonly void Dispose() { }
     }
 }
 

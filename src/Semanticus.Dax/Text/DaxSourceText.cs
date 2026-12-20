@@ -130,20 +130,29 @@ public sealed class DaxSourceText
     {
         if (changes is null) throw new ArgumentNullException(nameof(changes));
 
-        var list = new List<(TextChange Change, int Order)>();
+        var list = changes is ICollection<TextChange> coll
+            ? new List<(TextChange Change, int Order)>(coll.Count)
+            : new List<(TextChange Change, int Order)>();
         var order = 0;
+        var sorted = true;
+        var prevStart = -1;
+        var prevEndSeen = -1;
         foreach (var change in changes)
         {
             if (change.NewText is null)
                 throw new ArgumentException("A default TextChange with null NewText cannot be applied.", nameof(changes));
             if (change.Span.End > _text.Length)
                 throw new ArgumentOutOfRangeException(nameof(changes), change.Span, $"Change span {change.Span} lies outside [0, {_text.Length}).");
+            if (sorted && (change.Span.Start < prevStart || (change.Span.Start == prevStart && change.Span.End < prevEndSeen)))
+                sorted = false;
+            prevStart = change.Span.Start;
+            prevEndSeen = change.Span.End;
             list.Add((change, order++));
         }
 
         if (list.Count == 0) return this;
 
-        if (list.Count > 1)
+        if (!sorted && list.Count > 1)
         {
             list.Sort(static (a, b) =>
             {

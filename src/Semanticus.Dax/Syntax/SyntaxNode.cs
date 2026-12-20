@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Runtime.CompilerServices;
 using Semanticus.Dax.Syntax.Green;
 using Semanticus.Dax.Text;
 
@@ -12,7 +13,8 @@ public abstract class SyntaxNode
 {
     internal readonly GreenSyntaxNode Green;
     private readonly DaxSyntaxTree _tree;
-    private SyntaxNode?[]? _materializedNodes;
+    // Stores SyntaxNode for direct node slots (or 1-element lists) and SyntaxNode?[] for multi-element lists.
+    private object?[]? _materializedNodes;
 
     // Test seam: counts work pulled from the lazy token walk without changing the public surface.
     internal static readonly AsyncLocal<Action<SyntaxNodeOrToken>?> DescendantTokenVisitObserver = new();
@@ -187,33 +189,65 @@ public abstract class SyntaxNode
 
     public IEnumerable<SyntaxNode> ChildNodes()
     {
-        foreach (var child in ChildNodesAndTokens())
-            if (child.AsNode() is { } node)
-                yield return node;
-    }
-
-    public IEnumerable<SyntaxNodeOrToken> ChildNodesAndTokens()
-    {
         var position = Position;
-        for (var i = 0; i < Green.SlotCount; i++)
+        var slotCount = Green.SlotCount;
+        for (var i = 0; i < slotCount; i++)
         {
             var slot = Green.GetSlot(i);
             if (slot is null) continue;
 
             if (slot.IsList)
             {
+                var list = (GreenSyntaxList)slot;
                 var elementPosition = position;
-                for (var j = 0; j < slot.SlotCount; j++)
+                var listCount = list.SlotCount;
+                for (var j = 0; j < listCount; j++)
                 {
-                    var element = slot.GetSlot(j);
+                    var element = list.GetSlot(j);
                     if (element is null) continue;
-                    yield return Wrap(element, elementPosition);
+                    if (!element.IsToken)
+                        yield return GetListElement(i, list, j, elementPosition);
+                    elementPosition += element.FullWidth;
+                }
+            }
+            else if (!slot.IsToken)
+            {
+                yield return GetNodeAt(i, position);
+            }
+
+            position += slot.FullWidth;
+        }
+    }
+
+    public IEnumerable<SyntaxNodeOrToken> ChildNodesAndTokens()
+    {
+        var position = Position;
+        var slotCount = Green.SlotCount;
+        for (var i = 0; i < slotCount; i++)
+        {
+            var slot = Green.GetSlot(i);
+            if (slot is null) continue;
+
+            if (slot.IsList)
+            {
+                var list = (GreenSyntaxList)slot;
+                var elementPosition = position;
+                var listCount = list.SlotCount;
+                for (var j = 0; j < listCount; j++)
+                {
+                    var element = list.GetSlot(j);
+                    if (element is null) continue;
+                    yield return element is GreenToken token
+                        ? new SyntaxNodeOrToken(new SyntaxToken(token, this, elementPosition, _tree))
+                        : new SyntaxNodeOrToken(GetListElement(i, list, j, elementPosition));
                     elementPosition += element.FullWidth;
                 }
             }
             else
             {
-                yield return Wrap(slot, position);
+                yield return slot is GreenToken token
+                    ? new SyntaxNodeOrToken(new SyntaxToken(token, this, position, _tree))
+                    : new SyntaxNodeOrToken(GetNodeAt(i, position));
             }
 
             position += slot.FullWidth;
@@ -518,14 +552,18 @@ public abstract class SyntaxNode
                     frame.ListPosition = frame.Position;
                 }
 
-                var listCount = slot.SlotCount;
+                var list = (GreenSyntaxList)slot;
+                var listCount = list.SlotCount;
                 while (frame.ListIndex < listCount)
                 {
-                    var elem = slot.GetSlot(frame.ListIndex++);
+                    var elemIdx = frame.ListIndex++;
+                    var elem = list.GetSlot(elemIdx);
                     if (elem is null) continue;
                     var elemPos = frame.ListPosition;
                     frame.ListPosition += elem.FullWidth;
-                    child = owner.WrapForWalk(elem, elemPos, directSlotIndex: -1);
+                    child = elem is GreenToken token
+                        ? new SyntaxNodeOrToken(new SyntaxToken(token, owner, elemPos, owner._tree))
+                        : new SyntaxNodeOrToken(owner.GetListElement(frame.SlotIndex, list, elemIdx, elemPos));
                     return true;
                 }
 
@@ -538,7 +576,9 @@ public abstract class SyntaxNode
             var slotIdx = frame.SlotIndex++;
             var slotPos = frame.Position;
             frame.Position += slot.FullWidth;
-            child = owner.WrapForWalk(slot, slotPos, directSlotIndex: slotIdx);
+            child = slot is GreenToken tok
+                ? new SyntaxNodeOrToken(new SyntaxToken(tok, owner, slotPos, owner._tree))
+                : new SyntaxNodeOrToken(owner.GetNodeAt(slotIdx, slotPos));
             return true;
         }
 
@@ -551,8 +591,8 @@ public abstract class SyntaxNode
         if (green is GreenToken token)
             return new SyntaxNodeOrToken(new SyntaxToken(token, this, position, _tree));
 
-        if (directSlotIndex >= 0 && _materializedNodes is { } cache && Volatile.Read(ref cache[directSlotIndex]) is { } existing)
-            return new SyntaxNodeOrToken(existing);
+        if (directSlotIndex >= 0)
+            return new SyntaxNodeOrToken(GetNodeAt(directSlotIndex, position));
 
         return new SyntaxNodeOrToken(((GreenSyntaxNode)green).CreateRed(this, position, _tree));
     }
@@ -944,6 +984,7 @@ public abstract class SyntaxNode
 
     // ---- slot access & update helpers ----
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private protected int GetSlotOffset(int index)
     {
         var offset = Position;
@@ -951,40 +992,149 @@ public abstract class SyntaxNode
         return offset;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private protected SyntaxToken GetToken(int index)
         => Green.GetSlot(index) is GreenToken token
             ? new SyntaxToken(token, this, GetSlotOffset(index), _tree)
             : default;
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private object?[] EnsureMaterializedArray()
+        => _materializedNodes ?? Interlocked.CompareExchange(ref _materializedNodes, new object?[Green.SlotCount], null) ?? _materializedNodes!;
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal SyntaxNode GetNodeAt(int index, int position)
+    {
+        var cache = _materializedNodes;
+        if (cache is not null && cache[index] is SyntaxNode fast)
+            return fast;
+
+        return GetNodeAtSlow(index, position);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private SyntaxNode GetNodeAtSlow(int index, int position)
+    {
+        var cache = EnsureMaterializedArray();
+        if (Volatile.Read(ref cache[index]) is SyntaxNode existing)
+            return existing;
+
+        var green = (GreenSyntaxNode)Green.GetSlot(index)!;
+        var created = green.CreateRed(this, position, _tree);
+        return (SyntaxNode)(Interlocked.CompareExchange(ref cache[index], created, null) ?? created);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal SyntaxNode GetListElement(int parentSlot, GreenSyntaxList list, int listSlot, int position)
+    {
+        if (list.SlotCount == 1)
+            return GetSingleListElement(parentSlot, list, position);
+
+        var cache = _materializedNodes;
+        if (cache is not null && cache[parentSlot] is SyntaxNode?[] listCache && listCache[listSlot] is { } fast)
+            return fast;
+
+        return GetListElementSlow(parentSlot, list, listSlot, position);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private SyntaxNode GetSingleListElement(int parentSlot, GreenSyntaxList list, int position)
+    {
+        var cache = _materializedNodes;
+        if (cache is not null && cache[parentSlot] is SyntaxNode fast)
+            return fast;
+
+        return GetSingleListElementSlow(parentSlot, list, position);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private SyntaxNode GetSingleListElementSlow(int parentSlot, GreenSyntaxList list, int position)
+    {
+        var cache = EnsureMaterializedArray();
+        if (Volatile.Read(ref cache[parentSlot]) is SyntaxNode existing)
+            return existing;
+
+        var created = ((GreenSyntaxNode)list.GetSlot(0)!).CreateRed(this, position, _tree);
+        return (SyntaxNode)(Interlocked.CompareExchange(ref cache[parentSlot], created, null) ?? created);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private SyntaxNode GetListElementSlow(int parentSlot, GreenSyntaxList list, int listSlot, int position)
+    {
+        var cache = EnsureMaterializedArray();
+        var listCache = Volatile.Read(ref cache[parentSlot]) as SyntaxNode?[];
+        if (listCache is null)
+        {
+            var createdArr = new SyntaxNode?[list.SlotCount];
+            listCache = (SyntaxNode?[])(Interlocked.CompareExchange(ref cache[parentSlot], createdArr, null) ?? createdArr);
+        }
+
+        var existing = Volatile.Read(ref listCache[listSlot]);
+        if (existing is not null) return existing;
+
+        var created = ((GreenSyntaxNode)list.GetSlot(listSlot)!).CreateRed(this, position, _tree);
+        return Interlocked.CompareExchange(ref listCache[listSlot], created, null) ?? created;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private protected SyntaxNode? GetNode(int index)
+    {
+        var cache = _materializedNodes;
+        if (cache is not null && cache[index] is SyntaxNode fast)
+            return fast;
+
+        return GetNodeSlow(index);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private SyntaxNode? GetNodeSlow(int index)
     {
         if (Green.GetSlot(index) is not GreenSyntaxNode green || green.IsList) return null;
 
-        var cache = _materializedNodes ??= new SyntaxNode?[Green.SlotCount];
-        var existing = Volatile.Read(ref cache[index]);
-        if (existing is not null) return existing;
+        var cache = EnsureMaterializedArray();
+        if (Volatile.Read(ref cache[index]) is SyntaxNode existing)
+            return existing;
 
         var created = green.CreateRed(this, GetSlotOffset(index), _tree);
-        return Interlocked.CompareExchange(ref cache[index], created, null) ?? created;
+        return (SyntaxNode)(Interlocked.CompareExchange(ref cache[index], created, null) ?? created);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private protected SyntaxNode GetRequiredNode(int index)
         => GetNode(index) ?? throw new InvalidOperationException($"{Kind} slot {index} is required but the green slot is null.");
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private protected SyntaxList<TNode> GetList<TNode>(int index) where TNode : SyntaxNode
         => Green.GetSlot(index) is GreenSyntaxList list
-            ? new SyntaxList<TNode>(list, this, GetSlotOffset(index), _tree)
+            ? new SyntaxList<TNode>(list, this, GetSlotOffset(index), _tree, index)
             : default;
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private protected SeparatedSyntaxList<TNode> GetSeparatedList<TNode>(int index) where TNode : SyntaxNode
         => Green.GetSlot(index) is GreenSyntaxList list
-            ? new SeparatedSyntaxList<TNode>(list, this, GetSlotOffset(index), _tree)
+            ? new SeparatedSyntaxList<TNode>(list, this, GetSlotOffset(index), _tree, index)
             : default;
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private protected SyntaxTokenList GetTokenList(int index)
         => Green.GetSlot(index) is GreenSyntaxList list
             ? new SyntaxTokenList(list, this, GetSlotOffset(index), _tree)
             : default;
+
+    private protected TNode Detached<TNode>(GreenNode? s0) where TNode : SyntaxNode
+        => (TNode)GreenSyntaxNode.Create(Kind, s0, Green.Diagnostics).CreateRed(null, 0, _tree);
+
+    private protected TNode Detached<TNode>(GreenNode? s0, GreenNode? s1) where TNode : SyntaxNode
+        => (TNode)GreenSyntaxNode.Create(Kind, s0, s1, Green.Diagnostics).CreateRed(null, 0, _tree);
+
+    private protected TNode Detached<TNode>(GreenNode? s0, GreenNode? s1, GreenNode? s2) where TNode : SyntaxNode
+        => (TNode)GreenSyntaxNode.Create(Kind, s0, s1, s2, Green.Diagnostics).CreateRed(null, 0, _tree);
+
+    private protected TNode Detached<TNode>(GreenNode? s0, GreenNode? s1, GreenNode? s2, GreenNode? s3) where TNode : SyntaxNode
+        => (TNode)GreenSyntaxNode.Create(Kind, s0, s1, s2, s3, Green.Diagnostics).CreateRed(null, 0, _tree);
+
+    private protected TNode Detached<TNode>(GreenNode? s0, GreenNode? s1, GreenNode? s2, GreenNode? s3, GreenNode? s4) where TNode : SyntaxNode
+        => (TNode)GreenSyntaxNode.Create(Kind, s0, s1, s2, s3, s4, Green.Diagnostics).CreateRed(null, 0, _tree);
 
     private protected TNode Detached<TNode>(params GreenNode?[] slots) where TNode : SyntaxNode
         => (TNode)GreenSyntaxNode.Create(Kind, slots, Green.Diagnostics).CreateRed(null, 0, _tree);
@@ -1038,15 +1188,17 @@ public abstract class SyntaxNode
                     frame.ListPosition = frame.Position;
                 }
 
-                var listCount = slot.SlotCount;
+                var list = (GreenSyntaxList)slot;
+                var listCount = list.SlotCount;
                 while (frame.ListIndex < listCount)
                 {
-                    var elem = slot.GetSlot(frame.ListIndex++);
+                    var elemIdx = frame.ListIndex++;
+                    var elem = list.GetSlot(elemIdx);
                     if (elem is null) continue;
                     var elemPos = frame.ListPosition;
                     frame.ListPosition += elem.FullWidth;
                     if (elem.IsToken) continue;
-                    childNode = ((GreenSyntaxNode)elem).CreateRed(owner, elemPos, owner._tree);
+                    childNode = owner.GetListElement(frame.SlotIndex, list, elemIdx, elemPos);
                     return true;
                 }
 
@@ -1059,7 +1211,7 @@ public abstract class SyntaxNode
             var slotIdx = frame.SlotIndex++;
             var slotPos = frame.Position;
             frame.Position += slot.FullWidth;
-            childNode = owner.WrapNodeForWalk((GreenSyntaxNode)slot, slotPos, slotIdx);
+            childNode = owner.GetNodeAt(slotIdx, slotPos);
             return true;
         }
 
@@ -1086,14 +1238,18 @@ public abstract class SyntaxNode
                     frame.ListPosition = frame.Position;
                 }
 
-                var listCount = slot.SlotCount;
+                var list = (GreenSyntaxList)slot;
+                var listCount = list.SlotCount;
                 while (frame.ListIndex < listCount)
                 {
-                    var elem = slot.GetSlot(frame.ListIndex++);
+                    var elemIdx = frame.ListIndex++;
+                    var elem = list.GetSlot(elemIdx);
                     if (elem is null) continue;
                     var elemPos = frame.ListPosition;
                     frame.ListPosition += elem.FullWidth;
-                    child = owner.WrapForWalk(elem, elemPos, directSlotIndex: -1);
+                    child = elem is GreenToken tok
+                        ? new SyntaxNodeOrToken(new SyntaxToken(tok, owner, elemPos, owner._tree))
+                        : new SyntaxNodeOrToken(owner.GetListElement(frame.SlotIndex, list, elemIdx, elemPos));
                     return true;
                 }
 
@@ -1106,20 +1262,14 @@ public abstract class SyntaxNode
             var slotIdx = frame.SlotIndex++;
             var slotPos = frame.Position;
             frame.Position += slot.FullWidth;
-            child = owner.WrapForWalk(slot, slotPos, directSlotIndex: slotIdx);
+            child = slot is GreenToken token
+                ? new SyntaxNodeOrToken(new SyntaxToken(token, owner, slotPos, owner._tree))
+                : new SyntaxNodeOrToken(owner.GetNodeAt(slotIdx, slotPos));
             return true;
         }
 
         child = default;
         return false;
-    }
-
-    private SyntaxNode WrapNodeForWalk(GreenSyntaxNode green, int position, int directSlotIndex)
-    {
-        if (directSlotIndex >= 0 && _materializedNodes is { } cache && Volatile.Read(ref cache[directSlotIndex]) is { } existing)
-            return existing;
-
-        return green.CreateRed(this, position, _tree);
     }
 
     private struct FastWalkFrame

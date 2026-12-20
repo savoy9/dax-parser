@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using Semanticus.Dax.Syntax.Green;
 
 namespace Semanticus.Dax.Syntax;
 
@@ -9,20 +10,21 @@ namespace Semanticus.Dax.Syntax;
 public abstract class DaxSyntaxVisitor
 {
     private Stack<SyntaxNode>? _pending;
+    private bool _isWalking;
 
     /// <summary>Dispatches <paramref name="node"/> to its typed <c>Visit*</c> method.</summary>
     public virtual void Visit(SyntaxNode? node)
     {
         if (node is null) return;
-        if (_pending is not null)
+        if (_isWalking)
         {
             RuntimeHelpers.EnsureSufficientExecutionStack();
             node.Accept(this);
             return;
         }
 
-        var pending = new Stack<SyntaxNode>();
-        _pending = pending;
+        var pending = _pending ??= new Stack<SyntaxNode>(32);
+        _isWalking = true;
         try
         {
             node.Accept(this);
@@ -31,22 +33,74 @@ public abstract class DaxSyntaxVisitor
         }
         finally
         {
-            _pending = null;
+            pending.Clear();
+            _isWalking = false;
         }
     }
 
     /// <summary>Visits all child nodes of <paramref name="node"/> in source order.</summary>
     protected virtual void DefaultVisit(SyntaxNode node)
     {
-        if (_pending is { } pending)
+        var green = node.Green;
+        var slotCount = green.SlotCount;
+
+        if (_isWalking && _pending is { } pending)
         {
-            var children = new List<SyntaxNode>();
-            foreach (var child in node.ChildNodes()) children.Add(child);
-            for (var i = children.Count - 1; i >= 0; i--) pending.Push(children[i]);
+            var position = node.Position + green.FullWidth;
+            for (var i = slotCount - 1; i >= 0; i--)
+            {
+                var slot = green.GetSlot(i);
+                if (slot is null) continue;
+                position -= slot.FullWidth;
+
+                if (slot.IsList)
+                {
+                    var list = (GreenSyntaxList)slot;
+                    var elementPosition = position + list.FullWidth;
+                    for (var j = list.SlotCount - 1; j >= 0; j--)
+                    {
+                        var element = list.GetSlot(j);
+                        if (element is null) continue;
+                        elementPosition -= element.FullWidth;
+                        if (!element.IsToken)
+                            pending.Push(node.GetListElement(i, list, j, elementPosition));
+                    }
+                }
+                else if (!slot.IsToken)
+                {
+                    pending.Push(node.GetNodeAt(i, position));
+                }
+            }
             return;
         }
 
-        foreach (var child in node.ChildNodes()) Visit(child);
+        var pos = node.Position;
+        for (var i = 0; i < slotCount; i++)
+        {
+            var slot = green.GetSlot(i);
+            if (slot is null) continue;
+
+            if (slot.IsList)
+            {
+                var list = (GreenSyntaxList)slot;
+                var elementPosition = pos;
+                var listCount = list.SlotCount;
+                for (var j = 0; j < listCount; j++)
+                {
+                    var element = list.GetSlot(j);
+                    if (element is null) continue;
+                    if (!element.IsToken)
+                        Visit(node.GetListElement(i, list, j, elementPosition));
+                    elementPosition += element.FullWidth;
+                }
+            }
+            else if (!slot.IsToken)
+            {
+                Visit(node.GetNodeAt(i, pos));
+            }
+
+            pos += slot.FullWidth;
+        }
     }
 
     // Roots
@@ -223,7 +277,9 @@ public enum SyntaxWalkerDepth
 public abstract class DaxSyntaxWalker : DaxSyntaxVisitor
 {
     private readonly SyntaxWalkerDepth _depth;
-    private Stack<WalkStep>? _walkPending;
+    private Stack<TokenWalkStep>? _tokenPending;
+    private Stack<StructuredWalkStep>? _structuredPending;
+    private bool _isWalking;
 
     /// <summary>Initializes a new walker with the specified traversal <paramref name="depth"/>.</summary>
     protected DaxSyntaxWalker(SyntaxWalkerDepth depth = SyntaxWalkerDepth.Nodes) => _depth = depth;
@@ -235,21 +291,50 @@ public abstract class DaxSyntaxWalker : DaxSyntaxVisitor
     public override void Visit(SyntaxNode? node)
     {
         if (node is null) return;
-        if (_walkPending is not null)
+        if (_depth == SyntaxWalkerDepth.Nodes)
+        {
+            base.Visit(node);
+            return;
+        }
+
+        if (_isWalking)
         {
             RuntimeHelpers.EnsureSufficientExecutionStack();
             node.Accept(this);
             return;
         }
 
-        var pending = new Stack<WalkStep>();
-        _walkPending = pending;
+        _isWalking = true;
+        if (_depth < SyntaxWalkerDepth.StructuredTrivia)
+        {
+            var pending = _tokenPending ??= new Stack<TokenWalkStep>(32);
+            try
+            {
+                node.Accept(this);
+                while (pending.Count > 0)
+                {
+                    var step = pending.Pop();
+                    if (step.TokenGreen is { } tok)
+                        VisitToken(new SyntaxToken(tok, step.NodeOrParent, step.Position, step.NodeOrParent.SyntaxTree));
+                    else
+                        Visit(step.NodeOrParent);
+                }
+            }
+            finally
+            {
+                pending.Clear();
+                _isWalking = false;
+            }
+            return;
+        }
+
+        var structured = _structuredPending ??= new Stack<StructuredWalkStep>(32);
         try
         {
             node.Accept(this);
-            while (pending.Count > 0)
+            while (structured.Count > 0)
             {
-                var step = pending.Pop();
+                var step = structured.Pop();
                 switch (step.Kind)
                 {
                     case WalkStepKind.Node:
@@ -266,49 +351,162 @@ public abstract class DaxSyntaxWalker : DaxSyntaxVisitor
         }
         finally
         {
-            _walkPending = null;
+            structured.Clear();
+            _isWalking = false;
         }
     }
 
     /// <inheritdoc />
     protected override void DefaultVisit(SyntaxNode node)
     {
-        if (_walkPending is { } pending)
+        if (_depth == SyntaxWalkerDepth.Nodes)
         {
-            var items = new List<SyntaxNodeOrToken>();
-            foreach (var child in node.ChildNodesAndTokens()) items.Add(child);
-            for (var i = items.Count - 1; i >= 0; i--)
+            base.DefaultVisit(node);
+            return;
+        }
+
+        var green = node.Green;
+        var slotCount = green.SlotCount;
+
+        if (_isWalking && _depth < SyntaxWalkerDepth.StructuredTrivia && _tokenPending is { } tokenPending)
+        {
+            var position = node.Position + green.FullWidth;
+            for (var i = slotCount - 1; i >= 0; i--)
             {
-                var child = items[i];
-                if (child.AsNode() is { } childNode)
-                    pending.Push(WalkStep.ForNode(childNode));
-                else if (_depth >= SyntaxWalkerDepth.Tokens)
-                    pending.Push(WalkStep.ForToken(child.AsToken()));
+                var slot = green.GetSlot(i);
+                if (slot is null) continue;
+                position -= slot.FullWidth;
+
+                if (slot.IsList)
+                {
+                    var list = (GreenSyntaxList)slot;
+                    var elementPosition = position + list.FullWidth;
+                    for (var j = list.SlotCount - 1; j >= 0; j--)
+                    {
+                        var element = list.GetSlot(j);
+                        if (element is null) continue;
+                        elementPosition -= element.FullWidth;
+                        if (element is GreenToken tok)
+                            tokenPending.Push(new TokenWalkStep(tok, node, elementPosition));
+                        else
+                            tokenPending.Push(new TokenWalkStep(null, node.GetListElement(i, list, j, elementPosition), 0));
+                    }
+                }
+                else if (slot is GreenToken tok)
+                {
+                    tokenPending.Push(new TokenWalkStep(tok, node, position));
+                }
+                else
+                {
+                    tokenPending.Push(new TokenWalkStep(null, node.GetNodeAt(i, position), 0));
+                }
             }
             return;
         }
 
-        foreach (var child in node.ChildNodesAndTokens())
+        var tree = node.SyntaxTree;
+        if (_isWalking && _structuredPending is { } pending)
         {
-            if (child.AsNode() is { } childNode) Visit(childNode);
-            else if (_depth >= SyntaxWalkerDepth.Tokens) VisitToken(child.AsToken());
+            var position = node.Position + green.FullWidth;
+            for (var i = slotCount - 1; i >= 0; i--)
+            {
+                var slot = green.GetSlot(i);
+                if (slot is null) continue;
+                position -= slot.FullWidth;
+
+                if (slot.IsList)
+                {
+                    var list = (GreenSyntaxList)slot;
+                    var elementPosition = position + list.FullWidth;
+                    for (var j = list.SlotCount - 1; j >= 0; j--)
+                    {
+                        var element = list.GetSlot(j);
+                        if (element is null) continue;
+                        elementPosition -= element.FullWidth;
+                        if (element is GreenToken tok)
+                            pending.Push(StructuredWalkStep.ForToken(new SyntaxToken(tok, node, elementPosition, tree)));
+                        else
+                            pending.Push(StructuredWalkStep.ForNode(node.GetListElement(i, list, j, elementPosition)));
+                    }
+                }
+                else if (slot is GreenToken tok)
+                {
+                    pending.Push(StructuredWalkStep.ForToken(new SyntaxToken(tok, node, position, tree)));
+                }
+                else
+                {
+                    pending.Push(StructuredWalkStep.ForNode(node.GetNodeAt(i, position)));
+                }
+            }
+            return;
+        }
+
+        var pos = node.Position;
+        for (var i = 0; i < slotCount; i++)
+        {
+            var slot = green.GetSlot(i);
+            if (slot is null) continue;
+
+            if (slot.IsList)
+            {
+                var list = (GreenSyntaxList)slot;
+                var elementPosition = pos;
+                var listCount = list.SlotCount;
+                for (var j = 0; j < listCount; j++)
+                {
+                    var element = list.GetSlot(j);
+                    if (element is null) continue;
+                    if (element is GreenToken tok)
+                        VisitToken(new SyntaxToken(tok, node, elementPosition, tree));
+                    else
+                        Visit(node.GetListElement(i, list, j, elementPosition));
+                    elementPosition += element.FullWidth;
+                }
+            }
+            else if (slot is GreenToken tok)
+            {
+                VisitToken(new SyntaxToken(tok, node, pos, tree));
+            }
+            else
+            {
+                Visit(node.GetNodeAt(i, pos));
+            }
+
+            pos += slot.FullWidth;
         }
     }
 
     /// <summary>Visits a syntax token and, when configured, its leading and trailing trivia.</summary>
     public virtual void VisitToken(SyntaxToken token)
     {
-        if (_depth < SyntaxWalkerDepth.Trivia) return;
+        if (_depth < SyntaxWalkerDepth.Trivia || token.Green is not { } green) return;
 
-        if (_depth >= SyntaxWalkerDepth.StructuredTrivia && _walkPending is { } pending)
+        if (_depth >= SyntaxWalkerDepth.StructuredTrivia && _isWalking && _structuredPending is { } pending)
         {
-            var trailing = token.TrailingTrivia;
-            for (var i = trailing.Count - 1; i >= 0; i--)
-                pending.Push(WalkStep.ForTrivia(trailing[i]));
+            var tree = token.Parent?.SyntaxTree;
+            var trailing = green.TrailingTrivia;
+            if (trailing.Count > 0)
+            {
+                var pos = token.Position + green.FullWidth;
+                for (var i = trailing.Count - 1; i >= 0; i--)
+                {
+                    var trivia = trailing[i];
+                    pos -= trivia.FullWidth;
+                    pending.Push(StructuredWalkStep.ForTrivia(new SyntaxTrivia(trivia, token, pos, tree)));
+                }
+            }
 
-            var leading = token.LeadingTrivia;
-            for (var i = leading.Count - 1; i >= 0; i--)
-                pending.Push(WalkStep.ForTrivia(leading[i]));
+            var leading = green.LeadingTrivia;
+            if (leading.Count > 0)
+            {
+                var pos = token.Position + green.LeadingTriviaWidth;
+                for (var i = leading.Count - 1; i >= 0; i--)
+                {
+                    var trivia = leading[i];
+                    pos -= trivia.FullWidth;
+                    pending.Push(StructuredWalkStep.ForTrivia(new SyntaxTrivia(trivia, token, pos, tree)));
+                }
+            }
             return;
         }
 
@@ -322,11 +520,18 @@ public abstract class DaxSyntaxWalker : DaxSyntaxVisitor
         if (_depth < SyntaxWalkerDepth.StructuredTrivia) return;
         if (trivia.GetStructure() is { } structure)
         {
-            if (_walkPending is { } pending)
-                pending.Push(WalkStep.ForNode(structure));
+            if (_isWalking && _structuredPending is { } pending)
+                pending.Push(StructuredWalkStep.ForNode(structure));
             else
                 Visit(structure);
         }
+    }
+
+    private readonly struct TokenWalkStep(GreenToken? tokenGreen, SyntaxNode nodeOrParent, int position)
+    {
+        internal readonly GreenToken? TokenGreen = tokenGreen;
+        internal readonly SyntaxNode NodeOrParent = nodeOrParent;
+        internal readonly int Position = position;
     }
 
     private enum WalkStepKind : byte
@@ -336,14 +541,14 @@ public abstract class DaxSyntaxWalker : DaxSyntaxVisitor
         Trivia
     }
 
-    private readonly struct WalkStep
+    private readonly struct StructuredWalkStep
     {
         internal readonly WalkStepKind Kind;
         internal readonly SyntaxNode? Node;
         internal readonly SyntaxToken Token;
         internal readonly SyntaxTrivia Trivia;
 
-        private WalkStep(WalkStepKind kind, SyntaxNode? node, SyntaxToken token, SyntaxTrivia trivia)
+        private StructuredWalkStep(WalkStepKind kind, SyntaxNode? node, SyntaxToken token, SyntaxTrivia trivia)
         {
             Kind = kind;
             Node = node;
@@ -351,8 +556,8 @@ public abstract class DaxSyntaxWalker : DaxSyntaxVisitor
             Trivia = trivia;
         }
 
-        internal static WalkStep ForNode(SyntaxNode node) => new(WalkStepKind.Node, node, default, default);
-        internal static WalkStep ForToken(SyntaxToken token) => new(WalkStepKind.Token, null, token, default);
-        internal static WalkStep ForTrivia(SyntaxTrivia trivia) => new(WalkStepKind.Trivia, null, default, trivia);
+        internal static StructuredWalkStep ForNode(SyntaxNode node) => new(WalkStepKind.Node, node, default, default);
+        internal static StructuredWalkStep ForToken(SyntaxToken token) => new(WalkStepKind.Token, null, token, default);
+        internal static StructuredWalkStep ForTrivia(SyntaxTrivia trivia) => new(WalkStepKind.Trivia, null, default, trivia);
     }
 }
