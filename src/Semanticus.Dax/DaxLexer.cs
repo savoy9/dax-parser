@@ -555,6 +555,22 @@ internal struct Scanner
 
     // ---- Direct-to-Green attachment for Parser (zero intermediate DaxToken/DaxTrivia allocations) ----
 
+    private const int LocalTokenCacheSize = 64;
+    private const int LocalTokenCacheMask = LocalTokenCacheSize - 1;
+
+    private struct LocalTokenEntry
+    {
+        internal string? Text;
+        internal GreenToken? Token;
+        internal IReadOnlyList<GreenTrivia>? Leading;
+        internal IReadOnlyList<GreenTrivia>? Trailing;
+        internal SyntaxKind Kind;
+        internal bool IsTerminated;
+    }
+
+    [ThreadStatic]
+    private static LocalTokenEntry[]? s_localTokenCache;
+
     private GreenLexResult AttachGreen(Action? onMaterialized)
     {
         var diagIndex = _diags is { Count: > 0 } ? new LexicalDiagnosticIndex(_diags) : null;
@@ -562,6 +578,8 @@ internal struct Scanner
         var totalTokens = _tokenCount + 1;
         var tokens = ArrayPool<GreenToken>.Shared.Rent(totalTokens);
         var spans = ArrayPool<TextSpan>.Shared.Rent(totalTokens);
+        LocalTokenEntry[]? localCache = null;
+        ulong dirtyMask = 0;
 
         try
         {
@@ -576,6 +594,9 @@ internal struct Scanner
                 System.Diagnostics.Debug.Assert(diagIndex is null || diagIndex.UnclaimedCount == 0, "A lexical diagnostic found no owning element.");
                 return new GreenLexResult(tokens, spans, 1, hasTerminalRecovery: false);
             }
+
+            if (onMaterialized is null && _tokenCount >= 4)
+                localCache = s_localTokenCache ??= new LocalTokenEntry[LocalTokenCacheSize];
 
             var t = 0;
 
@@ -629,10 +650,58 @@ internal struct Scanner
                 var trailing = SliceGreenTrivia(trailFrom, trailTo, diagIndex, onMaterialized);
                 onMaterialized?.Invoke();
 
-                var text = InternTokenText(e.TokenKind, _src, e.Start, e.Length);
                 var syntaxKind = SyntaxKindFacts.FromTokenKind(e.TokenKind);
-                string? valueText = NeedsLazyDecode(e.TokenKind) ? null : text;
-                tokens[t] = GreenFactory.Token(syntaxKind, text, valueText, leading, trailing, own, onMaterialized, e.IsTerminated);
+                var staticText = TryInternStaticTokenText(e.TokenKind, _src, e.Start, e.Length);
+                GreenToken greenToken;
+
+                if (localCache is not null && own is null && e.Length <= 64 && staticText is null)
+                {
+                    var slice = _src.AsSpan(e.Start, e.Length);
+                    var slot = HashSpan(slice) & LocalTokenCacheMask;
+                    ref var entry = ref localCache[slot];
+                    if (entry.Text is { } cachedText && cachedText.AsSpan().SequenceEqual(slice))
+                    {
+                        if (entry.Token is { } cachedToken &&
+                            entry.Kind == syntaxKind &&
+                            entry.IsTerminated == e.IsTerminated &&
+                            ReferenceEquals(entry.Leading, leading) &&
+                            ReferenceEquals(entry.Trailing, trailing))
+                        {
+                            greenToken = cachedToken;
+                        }
+                        else
+                        {
+                            string? valueText = NeedsLazyDecode(e.TokenKind) ? null : cachedText;
+                            greenToken = GreenFactory.Token(syntaxKind, cachedText, valueText, leading, trailing, null, null, e.IsTerminated);
+                            entry.Token = greenToken;
+                            entry.Leading = leading;
+                            entry.Trailing = trailing;
+                            entry.Kind = syntaxKind;
+                            entry.IsTerminated = e.IsTerminated;
+                        }
+                    }
+                    else
+                    {
+                        var text = _src.Substring(e.Start, e.Length);
+                        string? valueText = NeedsLazyDecode(e.TokenKind) ? null : text;
+                        greenToken = GreenFactory.Token(syntaxKind, text, valueText, leading, trailing, null, null, e.IsTerminated);
+                        entry.Text = text;
+                        entry.Token = greenToken;
+                        entry.Leading = leading;
+                        entry.Trailing = trailing;
+                        entry.Kind = syntaxKind;
+                        entry.IsTerminated = e.IsTerminated;
+                        dirtyMask |= 1UL << slot;
+                    }
+                }
+                else
+                {
+                    var text = staticText ?? _src.Substring(e.Start, e.Length);
+                    string? valueText = NeedsLazyDecode(e.TokenKind) ? null : text;
+                    greenToken = GreenFactory.Token(syntaxKind, text, valueText, leading, trailing, own, onMaterialized, e.IsTerminated);
+                }
+
+                tokens[t] = greenToken;
                 spans[t] = span;
                 if (next >= count) hasTerminalRecovery = e.IsTerminalRecovery;
                 t++;
@@ -658,6 +727,23 @@ internal struct Scanner
             ArrayPool<TextSpan>.Shared.Return(spans, clearArray: false);
             throw;
         }
+        finally
+        {
+            while (dirtyMask != 0)
+            {
+                var bit = System.Numerics.BitOperations.TrailingZeroCount(dirtyMask);
+                localCache![bit] = default;
+                dirtyMask &= dirtyMask - 1;
+            }
+        }
+    }
+
+    private static int HashSpan(ReadOnlySpan<char> span)
+    {
+        uint hash = 2166136261u;
+        for (var i = 0; i < span.Length; i++)
+            hash = (hash ^ span[i]) * 16777619u;
+        return (int)(hash ^ (hash >> 16));
     }
 
     private IReadOnlyList<GreenTrivia>? SliceGreenTrivia(int from, int to, LexicalDiagnosticIndex? diagIndex, Action? onMaterialized)
@@ -700,7 +786,7 @@ internal struct Scanner
         DaxTokenKind.StringLiteralToken or
         DaxTokenKind.DateLiteralToken;
 
-    private static string InternTokenText(DaxTokenKind kind, string src, int start, int length)
+    private static string? TryInternStaticTokenText(DaxTokenKind kind, string src, int start, int length)
     {
         if (DaxToken.FixedTokenText(kind) is { } fixedText) return fixedText;
 
@@ -712,18 +798,18 @@ internal struct Scanner
                 {
                     '0' => "0", '1' => "1", '2' => "2", '3' => "3", '4' => "4",
                     '5' => "5", '6' => "6", '7' => "7", '8' => "8", '9' => "9",
-                    _ => src.Substring(start, length)
+                    _ => null
                 };
             }
             if (length == 2 && src[start] == '1' && src[start + 1] == '0') return "10";
             if (length == 3 && src[start] == '1' && src[start + 1] == '0' && src[start + 2] == '0') return "100";
-            return src.Substring(start, length);
+            return null;
         }
 
         if (kind == DaxTokenKind.IdentifierToken)
         {
             var span = src.AsSpan(start, length);
-            var interned = span switch
+            return span switch
             {
                 "IF" => "IF",
                 "OR" => "OR",
@@ -803,7 +889,6 @@ internal struct Scanner
                 "SAMEPERIODLASTYEAR" => "SAMEPERIODLASTYEAR",
                 _ => null
             };
-            return interned ?? src.Substring(start, length);
         }
 
         var keyword = kind switch
@@ -835,6 +920,6 @@ internal struct Scanner
         if (keyword is not null && src.AsSpan(start, length).SequenceEqual(keyword))
             return keyword;
 
-        return src.Substring(start, length);
+        return null;
     }
 }

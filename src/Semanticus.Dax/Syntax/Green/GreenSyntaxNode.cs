@@ -23,6 +23,12 @@ internal abstract class GreenSyntaxNode : GreenNode
     internal static GreenSyntaxNode Create(SyntaxKind kind, GreenNode? s0, GreenNode? s1, GreenNode? s2, IReadOnlyList<DaxDiagnostic>? diagnostics = null)
         => new GreenSyntaxNode3(kind, s0, s1, s2, diagnostics);
 
+    internal static GreenSyntaxNode Create(SyntaxKind kind, GreenNode? s0, GreenNode? s1, GreenNode? s2, GreenNode? s3, IReadOnlyList<DaxDiagnostic>? diagnostics = null)
+        => new GreenSyntaxNode4(kind, s0, s1, s2, s3, diagnostics);
+
+    internal static GreenSyntaxNode Create(SyntaxKind kind, GreenNode? s0, GreenNode? s1, GreenNode? s2, GreenNode? s3, GreenNode? s4, IReadOnlyList<DaxDiagnostic>? diagnostics = null)
+        => new GreenSyntaxNode5(kind, s0, s1, s2, s3, s4, diagnostics);
+
     internal static GreenSyntaxNode Create(SyntaxKind kind, GreenNode?[] slots, IReadOnlyList<DaxDiagnostic>? diagnostics = null, Action? onSlotVisit = null)
     {
         if (onSlotVisit is null)
@@ -33,6 +39,8 @@ internal abstract class GreenSyntaxNode : GreenNode
                 1 => new GreenSyntaxNode1(kind, slots[0], diagnostics),
                 2 => new GreenSyntaxNode2(kind, slots[0], slots[1], diagnostics),
                 3 => new GreenSyntaxNode3(kind, slots[0], slots[1], slots[2], diagnostics),
+                4 => new GreenSyntaxNode4(kind, slots[0], slots[1], slots[2], slots[3], diagnostics),
+                5 => new GreenSyntaxNode5(kind, slots[0], slots[1], slots[2], slots[3], slots[4], diagnostics),
                 _ => new GreenSyntaxNodeN(kind, slots, diagnostics, null)
             };
         }
@@ -208,6 +216,69 @@ internal abstract class GreenSyntaxNode : GreenNode
             => new GreenSyntaxNode3(Kind, _s0, _s1, _s2, diagnostics);
     }
 
+    private sealed class GreenSyntaxNode4 : GreenSyntaxNode
+    {
+        private readonly GreenNode? _s0;
+        private readonly GreenNode? _s1;
+        private readonly GreenNode? _s2;
+        private readonly GreenNode? _s3;
+
+        internal GreenSyntaxNode4(SyntaxKind kind, GreenNode? s0, GreenNode? s1, GreenNode? s2, GreenNode? s3, IReadOnlyList<DaxDiagnostic>? diagnostics)
+            : base(kind, diagnostics)
+        {
+            _s0 = s0;
+            _s1 = s1;
+            _s2 = s2;
+            _s3 = s3;
+            var flags = InitFlags(kind, diagnostics);
+            var width = 0;
+            if (s0 is not null) { width += s0.FullWidth; flags |= ChildFlags(s0); }
+            if (s1 is not null) { width += s1.FullWidth; flags |= ChildFlags(s1); }
+            if (s2 is not null) { width += s2.FullWidth; flags |= ChildFlags(s2); }
+            if (s3 is not null) { width += s3.FullWidth; flags |= ChildFlags(s3); }
+            FullWidth = width;
+            Flags = flags;
+        }
+
+        internal override int SlotCount => 4;
+        internal override GreenNode? GetSlot(int index) => index switch { 0 => _s0, 1 => _s1, 2 => _s2, _ => _s3 };
+        private protected override GreenSyntaxNode Rebuild(IReadOnlyList<DaxDiagnostic>? diagnostics)
+            => new GreenSyntaxNode4(Kind, _s0, _s1, _s2, _s3, diagnostics);
+    }
+
+    private sealed class GreenSyntaxNode5 : GreenSyntaxNode
+    {
+        private readonly GreenNode? _s0;
+        private readonly GreenNode? _s1;
+        private readonly GreenNode? _s2;
+        private readonly GreenNode? _s3;
+        private readonly GreenNode? _s4;
+
+        internal GreenSyntaxNode5(SyntaxKind kind, GreenNode? s0, GreenNode? s1, GreenNode? s2, GreenNode? s3, GreenNode? s4, IReadOnlyList<DaxDiagnostic>? diagnostics)
+            : base(kind, diagnostics)
+        {
+            _s0 = s0;
+            _s1 = s1;
+            _s2 = s2;
+            _s3 = s3;
+            _s4 = s4;
+            var flags = InitFlags(kind, diagnostics);
+            var width = 0;
+            if (s0 is not null) { width += s0.FullWidth; flags |= ChildFlags(s0); }
+            if (s1 is not null) { width += s1.FullWidth; flags |= ChildFlags(s1); }
+            if (s2 is not null) { width += s2.FullWidth; flags |= ChildFlags(s2); }
+            if (s3 is not null) { width += s3.FullWidth; flags |= ChildFlags(s3); }
+            if (s4 is not null) { width += s4.FullWidth; flags |= ChildFlags(s4); }
+            FullWidth = width;
+            Flags = flags;
+        }
+
+        internal override int SlotCount => 5;
+        internal override GreenNode? GetSlot(int index) => index switch { 0 => _s0, 1 => _s1, 2 => _s2, 3 => _s3, _ => _s4 };
+        private protected override GreenSyntaxNode Rebuild(IReadOnlyList<DaxDiagnostic>? diagnostics)
+            => new GreenSyntaxNode5(Kind, _s0, _s1, _s2, _s3, _s4, diagnostics);
+    }
+
     private sealed class GreenSyntaxNodeN : GreenSyntaxNode
     {
         private readonly GreenNode?[] _slots;
@@ -254,6 +325,12 @@ internal abstract class GreenSyntaxList : GreenSyntaxNode
     internal static GreenSyntaxList Create(GreenNode? s0, GreenNode? s1, GreenNode? s2, Action? onSlotVisit = null)
         => new GreenSyntaxList3(s0, s1, s2, null, onSlotVisit);
 
+    internal static GreenSyntaxList Create(GreenNode? s0, GreenNode? s1, GreenNode? s2, GreenNode? s3, Action? onSlotVisit = null)
+        => new GreenSyntaxList4(s0, s1, s2, s3, null, onSlotVisit);
+
+    internal static GreenSyntaxList Create(GreenNode? s0, GreenNode? s1, GreenNode? s2, GreenNode? s3, GreenNode? s4, Action? onSlotVisit = null)
+        => new GreenSyntaxList5(s0, s1, s2, s3, s4, null, onSlotVisit);
+
     internal static GreenSyntaxList Create(GreenNode?[] slots, IReadOnlyList<DaxDiagnostic>? diagnostics = null, Action? onSlotVisit = null)
     {
         if (slots.Length == 0 && diagnostics is null) return Empty;
@@ -264,6 +341,8 @@ internal abstract class GreenSyntaxList : GreenSyntaxNode
                 1 => new GreenSyntaxList1(slots[0], null, null),
                 2 => new GreenSyntaxList2(slots[0], slots[1], null, null),
                 3 => new GreenSyntaxList3(slots[0], slots[1], slots[2], null, null),
+                4 => new GreenSyntaxList4(slots[0], slots[1], slots[2], slots[3], null, null),
+                5 => new GreenSyntaxList5(slots[0], slots[1], slots[2], slots[3], slots[4], null, null),
                 _ => new GreenSyntaxListN(slots, null, null)
             };
         }
@@ -363,6 +442,71 @@ internal abstract class GreenSyntaxList : GreenSyntaxNode
         internal override GreenNode? GetSlot(int index) => index switch { 0 => _s0, 1 => _s1, _ => _s2 };
         private protected override GreenSyntaxNode Rebuild(IReadOnlyList<DaxDiagnostic>? diagnostics)
             => new GreenSyntaxList3(_s0, _s1, _s2, diagnostics, null);
+    }
+
+    private sealed class GreenSyntaxList4 : GreenSyntaxList
+    {
+        private readonly GreenNode? _s0;
+        private readonly GreenNode? _s1;
+        private readonly GreenNode? _s2;
+        private readonly GreenNode? _s3;
+
+        internal GreenSyntaxList4(GreenNode? s0, GreenNode? s1, GreenNode? s2, GreenNode? s3, IReadOnlyList<DaxDiagnostic>? diagnostics, Action? onSlotVisit)
+            : base(diagnostics)
+        {
+            _s0 = s0;
+            _s1 = s1;
+            _s2 = s2;
+            _s3 = s3;
+            var flags = FlagsFor(diagnostics);
+            var width = 0;
+            if (s0 is not null) { width += s0.FullWidth; flags |= ChildFlags(s0); }
+            if (s1 is not null) { width += s1.FullWidth; flags |= ChildFlags(s1); }
+            if (s2 is not null) { width += s2.FullWidth; flags |= ChildFlags(s2); }
+            if (s3 is not null) { width += s3.FullWidth; flags |= ChildFlags(s3); }
+            if (onSlotVisit is not null) { onSlotVisit(); onSlotVisit(); onSlotVisit(); onSlotVisit(); }
+            FullWidth = width;
+            Flags = flags;
+        }
+
+        internal override int SlotCount => 4;
+        internal override GreenNode? GetSlot(int index) => index switch { 0 => _s0, 1 => _s1, 2 => _s2, _ => _s3 };
+        private protected override GreenSyntaxNode Rebuild(IReadOnlyList<DaxDiagnostic>? diagnostics)
+            => new GreenSyntaxList4(_s0, _s1, _s2, _s3, diagnostics, null);
+    }
+
+    private sealed class GreenSyntaxList5 : GreenSyntaxList
+    {
+        private readonly GreenNode? _s0;
+        private readonly GreenNode? _s1;
+        private readonly GreenNode? _s2;
+        private readonly GreenNode? _s3;
+        private readonly GreenNode? _s4;
+
+        internal GreenSyntaxList5(GreenNode? s0, GreenNode? s1, GreenNode? s2, GreenNode? s3, GreenNode? s4, IReadOnlyList<DaxDiagnostic>? diagnostics, Action? onSlotVisit)
+            : base(diagnostics)
+        {
+            _s0 = s0;
+            _s1 = s1;
+            _s2 = s2;
+            _s3 = s3;
+            _s4 = s4;
+            var flags = FlagsFor(diagnostics);
+            var width = 0;
+            if (s0 is not null) { width += s0.FullWidth; flags |= ChildFlags(s0); }
+            if (s1 is not null) { width += s1.FullWidth; flags |= ChildFlags(s1); }
+            if (s2 is not null) { width += s2.FullWidth; flags |= ChildFlags(s2); }
+            if (s3 is not null) { width += s3.FullWidth; flags |= ChildFlags(s3); }
+            if (s4 is not null) { width += s4.FullWidth; flags |= ChildFlags(s4); }
+            if (onSlotVisit is not null) { onSlotVisit(); onSlotVisit(); onSlotVisit(); onSlotVisit(); onSlotVisit(); }
+            FullWidth = width;
+            Flags = flags;
+        }
+
+        internal override int SlotCount => 5;
+        internal override GreenNode? GetSlot(int index) => index switch { 0 => _s0, 1 => _s1, 2 => _s2, 3 => _s3, _ => _s4 };
+        private protected override GreenSyntaxNode Rebuild(IReadOnlyList<DaxDiagnostic>? diagnostics)
+            => new GreenSyntaxList5(_s0, _s1, _s2, _s3, _s4, diagnostics, null);
     }
 
     private sealed class GreenSyntaxListN : GreenSyntaxList

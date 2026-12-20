@@ -198,4 +198,87 @@ public class CompactGreenTests
         var allTrivia = root.DescendantTrivia(descendIntoStructuredTrivia: true).ToArray();
         Assert.Contains(allTrivia, t => t.Kind == SyntaxKind.SkippedTokensTrivia);
     }
+
+    [Fact]
+    public void Per_parse_local_token_cache_deduplicates_within_parse_and_clears_across_parses()
+    {
+        const string source = """
+            VAR CurrentSales = CALCULATE(SUM('Sales'[Amount]), 'Date'[Year] = 2026)
+            VAR PriorSales = CALCULATE(SUM('Sales'[Amount]), SAMEPERIODLASTYEAR('Date'[Date]))
+            RETURN DIVIDE(CurrentSales - PriorSales, PriorSales)
+            """;
+
+        var firstTree = Parse(source);
+        Assert.Empty(firstTree.GetDiagnostics());
+        Assert.Equal(source, firstTree.Root.ToFullString());
+
+        var salesTokens = firstTree.Root.DescendantTokens().Where(t => t.Text == "'Sales'").ToArray();
+        Assert.Equal(2, salesTokens.Length);
+        Assert.Same(salesTokens[0].Green, salesTokens[1].Green);
+        Assert.Equal("Sales", salesTokens[0].ValueText);
+
+        // Cache is cleared in finally after each parse, so separate parses do not retain references across calls.
+        var secondTree = Parse(source);
+        var secondSales = secondTree.Root.DescendantTokens().First(t => t.Text == "'Sales'");
+        Assert.NotSame(salesTokens[0].Green, secondSales.Green);
+        Assert.Equal("Sales", secondSales.ValueText);
+    }
+
+    [Fact]
+    public void Decoded_and_non_decoded_green_tokens_preserve_value_text_across_trivia_and_diagnostic_updates()
+    {
+        var tree = Parse("DIVIDE(SUM('My ''Sales'''[Gross [Margin]]]), 100, \"N/A\")");
+        Assert.Empty(tree.GetDiagnostics());
+
+        var quoted = tree.Root.DescendantTokens().First(t => t.Kind == SyntaxKind.QuotedIdentifierToken);
+        var bracketed = tree.Root.DescendantTokens().First(t => t.Kind == SyntaxKind.BracketedIdentifierToken);
+        var str = tree.Root.DescendantTokens().First(t => t.Kind == SyntaxKind.StringLiteralToken);
+        var num = tree.Root.DescendantTokens().First(t => t.Kind == SyntaxKind.IntegerLiteralToken);
+
+        Assert.Equal("My 'Sales'", quoted.ValueText);
+        Assert.Equal("Gross [Margin]", bracketed.ValueText);
+        Assert.Equal("N/A", str.ValueText);
+        Assert.Equal("100", num.ValueText);
+
+        // WithTrivia and WithAdditionalDiagnostics keep ValueText intact for both decoded and non-decoded tokens.
+        var quotedWithSpace = quoted.WithLeadingTrivia(SyntaxTrivia.Whitespace(" "));
+        Assert.Equal("My 'Sales'", quotedWithSpace.ValueText);
+
+        var diag = new DaxDiagnostic("DAXP9996", DaxDiagnosticSeverity.Warning, "note", new TextSpan(0, 1));
+        var quotedDiag = (GreenToken)quoted.Green!.WithAdditionalDiagnostics(diag);
+        Assert.Equal("My 'Sales'", quotedDiag.ValueText);
+        Assert.NotNull(quotedDiag.Diagnostics);
+
+        var numDiag = (GreenToken)num.Green!.WithAdditionalDiagnostics(diag);
+        Assert.Equal("100", numDiag.ValueText);
+        Assert.NotNull(numDiag.Diagnostics);
+    }
+
+    [Fact]
+    public void Inline_four_and_five_slot_green_nodes_and_lists_roundtrip_cleanly()
+    {
+        const string query = """
+            DEFINE
+                VAR Factor = 2
+                MEASURE 'Sales'[Adj] = DIVIDE(SUM('Sales'[Amount]), Factor, 0)
+                    FORMAT_STRING = "#,0.00"
+            EVALUATE
+                ROW("Adj", [Adj])
+            ORDER BY [Adj] ASC
+            """;
+
+        var tree = DaxSyntaxTree.ParseQuery(query);
+        Assert.Empty(tree.GetDiagnostics());
+        Assert.Equal(query, tree.Root.ToFullString());
+
+        var root = tree.GetQueryRoot();
+        Assert.Equal(4, root.Green.SlotCount);
+        Assert.Equal(2, root.DefineSection!.Definitions.Count);
+        var measure = Assert.IsType<MeasureDefinitionSyntax>(root.DefineSection.Definitions[1]);
+        Assert.Equal(5, measure.Green.SlotCount);
+
+        var divide = root.GetFunctionCalls("DIVIDE").Single();
+        Assert.Equal(3, divide.ArgumentList.Arguments.Count);
+        Assert.Equal(5, divide.ArgumentList.Arguments.Green.SlotCount);
+    }
 }

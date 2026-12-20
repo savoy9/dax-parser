@@ -134,10 +134,14 @@ internal static class GreenFactory
     internal static GreenSyntaxNode Node(SyntaxKind kind, GreenNode? s0) => GreenSyntaxNode.Create(kind, s0);
     internal static GreenSyntaxNode Node(SyntaxKind kind, GreenNode? s0, GreenNode? s1) => GreenSyntaxNode.Create(kind, s0, s1);
     internal static GreenSyntaxNode Node(SyntaxKind kind, GreenNode? s0, GreenNode? s1, GreenNode? s2) => GreenSyntaxNode.Create(kind, s0, s1, s2);
+    internal static GreenSyntaxNode Node(SyntaxKind kind, GreenNode? s0, GreenNode? s1, GreenNode? s2, GreenNode? s3) => GreenSyntaxNode.Create(kind, s0, s1, s2, s3);
+    internal static GreenSyntaxNode Node(SyntaxKind kind, GreenNode? s0, GreenNode? s1, GreenNode? s2, GreenNode? s3, GreenNode? s4) => GreenSyntaxNode.Create(kind, s0, s1, s2, s3, s4);
     internal static GreenSyntaxNode Node(SyntaxKind kind, params GreenNode?[] slots) => GreenSyntaxNode.Create(kind, slots);
 
     internal static GreenSyntaxNode Node(SyntaxKind kind, IReadOnlyList<DaxDiagnostic>? diagnostics, GreenNode? s0) => GreenSyntaxNode.Create(kind, s0, diagnostics);
     internal static GreenSyntaxNode Node(SyntaxKind kind, IReadOnlyList<DaxDiagnostic>? diagnostics, GreenNode? s0, GreenNode? s1) => GreenSyntaxNode.Create(kind, s0, s1, diagnostics);
+    internal static GreenSyntaxNode Node(SyntaxKind kind, IReadOnlyList<DaxDiagnostic>? diagnostics, GreenNode? s0, GreenNode? s1, GreenNode? s2) => GreenSyntaxNode.Create(kind, s0, s1, s2, diagnostics);
+    internal static GreenSyntaxNode Node(SyntaxKind kind, IReadOnlyList<DaxDiagnostic>? diagnostics, GreenNode? s0, GreenNode? s1, GreenNode? s2, GreenNode? s3) => GreenSyntaxNode.Create(kind, s0, s1, s2, s3, diagnostics);
     internal static GreenSyntaxNode Node(SyntaxKind kind, IReadOnlyList<DaxDiagnostic>? diagnostics, params GreenNode?[] slots) => GreenSyntaxNode.Create(kind, slots, diagnostics);
 
     internal static GreenSyntaxNode MissingExpression(IReadOnlyList<DaxDiagnostic>? diagnostics = null)
@@ -375,6 +379,16 @@ internal static class GreenFactory
             if (onVisit is not null) { onVisit(); onVisit(); onVisit(); }
             return GreenSyntaxList.Create(scratch[start], scratch[start + 1], scratch[start + 2], onVisit);
         }
+        if (count == 4)
+        {
+            if (onVisit is not null) { onVisit(); onVisit(); onVisit(); onVisit(); }
+            return GreenSyntaxList.Create(scratch[start], scratch[start + 1], scratch[start + 2], scratch[start + 3], onVisit);
+        }
+        if (count == 5)
+        {
+            if (onVisit is not null) { onVisit(); onVisit(); onVisit(); onVisit(); onVisit(); }
+            return GreenSyntaxList.Create(scratch[start], scratch[start + 1], scratch[start + 2], scratch[start + 3], scratch[start + 4], onVisit);
+        }
         var slots = new GreenNode?[count];
         for (var i = 0; i < count; i++)
         {
@@ -424,6 +438,16 @@ internal static class GreenFactory
         {
             if (onVisit is not null) { onVisit(); onVisit(); onVisit(); }
             return GreenSyntaxList.Create(children[0], children[1], children[2], onVisit);
+        }
+        if (count == 4)
+        {
+            if (onVisit is not null) { onVisit(); onVisit(); onVisit(); onVisit(); }
+            return GreenSyntaxList.Create(children[0], children[1], children[2], children[3], onVisit);
+        }
+        if (count == 5)
+        {
+            if (onVisit is not null) { onVisit(); onVisit(); onVisit(); onVisit(); onVisit(); }
+            return GreenSyntaxList.Create(children[0], children[1], children[2], children[3], children[4], onVisit);
         }
         var slots = new GreenNode?[count];
         for (var i = 0; i < count; i++)
