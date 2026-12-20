@@ -184,23 +184,23 @@ internal sealed partial class Parser
 
         if (kind == SyntaxKind.QuotedIdentifierToken)
         {
-            var quoted = GreenFactory.Node(SyntaxKind.QuotedName, Eat());
+            var quoted = CachedNode(SyntaxKind.QuotedName, Eat());
             return allowQualified && CurrentKind == SyntaxKind.BracketedIdentifierToken
-                ? GreenFactory.Node(SyntaxKind.QualifiedName, quoted, GreenFactory.Node(SyntaxKind.BracketedName, Eat()))
+                ? CachedNode(SyntaxKind.QualifiedName, quoted, CachedNode(SyntaxKind.BracketedName, Eat()))
                 : quoted;
         }
 
         if (kind == SyntaxKind.BracketedIdentifierToken)
-            return GreenFactory.Node(SyntaxKind.BracketedName, Eat());
+            return CachedNode(SyntaxKind.BracketedName, Eat());
 
         if (kind == SyntaxKind.IdentifierToken || (kind == SyntaxKind.TotalKeyword && AllowsTotalTarget(definitionKind)))
         {
             if (definitionKind == SyntaxKind.FunctionDefinition)
                 return ParseName(out _, out _);
 
-            var ident = GreenFactory.Node(SyntaxKind.IdentifierName, Eat());
+            var ident = CachedNode(SyntaxKind.IdentifierName, Eat());
             return allowQualified && CurrentKind == SyntaxKind.BracketedIdentifierToken
-                ? GreenFactory.Node(SyntaxKind.QualifiedName, ident, GreenFactory.Node(SyntaxKind.BracketedName, Eat()))
+                ? CachedNode(SyntaxKind.QualifiedName, ident, CachedNode(SyntaxKind.BracketedName, Eat()))
                 : ident;
         }
 

@@ -281,4 +281,32 @@ public class CompactGreenTests
         Assert.Equal(3, divide.ArgumentList.Arguments.Count);
         Assert.Equal(5, divide.ArgumentList.Arguments.Green.SlotCount);
     }
+
+    [Fact]
+    public void Per_parse_green_node_cache_shares_subtrees_preserves_targeted_replacement_and_clears_between_parses()
+    {
+        const string source = "DIVIDE(SUM('Sales'[Amount]) - SUM('Sales'[Amount]), SUM('Sales'[Amount]), 0)";
+        var firstTree = Parse(source);
+        Assert.Empty(firstTree.GetDiagnostics());
+        Assert.Equal(source, firstTree.Root.ToFullString());
+
+        var sumCalls = firstTree.Root.GetFunctionCalls("SUM").ToArray();
+        Assert.Equal(3, sumCalls.Length);
+        // Calls 0 and 2 have identical trailing trivia? Call 0 has trailing space before '-'; calls 1 and 2 are both bare before ','.
+        Assert.Same(sumCalls[1].Green, sumCalls[2].Green);
+        Assert.NotEqual(sumCalls[1].Position, sumCalls[2].Position);
+        Assert.True(sumCalls[1].IsEquivalentTo(sumCalls[2]));
+
+        // Replacing ONLY the second shared call leaves the third shared call untouched.
+        var replacement = DaxSyntaxTree.ParseExpression("42").GetExpressionRoot().Expression;
+        var updated = firstTree.Root.ReplaceNode(sumCalls[1], replacement);
+        Assert.Equal("DIVIDE(SUM('Sales'[Amount]) - 42, SUM('Sales'[Amount]), 0)", updated.ToFullString());
+
+        // Separate parses clear GreenNodeCache so non-singleton subtrees are not retained across calls,
+        // while static built-in leaf singletons (SUM, 0) are reused cleanly.
+        var secondTree = Parse(source);
+        var secondSums = secondTree.Root.GetFunctionCalls("SUM").ToArray();
+        Assert.NotSame(sumCalls[1].Green, secondSums[1].Green);
+        Assert.Same(sumCalls[1].Name.Green, secondSums[1].Name.Green);
+    }
 }

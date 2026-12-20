@@ -48,6 +48,8 @@ internal sealed partial class Parser : IDisposable
     private List<GreenToken>? _pendingSkipped;
     private List<DaxDiagnostic>? _pendingSkippedDiagnostics;
     private List<GreenNode?>? _scratch;
+    private GreenNodeCache? _nodeCache;
+    private GreenNodeCache? _activeNodeCache;
 
     private Parser() { }
 
@@ -112,6 +114,7 @@ internal sealed partial class Parser : IDisposable
         _spans = lexed.Spans;
         _tokenCount = lexed.Count;
         _logicalEofIndex = lexed.HasTerminalRecovery && _tokenCount >= 2 ? _tokenCount - 2 : _tokenCount - 1;
+        _activeNodeCache = _onMaterialized is null && _tokenCount >= 6 ? (_nodeCache ??= new GreenNodeCache()) : null;
     }
 
     public void Dispose()
@@ -135,6 +138,8 @@ internal sealed partial class Parser : IDisposable
         _checkpointObserver = null;
         _materializationCheckpointObserver = null;
         _onMaterialized = null;
+        _activeNodeCache?.Clear();
+        _activeNodeCache = null;
 
         if (_scratch is not null)
         {
@@ -494,11 +499,50 @@ internal sealed partial class Parser : IDisposable
 
     private List<GreenNode?> Scratch => _scratch ??= new List<GreenNode?>(8);
 
+    private GreenSyntaxNode CachedNode(SyntaxKind kind, GreenNode? s0)
+        => GreenFactory.TryGetSingletonNode(kind, s0)
+            ?? (_activeNodeCache is not null ? _activeNodeCache.GetOrAdd(kind, s0) : GreenFactory.Node(kind, s0));
+
+    private GreenSyntaxNode CachedNode(SyntaxKind kind, GreenNode? s0, GreenNode? s1)
+        => _activeNodeCache is not null ? _activeNodeCache.GetOrAdd(kind, s0, s1) : GreenFactory.Node(kind, s0, s1);
+
+    private GreenSyntaxNode CachedNode(SyntaxKind kind, GreenNode? s0, GreenNode? s1, GreenNode? s2)
+        => _activeNodeCache is not null ? _activeNodeCache.GetOrAdd(kind, s0, s1, s2) : GreenFactory.Node(kind, s0, s1, s2);
+
+    private GreenSyntaxNode CachedArgumentList(GreenToken open, GreenSyntaxList list, GreenToken close)
+    {
+        if (ReferenceEquals(list, GreenSyntaxList.Empty))
+            return GreenFactory.ArgumentList(open, list, close);
+        return _activeNodeCache is not null
+            ? _activeNodeCache.GetOrAdd(SyntaxKind.ArgumentList, open, list, close)
+            : GreenFactory.ArgumentList(open, list, close);
+    }
+
+    private GreenSyntaxList CachedSingleList(GreenNode single)
+        => _activeNodeCache is not null ? _activeNodeCache.GetOrAddList(single) : GreenFactory.SingleList(single, _onMaterialized);
+
+    private GreenSyntaxList CachedSeparatedPair(GreenNode first, GreenToken separator, GreenNode second)
+        => _activeNodeCache is not null ? _activeNodeCache.GetOrAddList(first, separator, second) : GreenFactory.SeparatedPair(first, separator, second, _onMaterialized);
+
     private GreenSyntaxList FinishScratchList(int mark)
     {
         var scratch = _scratch!;
         var count = scratch.Count - mark;
-        var list = GreenFactory.ListFromSlice(scratch, mark, count, _onMaterialized);
+        GreenSyntaxList list;
+        if (_activeNodeCache is not null)
+        {
+            list = count switch
+            {
+                0 => GreenSyntaxList.Empty,
+                1 => _activeNodeCache.GetOrAddList(scratch[mark]),
+                3 => _activeNodeCache.GetOrAddList(scratch[mark], scratch[mark + 1], scratch[mark + 2]),
+                _ => GreenFactory.ListFromSlice(scratch, mark, count, null)
+            };
+        }
+        else
+        {
+            list = GreenFactory.ListFromSlice(scratch, mark, count, _onMaterialized);
+        }
         scratch.RemoveRange(mark, count);
         return list;
     }

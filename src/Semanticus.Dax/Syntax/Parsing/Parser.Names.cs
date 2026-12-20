@@ -31,7 +31,7 @@ internal sealed partial class Parser
             if (isDotted)
                 name = WithDiagnostic(name, DaxParserDiagnosticCodes.DottedNameCannotQualify, nameSpan);
 
-            return GreenFactory.Node(SyntaxKind.QualifiedName, name, GreenFactory.Node(SyntaxKind.BracketedName, Eat()));
+            return CachedNode(SyntaxKind.QualifiedName, name, CachedNode(SyntaxKind.BracketedName, Eat()));
         }
 
         if (CurrentKind == SyntaxKind.OpenParenToken)
@@ -39,7 +39,7 @@ internal sealed partial class Parser
             if (name.Kind is SyntaxKind.QuotedName or SyntaxKind.BracketedName)
                 name = WithDiagnostic(name, DaxParserDiagnosticCodes.NotCallable, nameSpan);
 
-            return GreenFactory.Node(SyntaxKind.CallExpression, name, ParseArgumentList());
+            return CachedNode(SyntaxKind.CallExpression, name, ParseArgumentList());
         }
 
         if (isDotted)
@@ -59,18 +59,18 @@ internal sealed partial class Parser
             {
                 var token = Eat();
                 span = TextSpan.FromBounds(start, _lastAcceptedEnd);
-                return GreenFactory.Node(SyntaxKind.QuotedName, token);
+                return CachedNode(SyntaxKind.QuotedName, token);
             }
 
             case SyntaxKind.BracketedIdentifierToken:
             {
                 var token = Eat();
                 span = TextSpan.FromBounds(start, _lastAcceptedEnd);
-                return GreenFactory.Node(SyntaxKind.BracketedName, token);
+                return CachedNode(SyntaxKind.BracketedName, token);
             }
         }
 
-        var first = GreenFactory.Node(SyntaxKind.IdentifierName, CurrentKind == SyntaxKind.DotToken
+        var first = CachedNode(SyntaxKind.IdentifierName, CurrentKind == SyntaxKind.DotToken
             ? InsertMissingToken(SyntaxKind.IdentifierToken, DaxParserDiagnosticCodes.EmptyDottedSegment)
             : Eat());
 

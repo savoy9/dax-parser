@@ -113,6 +113,61 @@ internal static class GreenFactory
     private static readonly GreenToken ZeroSpace = GreenToken.Create(SyntaxKind.IntegerLiteralToken, "0", "0", trailingTrivia: SpaceTriviaArray);
     private static readonly GreenToken OneSpace = GreenToken.Create(SyntaxKind.IntegerLiteralToken, "1", "1", trailingTrivia: SpaceTriviaArray);
 
+    // Top bare DAX built-in function/identifier token singletons
+    private static readonly GreenToken BareSum = GreenToken.Create(SyntaxKind.IdentifierToken, "SUM", "SUM");
+    private static readonly GreenToken BareCalculate = GreenToken.Create(SyntaxKind.IdentifierToken, "CALCULATE", "CALCULATE");
+    private static readonly GreenToken BareDivide = GreenToken.Create(SyntaxKind.IdentifierToken, "DIVIDE", "DIVIDE");
+    private static readonly GreenToken BareAll = GreenToken.Create(SyntaxKind.IdentifierToken, "ALL", "ALL");
+    private static readonly GreenToken BareIf = GreenToken.Create(SyntaxKind.IdentifierToken, "IF", "IF");
+    private static readonly GreenToken BareTrue = GreenToken.Create(SyntaxKind.IdentifierToken, "TRUE", "TRUE");
+    private static readonly GreenToken BareFalse = GreenToken.Create(SyntaxKind.IdentifierToken, "FALSE", "FALSE");
+    private static readonly GreenToken BareBlank = GreenToken.Create(SyntaxKind.IdentifierToken, "BLANK", "BLANK");
+    private static readonly GreenToken BareSwitch = GreenToken.Create(SyntaxKind.IdentifierToken, "SWITCH", "SWITCH");
+    private static readonly GreenToken BareFilter = GreenToken.Create(SyntaxKind.IdentifierToken, "FILTER", "FILTER");
+    private static readonly GreenToken BareValues = GreenToken.Create(SyntaxKind.IdentifierToken, "VALUES", "VALUES");
+    private static readonly GreenToken BareCountRows = GreenToken.Create(SyntaxKind.IdentifierToken, "COUNTROWS", "COUNTROWS");
+    private static readonly GreenToken BareMin = GreenToken.Create(SyntaxKind.IdentifierToken, "MIN", "MIN");
+    private static readonly GreenToken BareMax = GreenToken.Create(SyntaxKind.IdentifierToken, "MAX", "MAX");
+    private static readonly GreenToken BareRow = GreenToken.Create(SyntaxKind.IdentifierToken, "ROW", "ROW");
+    private static readonly GreenToken BareAddColumns = GreenToken.Create(SyntaxKind.IdentifierToken, "ADDCOLUMNS", "ADDCOLUMNS");
+    private static readonly GreenToken BareSummarize = GreenToken.Create(SyntaxKind.IdentifierToken, "SUMMARIZE", "SUMMARIZE");
+    private static readonly GreenToken BareSummarizeColumns = GreenToken.Create(SyntaxKind.IdentifierToken, "SUMMARIZECOLUMNS", "SUMMARIZECOLUMNS");
+    private static readonly GreenToken BareCalculateTable = GreenToken.Create(SyntaxKind.IdentifierToken, "CALCULATETABLE", "CALCULATETABLE");
+    private static readonly GreenToken BareSamePeriodLastYear = GreenToken.Create(SyntaxKind.IdentifierToken, "SAMEPERIODLASTYEAR", "SAMEPERIODLASTYEAR");
+    private static readonly GreenToken BareAsc = GreenToken.Create(SyntaxKind.IdentifierToken, "ASC", "ASC");
+    private static readonly GreenToken AscLf = GreenToken.Create(SyntaxKind.IdentifierToken, "ASC", "ASC", trailingTrivia: LfTriviaArray);
+    private static readonly GreenToken BareDesc = GreenToken.Create(SyntaxKind.IdentifierToken, "DESC", "DESC");
+    private static readonly GreenToken DescLf = GreenToken.Create(SyntaxKind.IdentifierToken, "DESC", "DESC", trailingTrivia: LfTriviaArray);
+    private static readonly GreenToken BareVal = GreenToken.Create(SyntaxKind.IdentifierToken, "VAL", "VAL");
+    private static readonly GreenToken DecimalSpace = GreenToken.Create(SyntaxKind.IdentifierToken, "DECIMAL", "DECIMAL", trailingTrivia: SpaceTriviaArray);
+    private static readonly GreenToken DoubleSpace = GreenToken.Create(SyntaxKind.IdentifierToken, "DOUBLE", "DOUBLE", trailingTrivia: SpaceTriviaArray);
+
+    // Prebuilt leaf IdentifierName and LiteralExpression singletons
+    private static readonly GreenSyntaxNode IdSum = GreenSyntaxNode.Create(SyntaxKind.IdentifierName, BareSum);
+    private static readonly GreenSyntaxNode IdCalculate = GreenSyntaxNode.Create(SyntaxKind.IdentifierName, BareCalculate);
+    private static readonly GreenSyntaxNode IdDivide = GreenSyntaxNode.Create(SyntaxKind.IdentifierName, BareDivide);
+    private static readonly GreenSyntaxNode IdAll = GreenSyntaxNode.Create(SyntaxKind.IdentifierName, BareAll);
+    private static readonly GreenSyntaxNode IdIf = GreenSyntaxNode.Create(SyntaxKind.IdentifierName, BareIf);
+    private static readonly GreenSyntaxNode IdTrue = GreenSyntaxNode.Create(SyntaxKind.IdentifierName, BareTrue);
+    private static readonly GreenSyntaxNode IdFalse = GreenSyntaxNode.Create(SyntaxKind.IdentifierName, BareFalse);
+    private static readonly GreenSyntaxNode IdBlank = GreenSyntaxNode.Create(SyntaxKind.IdentifierName, BareBlank);
+    private static readonly GreenSyntaxNode IdSwitch = GreenSyntaxNode.Create(SyntaxKind.IdentifierName, BareSwitch);
+    private static readonly GreenSyntaxNode IdFilter = GreenSyntaxNode.Create(SyntaxKind.IdentifierName, BareFilter);
+    private static readonly GreenSyntaxNode IdValues = GreenSyntaxNode.Create(SyntaxKind.IdentifierName, BareValues);
+    private static readonly GreenSyntaxNode IdCountRows = GreenSyntaxNode.Create(SyntaxKind.IdentifierName, BareCountRows);
+    private static readonly GreenSyntaxNode IdMin = GreenSyntaxNode.Create(SyntaxKind.IdentifierName, BareMin);
+    private static readonly GreenSyntaxNode IdMax = GreenSyntaxNode.Create(SyntaxKind.IdentifierName, BareMax);
+    private static readonly GreenSyntaxNode IdRow = GreenSyntaxNode.Create(SyntaxKind.IdentifierName, BareRow);
+    private static readonly GreenSyntaxNode IdAddColumns = GreenSyntaxNode.Create(SyntaxKind.IdentifierName, BareAddColumns);
+    private static readonly GreenSyntaxNode IdSummarize = GreenSyntaxNode.Create(SyntaxKind.IdentifierName, BareSummarize);
+    private static readonly GreenSyntaxNode IdSummarizeColumns = GreenSyntaxNode.Create(SyntaxKind.IdentifierName, BareSummarizeColumns);
+    private static readonly GreenSyntaxNode IdCalculateTable = GreenSyntaxNode.Create(SyntaxKind.IdentifierName, BareCalculateTable);
+    private static readonly GreenSyntaxNode IdSamePeriodLastYear = GreenSyntaxNode.Create(SyntaxKind.IdentifierName, BareSamePeriodLastYear);
+    private static readonly GreenSyntaxNode LitZero = GreenSyntaxNode.Create(SyntaxKind.LiteralExpression, BareZero);
+    private static readonly GreenSyntaxNode LitOne = GreenSyntaxNode.Create(SyntaxKind.LiteralExpression, BareOne);
+    private static readonly GreenSyntaxNode LitZeroSpace = GreenSyntaxNode.Create(SyntaxKind.LiteralExpression, ZeroSpace);
+    private static readonly GreenSyntaxNode LitOneSpace = GreenSyntaxNode.Create(SyntaxKind.LiteralExpression, OneSpace);
+
     private static readonly GreenSyntaxNode EmptyArgList = GreenSyntaxNode.Create(SyntaxKind.ArgumentList, BareOpenParen, GreenSyntaxList.Empty, BareCloseParen);
     private static readonly GreenSyntaxNode EmptyArgListSpace = GreenSyntaxNode.Create(SyntaxKind.ArgumentList, BareOpenParen, GreenSyntaxList.Empty, CloseParenSpace);
     private static readonly GreenSyntaxNode EmptyArgListLf = GreenSyntaxNode.Create(SyntaxKind.ArgumentList, BareOpenParen, GreenSyntaxList.Empty, CloseParenLf);
@@ -131,7 +186,44 @@ internal static class GreenFactory
          : ReferenceEquals(trivia, CrTrivia) ? CrTriviaArray
          : [trivia];
 
-    internal static GreenSyntaxNode Node(SyntaxKind kind, GreenNode? s0) => GreenSyntaxNode.Create(kind, s0);
+    internal static GreenSyntaxNode? TryGetSingletonNode(SyntaxKind kind, GreenNode? s0)
+    {
+        if (kind == SyntaxKind.IdentifierName)
+        {
+            if (ReferenceEquals(s0, BareSum)) return IdSum;
+            if (ReferenceEquals(s0, BareCalculate)) return IdCalculate;
+            if (ReferenceEquals(s0, BareDivide)) return IdDivide;
+            if (ReferenceEquals(s0, BareAll)) return IdAll;
+            if (ReferenceEquals(s0, BareIf)) return IdIf;
+            if (ReferenceEquals(s0, BareTrue)) return IdTrue;
+            if (ReferenceEquals(s0, BareFalse)) return IdFalse;
+            if (ReferenceEquals(s0, BareBlank)) return IdBlank;
+            if (ReferenceEquals(s0, BareSwitch)) return IdSwitch;
+            if (ReferenceEquals(s0, BareFilter)) return IdFilter;
+            if (ReferenceEquals(s0, BareValues)) return IdValues;
+            if (ReferenceEquals(s0, BareCountRows)) return IdCountRows;
+            if (ReferenceEquals(s0, BareMin)) return IdMin;
+            if (ReferenceEquals(s0, BareMax)) return IdMax;
+            if (ReferenceEquals(s0, BareRow)) return IdRow;
+            if (ReferenceEquals(s0, BareAddColumns)) return IdAddColumns;
+            if (ReferenceEquals(s0, BareSummarize)) return IdSummarize;
+            if (ReferenceEquals(s0, BareSummarizeColumns)) return IdSummarizeColumns;
+            if (ReferenceEquals(s0, BareCalculateTable)) return IdCalculateTable;
+            if (ReferenceEquals(s0, BareSamePeriodLastYear)) return IdSamePeriodLastYear;
+            return null;
+        }
+        if (kind == SyntaxKind.LiteralExpression)
+        {
+            if (ReferenceEquals(s0, BareZero)) return LitZero;
+            if (ReferenceEquals(s0, BareOne)) return LitOne;
+            if (ReferenceEquals(s0, ZeroSpace)) return LitZeroSpace;
+            if (ReferenceEquals(s0, OneSpace)) return LitOneSpace;
+        }
+        return null;
+    }
+
+    internal static GreenSyntaxNode Node(SyntaxKind kind, GreenNode? s0)
+        => TryGetSingletonNode(kind, s0) ?? GreenSyntaxNode.Create(kind, s0);
     internal static GreenSyntaxNode Node(SyntaxKind kind, GreenNode? s0, GreenNode? s1) => GreenSyntaxNode.Create(kind, s0, s1);
     internal static GreenSyntaxNode Node(SyntaxKind kind, GreenNode? s0, GreenNode? s1, GreenNode? s2) => GreenSyntaxNode.Create(kind, s0, s1, s2);
     internal static GreenSyntaxNode Node(SyntaxKind kind, GreenNode? s0, GreenNode? s1, GreenNode? s2, GreenNode? s3) => GreenSyntaxNode.Create(kind, s0, s1, s2, s3);
@@ -217,12 +309,39 @@ internal static class GreenFactory
                         case SyntaxKind.EqualsToken: return BareEquals;
                         case SyntaxKind.IntegerLiteralToken when ReferenceEquals(text, "0"): return BareZero;
                         case SyntaxKind.IntegerLiteralToken when ReferenceEquals(text, "1"): return BareOne;
+                        case SyntaxKind.IdentifierToken:
+                            if (ReferenceEquals(text, "SUM")) return BareSum;
+                            if (ReferenceEquals(text, "CALCULATE")) return BareCalculate;
+                            if (ReferenceEquals(text, "DIVIDE")) return BareDivide;
+                            if (ReferenceEquals(text, "ALL")) return BareAll;
+                            if (ReferenceEquals(text, "IF")) return BareIf;
+                            if (ReferenceEquals(text, "TRUE")) return BareTrue;
+                            if (ReferenceEquals(text, "FALSE")) return BareFalse;
+                            if (ReferenceEquals(text, "BLANK")) return BareBlank;
+                            if (ReferenceEquals(text, "SWITCH")) return BareSwitch;
+                            if (ReferenceEquals(text, "FILTER")) return BareFilter;
+                            if (ReferenceEquals(text, "VALUES")) return BareValues;
+                            if (ReferenceEquals(text, "COUNTROWS")) return BareCountRows;
+                            if (ReferenceEquals(text, "MIN")) return BareMin;
+                            if (ReferenceEquals(text, "MAX")) return BareMax;
+                            if (ReferenceEquals(text, "ROW")) return BareRow;
+                            if (ReferenceEquals(text, "ADDCOLUMNS")) return BareAddColumns;
+                            if (ReferenceEquals(text, "SUMMARIZE")) return BareSummarize;
+                            if (ReferenceEquals(text, "SUMMARIZECOLUMNS")) return BareSummarizeColumns;
+                            if (ReferenceEquals(text, "CALCULATETABLE")) return BareCalculateTable;
+                            if (ReferenceEquals(text, "SAMEPERIODLASTYEAR")) return BareSamePeriodLastYear;
+                            if (ReferenceEquals(text, "ASC")) return BareAsc;
+                            if (ReferenceEquals(text, "DESC")) return BareDesc;
+                            if (ReferenceEquals(text, "VAL")) return BareVal;
+                            break;
                     }
                 }
                 else if (ReferenceEquals(trailingTrivia, SpaceTriviaArray))
                 {
                     switch (kind)
                     {
+                        case SyntaxKind.IdentifierToken when ReferenceEquals(text, "DECIMAL"): return DecimalSpace;
+                        case SyntaxKind.IdentifierToken when ReferenceEquals(text, "DOUBLE"): return DoubleSpace;
                         case SyntaxKind.CommaToken: return CommaSpace;
                         case SyntaxKind.CloseParenToken: return CloseParenSpace;
                         case SyntaxKind.OpenBraceToken: return OpenBraceSpace;
@@ -278,6 +397,8 @@ internal static class GreenFactory
                         case SyntaxKind.DefineKeyword when ReferenceEquals(text, "DEFINE"): return DefineLf;
                         case SyntaxKind.EvaluateKeyword when ReferenceEquals(text, "EVALUATE"): return EvaluateLf;
                         case SyntaxKind.ShapeKeyword when ReferenceEquals(text, "SHAPE"): return ShapeLf;
+                        case SyntaxKind.IdentifierToken when ReferenceEquals(text, "ASC"): return AscLf;
+                        case SyntaxKind.IdentifierToken when ReferenceEquals(text, "DESC"): return DescLf;
                     }
                 }
                 else if (ReferenceEquals(trailingTrivia, CrLfTriviaArray))
