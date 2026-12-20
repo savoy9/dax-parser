@@ -9,6 +9,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsAotCompatible>true</IsAotCompatible>
     <NoWarn>$(NoWarn);CS1591</NoWarn>
     <RootNamespace>Semanticus.Dax</RootNamespace>
     <AssemblyName>Semanticus.Dax</AssemblyName>

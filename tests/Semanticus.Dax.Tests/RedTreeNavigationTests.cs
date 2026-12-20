@@ -120,4 +120,77 @@ public sealed class RedTreeNavigationTests
         // Out-of-bounds span throws ArgumentOutOfRangeException.
         Assert.Throws<ArgumentOutOfRangeException>(() => sumCall.FindNode(new TextSpan(0, 3)));
     }
+
+    [Fact]
+    public void Red_node_identity_is_cached_across_properties_lists_and_walks()
+    {
+        const string source = "CALCULATE(SUM('Sales'[Amount]), 'Date'[Year] = 2026)";
+        var tree = DaxSyntaxTree.ParseExpression(source);
+        var root = tree.GetExpressionRoot();
+        var calc = (CallExpressionSyntax)root.Expression;
+
+        // Direct slot identity across property, ChildNodes, ChildNodesAndTokens, and DescendantNodes.
+        Assert.Same(calc, root.ChildNodes().Single());
+        Assert.Same(calc, root.ChildNodesAndTokens().First(c => c.IsNode).AsNode());
+        Assert.Same(calc, root.DescendantNodes().First());
+
+        // Multi-element SeparatedSyntaxList caching identity.
+        var arg0 = calc.ArgumentList.Arguments[0];
+        var arg1 = calc.ArgumentList.Arguments[1];
+        Assert.Same(arg0, calc.ArgumentList.Arguments[0]);
+        Assert.Same(arg1, calc.ArgumentList.Arguments[1]);
+        Assert.Same(arg0, calc.ArgumentList.ChildNodes().First());
+        Assert.Same(arg1, calc.ArgumentList.ChildNodes().Last());
+
+        // Single-element SeparatedSyntaxList caching identity (SUM('Sales'[Amount])).
+        var sumCall = (CallExpressionSyntax)((ArgumentSyntax)arg0).Expression;
+        var singleArg = sumCall.ArgumentList.Arguments[0];
+        Assert.Same(singleArg, sumCall.ArgumentList.Arguments[0]);
+        Assert.Same(singleArg, sumCall.ArgumentList.ChildNodes().Single());
+    }
+
+    [Fact]
+    public void DaxSourceText_WithEdits_applies_lossless_span_patches_preserving_trivia()
+    {
+        const string source = """
+            // Keep leading comment
+            CALCULATE( /* inline */ SUM('Sales'[Amount]), 'Date'[Year] = 2026 )
+            """;
+        var tree = DaxSyntaxTree.ParseExpression(source);
+
+        // Collect in reverse order intentionally to verify unsorted-input handling.
+        var edits = new List<DaxTextEdit>();
+        foreach (var node in tree.Root.DescendantNodes())
+        {
+            if (node is QuotedNameSyntax q && q.Identifier.Text == "'Sales'")
+                edits.Add(DaxTextEdit.Replace(q.Identifier, "'FactSales'"));
+            else if (node is CallExpressionSyntax call && call.Name is IdentifierNameSyntax id && id.Identifier.Text == "SUM")
+                edits.Add(DaxTextEdit.Replace(id.Identifier, "TOTALSUM"));
+        }
+        edits.Reverse();
+
+        var updated = tree.Text.WithEdits(edits);
+        Assert.Contains("// Keep leading comment", updated.Text);
+        Assert.Contains("/* inline */ TOTALSUM('FactSales'[Amount])", updated.Text);
+
+        // Empty edits return the same DaxSourceText instance without allocation.
+        Assert.Same(tree.Text, tree.Text.WithEdits(ReadOnlySpan<DaxTextEdit>.Empty));
+
+        // Insert and delete work cleanly.
+        var inserted = DaxSourceText.From("a + b").ApplyEdits([
+            DaxTextEdit.Insert(0, "("),
+            DaxTextEdit.Delete(new TextSpan(1, 3)),
+            DaxTextEdit.Insert(5, ")")
+        ]);
+        Assert.Equal("(ab)", inserted);
+
+        // Overlapping and out-of-bounds edits throw.
+        Assert.Throws<ArgumentException>(() => tree.Text.ApplyEdits([
+            DaxTextEdit.Replace(new TextSpan(0, 5), "x"),
+            DaxTextEdit.Replace(new TextSpan(4, 2), "y")
+        ]));
+        Assert.Throws<ArgumentOutOfRangeException>(() => tree.Text.ApplyEdits([
+            DaxTextEdit.Replace(new TextSpan(source.Length - 1, 5), "x")
+        ]));
+    }
 }

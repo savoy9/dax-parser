@@ -1,3 +1,5 @@
+using System.Buffers;
+using System.Runtime.InteropServices;
 using Semanticus.Dax.Lexing;
 
 namespace Semanticus.Dax.Text;
@@ -91,6 +93,153 @@ public sealed class DaxSourceText
 
     /// <summary>Exact source slice for a span.</summary>
     public string ToString(TextSpan span) => _text.Substring(span.Start, span.Length);
+
+    /// <summary>
+    /// Applies a set of non-overlapping lossless <see cref="DaxTextEdit"/> replacements to this
+    /// source text and returns the resulting string without cloning syntax trees.
+    /// Edits already in ascending <see cref="TextSpan.Start"/> order avoid sorting allocations.
+    /// </summary>
+    public string ApplyEdits(ReadOnlySpan<DaxTextEdit> edits)
+    {
+        if (edits.IsEmpty) return _text;
+
+        var isSorted = true;
+        for (var i = 1; i < edits.Length; i++)
+        {
+            if (edits[i].Span.Start < edits[i - 1].Span.Start)
+            {
+                isSorted = false;
+                break;
+            }
+        }
+
+        if (isSorted)
+            return ApplySortedEdits(edits);
+
+        var sorted = ArrayPool<DaxTextEdit>.Shared.Rent(edits.Length);
+        try
+        {
+            var span = sorted.AsSpan(0, edits.Length);
+            edits.CopyTo(span);
+            span.Sort(static (a, b) => a.Span.Start.CompareTo(b.Span.Start));
+            return ApplySortedEdits(span);
+        }
+        finally
+        {
+            ArrayPool<DaxTextEdit>.Shared.Return(sorted, clearArray: true);
+        }
+    }
+
+    /// <summary>
+    /// Applies a list of non-overlapping lossless <see cref="DaxTextEdit"/> replacements and
+    /// returns the resulting string.
+    /// </summary>
+    public string ApplyEdits(IReadOnlyList<DaxTextEdit> edits)
+    {
+        ArgumentNullException.ThrowIfNull(edits);
+        if (edits.Count == 0) return _text;
+        if (edits is List<DaxTextEdit> list)
+            return ApplyEdits(CollectionsMarshal.AsSpan(list));
+        if (edits is DaxTextEdit[] array)
+            return ApplyEdits(array.AsSpan());
+
+        var rented = ArrayPool<DaxTextEdit>.Shared.Rent(edits.Count);
+        try
+        {
+            for (var i = 0; i < edits.Count; i++) rented[i] = edits[i];
+            return ApplyEdits(rented.AsSpan(0, edits.Count));
+        }
+        finally
+        {
+            ArrayPool<DaxTextEdit>.Shared.Return(rented, clearArray: true);
+        }
+    }
+
+    /// <summary>
+    /// Applies a set of non-overlapping lossless <see cref="DaxTextEdit"/> replacements and
+    /// returns a new <see cref="DaxSourceText"/> (or this instance when <paramref name="edits"/> is empty).
+    /// </summary>
+    public DaxSourceText WithEdits(ReadOnlySpan<DaxTextEdit> edits)
+        => edits.IsEmpty ? this : new DaxSourceText(ApplyEdits(edits), Path);
+
+    /// <summary>
+    /// Applies a list of non-overlapping lossless <see cref="DaxTextEdit"/> replacements and
+    /// returns a new <see cref="DaxSourceText"/> (or this instance when <paramref name="edits"/> is empty).
+    /// </summary>
+    public DaxSourceText WithEdits(IReadOnlyList<DaxTextEdit> edits)
+    {
+        ArgumentNullException.ThrowIfNull(edits);
+        return edits.Count == 0 ? this : new DaxSourceText(ApplyEdits(edits), Path);
+    }
+
+    private string ApplySortedEdits(ReadOnlySpan<DaxTextEdit> edits)
+    {
+        var source = _text.AsSpan();
+        var totalLength = source.Length;
+        var lastEnd = 0;
+
+        for (var i = 0; i < edits.Length; i++)
+        {
+            var span = edits[i].Span;
+            if (span.Start < lastEnd)
+                throw new ArgumentException($"Overlapping edits at offset {span.Start} (previous edit ended at {lastEnd}).", nameof(edits));
+            if (span.End > source.Length)
+                throw new ArgumentOutOfRangeException(nameof(edits), $"Edit span {span} exceeds source length {source.Length}.");
+
+            totalLength += (edits[i].NewText?.Length ?? 0) - span.Length;
+            lastEnd = span.End;
+        }
+
+        if (totalLength == 0) return string.Empty;
+
+        const int StackLimit = 512;
+        if (totalLength <= StackLimit)
+        {
+            Span<char> stackBuf = stackalloc char[totalLength];
+            WriteEditedText(source, edits, stackBuf);
+            return new string(stackBuf);
+        }
+
+        var rented = ArrayPool<char>.Shared.Rent(totalLength);
+        try
+        {
+            var dest = rented.AsSpan(0, totalLength);
+            WriteEditedText(source, edits, dest);
+            return new string(dest);
+        }
+        finally
+        {
+            ArrayPool<char>.Shared.Return(rented);
+        }
+    }
+
+    private static void WriteEditedText(ReadOnlySpan<char> source, ReadOnlySpan<DaxTextEdit> edits, Span<char> destination)
+    {
+        var srcPos = 0;
+        var dstPos = 0;
+        for (var i = 0; i < edits.Length; i++)
+        {
+            var edit = edits[i];
+            var unchangedLen = edit.Span.Start - srcPos;
+            if (unchangedLen > 0)
+            {
+                source.Slice(srcPos, unchangedLen).CopyTo(destination.Slice(dstPos));
+                dstPos += unchangedLen;
+            }
+
+            if (!string.IsNullOrEmpty(edit.NewText))
+            {
+                edit.NewText.AsSpan().CopyTo(destination.Slice(dstPos));
+                dstPos += edit.NewText.Length;
+            }
+
+            srcPos = edit.Span.End;
+        }
+
+        var tailLen = source.Length - srcPos;
+        if (tailLen > 0)
+            source.Slice(srcPos, tailLen).CopyTo(destination.Slice(dstPos));
+    }
 
     public override string ToString() => _text;
 

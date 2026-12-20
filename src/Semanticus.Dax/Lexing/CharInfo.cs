@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Semanticus.Dax.Lexing;
 
 /// <summary>
@@ -15,23 +17,33 @@ internal static class CharInfo
     public const char Apostrophe = (char)0x0027; // '
 
     // ASCII digit only - numeric recognition never uses culture (spec section 9.5).
-    public static bool IsDigit(char c) => c >= '0' && c <= '9';
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static bool IsDigit(char c) => (uint)(c - '0') <= 9;
 
     // Bare-name policy is deliberately ASCII (spec section 3.1): [A-Za-z_][A-Za-z0-9_]*.
-    public static bool IsIdentifierStart(char c) => c == '_' || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
-    public static bool IsIdentifierPart(char c) => IsIdentifierStart(c) || IsDigit(c);
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static bool IsIdentifierStart(char c)
+        => (uint)((c | 0x20) - 'a') <= ('z' - 'a') || c == '_';
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static bool IsIdentifierPart(char c)
+        => (uint)((c | 0x20) - 'a') <= ('z' - 'a') || (uint)(c - '0') <= 9 || c == '_';
 
     // Explicit horizontal-whitespace table (spec section 6.1). U+2000..U+200A is contiguous; the rest are
     // listed individually. Notably NOT here: U+200B ZERO WIDTH SPACE and U+2060 WORD JOINER (both BadToken),
     // and U+FEFF (BOM only at position 0, otherwise BadToken).
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool IsHorizontalWhitespace(char c)
     {
+        if (c == ' ') return true;
+        if ((uint)(c - 0x21) < (0xA0 - 0x21)) return false;
+        return c == '\t' || c == '\v' || c == '\f' || (c >= 0xA0 && IsNonAsciiHorizontalWhitespace(c));
+    }
+
+    private static bool IsNonAsciiHorizontalWhitespace(char c)
+    {
         int u = c;
-        return u == 0x0009 // CHARACTER TABULATION
-            || u == 0x000B // LINE TABULATION
-            || u == 0x000C // FORM FEED
-            || u == 0x0020 // SPACE
-            || u == 0x00A0 // NO-BREAK SPACE
+        return u == 0x00A0 // NO-BREAK SPACE
             || u == 0x1680 // OGHAM SPACE MARK
             || u == 0x180E // MONGOLIAN VOWEL SEPARATOR (legacy vendored compatibility)
             || (u >= 0x2000 && u <= 0x200A) // EN QUAD .. HAIR SPACE
@@ -42,12 +54,17 @@ internal static class CharInfo
 
     // Logical line-ending starters (spec section 6.2): CR, LF, NEL, LS, PS. CRLF is handled as one width-2
     // unit by the scanner; this predicate only reports that a line ending begins here.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool IsLineEndingStart(char c)
     {
+        if ((uint)(c - 0x0E) < (0x85 - 0x0E)) return false;
+        return c == Lf || c == Cr || (c >= 0x85 && IsNonAsciiLineEndingStart(c));
+    }
+
+    private static bool IsNonAsciiLineEndingStart(char c)
+    {
         int u = c;
-        return u == 0x000D  // CR
-            || u == 0x000A  // LF
-            || u == 0x0085  // NEL
+        return u == 0x0085  // NEL
             || u == 0x2028  // LINE SEPARATOR
             || u == 0x2029; // PARAGRAPH SEPARATOR
     }

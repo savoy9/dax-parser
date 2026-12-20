@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Semanticus.Dax.Syntax.Green;
 using Semanticus.Dax.Text;
 
@@ -11,7 +12,8 @@ public abstract class SyntaxNode
 {
     internal readonly GreenSyntaxNode Green;
     private readonly DaxSyntaxTree _tree;
-    private SyntaxNode?[]? _materializedNodes;
+    // Stores SyntaxNode for direct node slots and SyntaxNode?[] for list slots.
+    private object?[]? _materializedNodes;
 
     // Test seam: counts work pulled from the lazy token walk without changing the public surface.
     internal static readonly AsyncLocal<Action<SyntaxNodeOrToken>?> DescendantTokenVisitObserver = new();
@@ -186,33 +188,65 @@ public abstract class SyntaxNode
 
     public IEnumerable<SyntaxNode> ChildNodes()
     {
-        foreach (var child in ChildNodesAndTokens())
-            if (child.AsNode() is { } node)
-                yield return node;
-    }
-
-    public IEnumerable<SyntaxNodeOrToken> ChildNodesAndTokens()
-    {
         var position = Position;
-        for (var i = 0; i < Green.SlotCount; i++)
+        var slotCount = Green.SlotCount;
+        for (var i = 0; i < slotCount; i++)
         {
             var slot = Green.GetSlot(i);
             if (slot is null) continue;
 
             if (slot.IsList)
             {
+                var list = (GreenSyntaxList)slot;
                 var elementPosition = position;
-                for (var j = 0; j < slot.SlotCount; j++)
+                var listCount = list.SlotCount;
+                for (var j = 0; j < listCount; j++)
                 {
-                    var element = slot.GetSlot(j);
+                    var element = list.GetSlot(j);
                     if (element is null) continue;
-                    yield return Wrap(element, elementPosition);
+                    if (!element.IsToken)
+                        yield return GetListElement(i, list, j, elementPosition);
+                    elementPosition += element.FullWidth;
+                }
+            }
+            else if (!slot.IsToken)
+            {
+                yield return GetNodeAt(i, position);
+            }
+
+            position += slot.FullWidth;
+        }
+    }
+
+    public IEnumerable<SyntaxNodeOrToken> ChildNodesAndTokens()
+    {
+        var position = Position;
+        var slotCount = Green.SlotCount;
+        for (var i = 0; i < slotCount; i++)
+        {
+            var slot = Green.GetSlot(i);
+            if (slot is null) continue;
+
+            if (slot.IsList)
+            {
+                var list = (GreenSyntaxList)slot;
+                var elementPosition = position;
+                var listCount = list.SlotCount;
+                for (var j = 0; j < listCount; j++)
+                {
+                    var element = list.GetSlot(j);
+                    if (element is null) continue;
+                    yield return element is GreenToken token
+                        ? new SyntaxNodeOrToken(new SyntaxToken(token, this, elementPosition, _tree))
+                        : new SyntaxNodeOrToken(GetListElement(i, list, j, elementPosition));
                     elementPosition += element.FullWidth;
                 }
             }
             else
             {
-                yield return Wrap(slot, position);
+                yield return slot is GreenToken token
+                    ? new SyntaxNodeOrToken(new SyntaxToken(token, this, position, _tree))
+                    : new SyntaxNodeOrToken(GetNodeAt(i, position));
             }
 
             position += slot.FullWidth;
@@ -224,7 +258,119 @@ public abstract class SyntaxNode
     /// </summary>
     public IEnumerable<SyntaxNode> DescendantNodes(Func<SyntaxNode, bool>? descendIntoChildren = null, bool descendIntoTrivia = false)
     {
-        foreach (var item in DescendantNodesAndTokensCore(descendIntoChildren, descendIntoTrivia, yieldTokens: false))
+        if (!descendIntoTrivia)
+            return DescendantNodesFast(descendIntoChildren);
+
+        return DescendantNodesWithTrivia(descendIntoChildren);
+    }
+
+    private IEnumerable<SyntaxNode> DescendantNodesFast(Func<SyntaxNode, bool>? descendIntoChildren)
+    {
+        if (descendIntoChildren is not null && !descendIntoChildren(this))
+            yield break;
+
+        var stack = new NodeWalkFrame[16];
+        stack[0] = new NodeWalkFrame(this, 0, -1, Position, 0);
+        var top = 1;
+
+        while (top > 0)
+        {
+            var frame = stack[top - 1];
+            var green = frame.Node.Green;
+
+            if (frame.ListIndex >= 0)
+            {
+                var list = (GreenSyntaxList)green.GetSlot(frame.SlotIndex)!;
+                var listCount = list.SlotCount;
+                SyntaxNode? nextChild = null;
+                var nextPos = 0;
+
+                while (frame.ListIndex < listCount)
+                {
+                    var elemIdx = frame.ListIndex++;
+                    var elem = list.GetSlot(elemIdx);
+                    if (elem is null) continue;
+                    var elemPos = frame.ListPosition;
+                    frame.ListPosition = elemPos + elem.FullWidth;
+                    if (elem.IsToken) continue;
+
+                    nextChild = frame.Node.GetListElement(frame.SlotIndex, list, elemIdx, elemPos);
+                    nextPos = elemPos;
+                    break;
+                }
+
+                if (nextChild is not null)
+                {
+                    stack[top - 1] = frame;
+                    yield return nextChild;
+                    if (descendIntoChildren is null || descendIntoChildren(nextChild))
+                    {
+                        if (top == stack.Length) Array.Resize(ref stack, stack.Length * 2);
+                        stack[top++] = new NodeWalkFrame(nextChild, 0, -1, nextPos, 0);
+                    }
+                    continue;
+                }
+
+                frame.ListIndex = -1;
+                frame.SlotPosition += list.FullWidth;
+                frame.SlotIndex++;
+                stack[top - 1] = frame;
+                continue;
+            }
+
+            var slotCount = green.SlotCount;
+            SyntaxNode? childNode = null;
+            var childPos = 0;
+            var enteredList = false;
+
+            while (frame.SlotIndex < slotCount)
+            {
+                var slot = green.GetSlot(frame.SlotIndex);
+                if (slot is null) { frame.SlotIndex++; continue; }
+
+                if (slot.IsList)
+                {
+                    frame.ListIndex = 0;
+                    frame.ListPosition = frame.SlotPosition;
+                    enteredList = true;
+                    break;
+                }
+
+                var slotIdx = frame.SlotIndex++;
+                var slotPos = frame.SlotPosition;
+                frame.SlotPosition = slotPos + slot.FullWidth;
+                if (slot.IsToken) continue;
+
+                childNode = frame.Node.GetNodeAt(slotIdx, slotPos);
+                childPos = slotPos;
+                break;
+            }
+
+            if (enteredList)
+            {
+                stack[top - 1] = frame;
+                continue;
+            }
+
+            if (childNode is not null)
+            {
+                stack[top - 1] = frame;
+                yield return childNode;
+                if (descendIntoChildren is null || descendIntoChildren(childNode))
+                {
+                    if (top == stack.Length) Array.Resize(ref stack, stack.Length * 2);
+                    stack[top++] = new NodeWalkFrame(childNode, 0, -1, childPos, 0);
+                }
+                continue;
+            }
+
+            top--;
+        }
+    }
+
+    private IEnumerable<SyntaxNode> DescendantNodesWithTrivia(Func<SyntaxNode, bool>? descendIntoChildren)
+    {
+        foreach (var item in DescendantNodesAndTokensCore(descendIntoChildren, descendIntoTrivia: true, yieldTokens: false))
             if (item.AsNode() is { } node)
                 yield return node;
     }
@@ -243,117 +389,160 @@ public abstract class SyntaxNode
         if (descendIntoChildren is not null && !descendIntoChildren(this))
             yield break;
 
-        var stack = new Stack<WalkFrame>();
-        stack.Push(WalkFrame.ChildrenOf(this));
+        var stack = new WalkFrame[16];
+        stack[0] = WalkFrame.ForNode(this);
+        var top = 1;
 
-        try
+        while (top > 0)
         {
-            while (stack.Count > 0)
+            var frame = stack[top - 1];
+            if (frame.Kind == WalkFrameKind.Node)
             {
-                var item = stack.Pop();
-                if (item.Children is { } children)
+                if (!TryAdvanceNodeFrame(ref frame, out var child, out var hasNext))
                 {
-                    if (!children.MoveNext()) { children.Dispose(); continue; }
-
-                    stack.Push(item);
-                    var child = children.Current;
-                    if (child.AsNode() is { } node)
-                    {
-                        yield return child;
-                        if (descendIntoChildren is null || descendIntoChildren(node))
-                            stack.Push(WalkFrame.ChildrenOf(node));
-                        continue;
-                    }
-
-                    var token = child.AsToken();
-                    if (descendIntoTrivia)
-                    {
-                        stack.Push(WalkFrame.TriviaOf(token.TrailingTrivia));
-                        if (yieldTokens) stack.Push(WalkFrame.Emit(token));
-                        stack.Push(WalkFrame.TriviaOf(token.LeadingTrivia));
-                    }
-                    else if (yieldTokens)
-                    {
-                        yield return child;
-                    }
+                    top--;
                     continue;
                 }
 
-                if (item.Trivia is { } trivia)
+                if (!hasNext)
                 {
-                    if (!trivia.MoveNext()) { trivia.Dispose(); continue; }
+                    stack[top - 1] = frame;
+                    continue;
+                }
 
-                    stack.Push(item);
-                    if (trivia.Current.GetStructure() is { } structure)
+                stack[top - 1] = frame;
+
+                if (child.AsNode() is { } node)
+                {
+                    yield return child;
+                    if (descendIntoChildren is null || descendIntoChildren(node))
+                        PushFrame(ref stack, ref top, WalkFrame.ForNode(node));
+                    continue;
+                }
+
+                var token = child.AsToken();
+                if (descendIntoTrivia && token.Green is { ContainsStructuredTrivia: true } greenToken)
+                {
+                    if (greenToken.TrailingTrivia.Count > 0)
+                        PushFrame(ref stack, ref top, WalkFrame.ForTrivia(greenToken.TrailingTrivia, token, token.Position + greenToken.LeadingTriviaWidth + greenToken.Text.Length));
+                    if (yieldTokens)
+                        PushFrame(ref stack, ref top, WalkFrame.Emit(token));
+                    if (greenToken.LeadingTrivia.Count > 0)
+                        PushFrame(ref stack, ref top, WalkFrame.ForTrivia(greenToken.LeadingTrivia, token, token.Position));
+                }
+                else if (yieldTokens)
+                {
+                    yield return child;
+                }
+                continue;
+            }
+
+            if (frame.Kind == WalkFrameKind.Trivia)
+            {
+                var triviaList = frame.TriviaList!;
+                if (frame.SlotIndex >= triviaList.Count)
+                {
+                    top--;
+                    continue;
+                }
+
+                var trivia = triviaList[frame.SlotIndex++];
+                var triviaPos = frame.SlotPosition;
+                frame.SlotPosition = triviaPos + trivia.FullWidth;
+                stack[top - 1] = frame;
+
+                if (trivia.Structure is not null)
+                {
+                    var structure = new SyntaxTrivia(trivia, frame.Token, triviaPos, _tree).GetStructure();
+                    if (structure is not null)
                     {
                         yield return new SyntaxNodeOrToken(structure);
                         if (descendIntoChildren is null || descendIntoChildren(structure))
-                            stack.Push(WalkFrame.ChildrenOf(structure));
+                            PushFrame(ref stack, ref top, WalkFrame.ForNode(structure));
                     }
-                    continue;
                 }
-
-                yield return new SyntaxNodeOrToken(item.Token);
+                continue;
             }
-        }
-        finally
-        {
-            foreach (var item in stack) item.Dispose();
+
+            top--;
+            yield return new SyntaxNodeOrToken(frame.Token);
         }
     }
 
     public IEnumerable<SyntaxToken> DescendantTokens(bool descendIntoStructuredTrivia = false)
     {
-        var stack = new Stack<WalkFrame>();
-        stack.Push(WalkFrame.ChildrenOf(this));
+        var observer = DescendantTokenVisitObserver.Value;
+        var stack = new WalkFrame[16];
+        stack[0] = WalkFrame.ForNode(this);
+        var top = 1;
 
-        try
+        while (top > 0)
         {
-            while (stack.Count > 0)
+            var frame = stack[top - 1];
+            if (frame.Kind == WalkFrameKind.Node)
             {
-                var item = stack.Pop();
-                if (item.Children is { } children)
+                if (!TryAdvanceNodeFrame(ref frame, out var child, out var hasNext))
                 {
-                    if (!children.MoveNext()) { children.Dispose(); continue; }
-
-                    stack.Push(item);
-                    var child = children.Current;
-                    DescendantTokenVisitObserver.Value?.Invoke(child);
-                    if (child.AsNode() is { } node)
-                    {
-                        stack.Push(WalkFrame.ChildrenOf(node));
-                        continue;
-                    }
-
-                    var token = child.AsToken();
-                    if (descendIntoStructuredTrivia)
-                    {
-                        stack.Push(WalkFrame.TriviaOf(token.TrailingTrivia));
-                        stack.Push(WalkFrame.Emit(token));
-                        stack.Push(WalkFrame.TriviaOf(token.LeadingTrivia));
-                    }
-                    else
-                    {
-                        stack.Push(WalkFrame.Emit(token));
-                    }
+                    top--;
                     continue;
                 }
 
-                if (item.Trivia is { } trivia)
+                if (!hasNext)
                 {
-                    if (!trivia.MoveNext()) { trivia.Dispose(); continue; }
-                    stack.Push(item);
-                    if (trivia.Current.GetStructure() is { } structure)
-                        stack.Push(WalkFrame.ChildrenOf(structure));
+                    stack[top - 1] = frame;
                     continue;
                 }
 
-                yield return item.Token;
+                stack[top - 1] = frame;
+                observer?.Invoke(child);
+
+                if (child.AsNode() is { } node)
+                {
+                    PushFrame(ref stack, ref top, WalkFrame.ForNode(node));
+                    continue;
+                }
+
+                var token = child.AsToken();
+                if (descendIntoStructuredTrivia && token.Green is { ContainsStructuredTrivia: true } greenToken)
+                {
+                    if (greenToken.TrailingTrivia.Count > 0)
+                        PushFrame(ref stack, ref top, WalkFrame.ForTrivia(greenToken.TrailingTrivia, token, token.Position + greenToken.LeadingTriviaWidth + greenToken.Text.Length));
+                    PushFrame(ref stack, ref top, WalkFrame.Emit(token));
+                    if (greenToken.LeadingTrivia.Count > 0)
+                        PushFrame(ref stack, ref top, WalkFrame.ForTrivia(greenToken.LeadingTrivia, token, token.Position));
+                }
+                else
+                {
+                    yield return token;
+                }
+                continue;
             }
-        }
-        finally
-        {
-            foreach (var item in stack) item.Dispose();
+
+            if (frame.Kind == WalkFrameKind.Trivia)
+            {
+                var triviaList = frame.TriviaList!;
+                if (frame.SlotIndex >= triviaList.Count)
+                {
+                    top--;
+                    continue;
+                }
+
+                var trivia = triviaList[frame.SlotIndex++];
+                var triviaPos = frame.SlotPosition;
+                frame.SlotPosition = triviaPos + trivia.FullWidth;
+                stack[top - 1] = frame;
+
+                if (trivia.Structure is not null)
+                {
+                    var structure = new SyntaxTrivia(trivia, frame.Token, triviaPos, _tree).GetStructure();
+                    if (structure is not null)
+                        PushFrame(ref stack, ref top, WalkFrame.ForNode(structure));
+                }
+                continue;
+            }
+
+            top--;
+            yield return frame.Token;
         }
     }
 
@@ -369,46 +558,63 @@ public abstract class SyntaxNode
             yield break;
         }
 
-        var stack = new Stack<WalkFrame>();
-        stack.Push(WalkFrame.ChildrenOf(this));
+        var stack = new WalkFrame[16];
+        stack[0] = WalkFrame.ForNode(this);
+        var top = 1;
 
-        try
+        while (top > 0)
         {
-            while (stack.Count > 0)
+            var frame = stack[top - 1];
+            if (frame.Kind == WalkFrameKind.Node)
             {
-                var item = stack.Pop();
-                if (item.Children is { } children)
+                if (!TryAdvanceNodeFrame(ref frame, out var child, out var hasNext))
                 {
-                    if (!children.MoveNext()) { children.Dispose(); continue; }
-
-                    stack.Push(item);
-                    var child = children.Current;
-                    if (child.AsNode() is { } node)
-                    {
-                        stack.Push(WalkFrame.ChildrenOf(node));
-                    }
-                    else
-                    {
-                        var token = child.AsToken();
-                        stack.Push(WalkFrame.TriviaOf(token.TrailingTrivia));
-                        stack.Push(WalkFrame.TriviaOf(token.LeadingTrivia));
-                    }
+                    top--;
                     continue;
                 }
 
-                var trivia = item.Trivia!;
-                if (!trivia.MoveNext()) { trivia.Dispose(); continue; }
+                if (!hasNext)
+                {
+                    stack[top - 1] = frame;
+                    continue;
+                }
 
-                stack.Push(item);
-                var current = trivia.Current;
-                yield return current;
-                if (current.GetStructure() is { } structure)
-                    stack.Push(WalkFrame.ChildrenOf(structure));
+                stack[top - 1] = frame;
+
+                if (child.AsNode() is { } node)
+                {
+                    PushFrame(ref stack, ref top, WalkFrame.ForNode(node));
+                }
+                else
+                {
+                    var token = child.AsToken();
+                    if (token.Green is { } greenToken)
+                    {
+                        if (greenToken.TrailingTrivia.Count > 0)
+                            PushFrame(ref stack, ref top, WalkFrame.ForTrivia(greenToken.TrailingTrivia, token, token.Position + greenToken.LeadingTriviaWidth + greenToken.Text.Length));
+                        if (greenToken.LeadingTrivia.Count > 0)
+                            PushFrame(ref stack, ref top, WalkFrame.ForTrivia(greenToken.LeadingTrivia, token, token.Position));
+                    }
+                }
+                continue;
             }
-        }
-        finally
-        {
-            foreach (var item in stack) item.Dispose();
+
+            var triviaList = frame.TriviaList!;
+            if (frame.SlotIndex >= triviaList.Count)
+            {
+                top--;
+                continue;
+            }
+
+            var greenTrivia = triviaList[frame.SlotIndex++];
+            var triviaPos = frame.SlotPosition;
+            frame.SlotPosition = triviaPos + greenTrivia.FullWidth;
+            stack[top - 1] = frame;
+
+            var current = new SyntaxTrivia(greenTrivia, frame.Token, triviaPos, _tree);
+            yield return current;
+            if (greenTrivia.Structure is not null && current.GetStructure() is { } structure)
+                PushFrame(ref stack, ref top, WalkFrame.ForNode(structure));
         }
     }
 
@@ -718,6 +924,7 @@ public abstract class SyntaxNode
 
     // ---- slot access & update helpers ----
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private protected int GetSlotOffset(int index)
     {
         var offset = Position;
@@ -725,40 +932,143 @@ public abstract class SyntaxNode
         return offset;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private protected SyntaxToken GetToken(int index)
         => Green.GetSlot(index) is GreenToken token
             ? new SyntaxToken(token, this, GetSlotOffset(index), _tree)
             : default;
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private object?[] EnsureMaterializedArray()
+        => _materializedNodes ?? Interlocked.CompareExchange(ref _materializedNodes, new object?[Green.SlotCount], null) ?? _materializedNodes!;
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal SyntaxNode GetNodeAt(int index, int position)
+    {
+        var cache = _materializedNodes;
+        if (cache is not null && cache[index] is SyntaxNode fast)
+            return fast;
+
+        return GetNodeAtSlow(index, position);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private SyntaxNode GetNodeAtSlow(int index, int position)
+    {
+        var cache = EnsureMaterializedArray();
+        if (Volatile.Read(ref cache[index]) is SyntaxNode existing)
+            return existing;
+
+        var green = (GreenSyntaxNode)Green.GetSlot(index)!;
+        var created = green.CreateRed(this, position, _tree);
+        return (SyntaxNode)(Interlocked.CompareExchange(ref cache[index], created, null) ?? created);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal SyntaxNode GetListElement(int parentSlot, GreenSyntaxList list, int listSlot, int position)
+    {
+        if (list.SlotCount == 1)
+            return GetSingleListElement(parentSlot, list, position);
+
+        var cache = _materializedNodes;
+        if (cache is not null && cache[parentSlot] is SyntaxNode?[] listCache && listCache[listSlot] is { } fast)
+            return fast;
+
+        return GetListElementSlow(parentSlot, list, listSlot, position);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private SyntaxNode GetSingleListElement(int parentSlot, GreenSyntaxList list, int position)
+    {
+        var cache = _materializedNodes;
+        if (cache is not null && cache[parentSlot] is SyntaxNode fast)
+            return fast;
+
+        return GetSingleListElementSlow(parentSlot, list, position);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private SyntaxNode GetSingleListElementSlow(int parentSlot, GreenSyntaxList list, int position)
+    {
+        var cache = EnsureMaterializedArray();
+        if (Volatile.Read(ref cache[parentSlot]) is SyntaxNode existing)
+            return existing;
+
+        var created = ((GreenSyntaxNode)list.GetSlot(0)!).CreateRed(this, position, _tree);
+        return (SyntaxNode)(Interlocked.CompareExchange(ref cache[parentSlot], created, null) ?? created);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private SyntaxNode GetListElementSlow(int parentSlot, GreenSyntaxList list, int listSlot, int position)
+    {
+        var cache = EnsureMaterializedArray();
+        var listCache = Volatile.Read(ref cache[parentSlot]) as SyntaxNode?[];
+        if (listCache is null)
+        {
+            var createdArr = new SyntaxNode?[list.SlotCount];
+            listCache = (SyntaxNode?[])(Interlocked.CompareExchange(ref cache[parentSlot], createdArr, null) ?? createdArr);
+        }
+
+        var existing = Volatile.Read(ref listCache[listSlot]);
+        if (existing is not null) return existing;
+
+        var created = ((GreenSyntaxNode)list.GetSlot(listSlot)!).CreateRed(this, position, _tree);
+        return Interlocked.CompareExchange(ref listCache[listSlot], created, null) ?? created;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private protected SyntaxNode? GetNode(int index)
+    {
+        var cache = _materializedNodes;
+        if (cache is not null && cache[index] is SyntaxNode fast)
+            return fast;
+
+        return GetNodeSlow(index);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private SyntaxNode? GetNodeSlow(int index)
     {
         if (Green.GetSlot(index) is not GreenSyntaxNode green || green.IsList) return null;
 
-        var cache = _materializedNodes ??= new SyntaxNode?[Green.SlotCount];
-        var existing = Volatile.Read(ref cache[index]);
-        if (existing is not null) return existing;
+        var cache = EnsureMaterializedArray();
+        if (Volatile.Read(ref cache[index]) is SyntaxNode existing)
+            return existing;
 
         var created = green.CreateRed(this, GetSlotOffset(index), _tree);
-        return Interlocked.CompareExchange(ref cache[index], created, null) ?? created;
+        return (SyntaxNode)(Interlocked.CompareExchange(ref cache[index], created, null) ?? created);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private protected SyntaxNode GetRequiredNode(int index)
         => GetNode(index) ?? throw new InvalidOperationException($"{Kind} slot {index} is required but the green slot is null.");
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private protected SyntaxList<TNode> GetList<TNode>(int index) where TNode : SyntaxNode
         => Green.GetSlot(index) is GreenSyntaxList list
-            ? new SyntaxList<TNode>(list, this, GetSlotOffset(index), _tree)
+            ? new SyntaxList<TNode>(list, this, GetSlotOffset(index), _tree, index)
             : default;
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private protected SeparatedSyntaxList<TNode> GetSeparatedList<TNode>(int index) where TNode : SyntaxNode
         => Green.GetSlot(index) is GreenSyntaxList list
-            ? new SeparatedSyntaxList<TNode>(list, this, GetSlotOffset(index), _tree)
+            ? new SeparatedSyntaxList<TNode>(list, this, GetSlotOffset(index), _tree, index)
             : default;
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private protected SyntaxTokenList GetTokenList(int index)
         => Green.GetSlot(index) is GreenSyntaxList list
             ? new SyntaxTokenList(list, this, GetSlotOffset(index), _tree)
             : default;
+
+    private protected TNode Detached<TNode>(GreenNode? s0) where TNode : SyntaxNode
+        => (TNode)new GreenSyntaxNode(Kind, s0, Green.Diagnostics).CreateRed(null, 0, _tree);
+
+    private protected TNode Detached<TNode>(GreenNode? s0, GreenNode? s1) where TNode : SyntaxNode
+        => (TNode)new GreenSyntaxNode(Kind, s0, s1, Green.Diagnostics).CreateRed(null, 0, _tree);
+
+    private protected TNode Detached<TNode>(GreenNode? s0, GreenNode? s1, GreenNode? s2) where TNode : SyntaxNode
+        => (TNode)new GreenSyntaxNode(Kind, s0, s1, s2, Green.Diagnostics).CreateRed(null, 0, _tree);
 
     private protected TNode Detached<TNode>(params GreenNode?[] slots) where TNode : SyntaxNode
         => (TNode)new GreenSyntaxNode(Kind, slots, Green.Diagnostics).CreateRed(null, 0, _tree);
@@ -769,26 +1079,125 @@ public abstract class SyntaxNode
     private protected static GreenSyntaxNode RequiredGreen(SyntaxNode node, string parameterName)
         => node?.Green ?? throw new ArgumentNullException(parameterName);
 
-    private SyntaxNodeOrToken Wrap(GreenNode green, int position)
-        => green is GreenToken token
-            ? new SyntaxNodeOrToken(new SyntaxToken(token, this, position, _tree))
-            : new SyntaxNodeOrToken(((GreenSyntaxNode)green).CreateRed(this, position, _tree));
-
-    private readonly struct WalkFrame(IEnumerator<SyntaxNodeOrToken>? children, IEnumerator<SyntaxTrivia>? trivia, SyntaxToken token)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void PushFrame(ref WalkFrame[] stack, ref int top, WalkFrame frame)
     {
-        internal readonly IEnumerator<SyntaxNodeOrToken>? Children = children;
-        internal readonly IEnumerator<SyntaxTrivia>? Trivia = trivia;
-        internal readonly SyntaxToken Token = token;
+        if (top == stack.Length) Array.Resize(ref stack, stack.Length * 2);
+        stack[top++] = frame;
+    }
 
-        internal static WalkFrame ChildrenOf(SyntaxNode node) => new(node.ChildNodesAndTokens().GetEnumerator(), null, default);
-        internal static WalkFrame TriviaOf(SyntaxTriviaList trivia) => new(null, trivia.GetEnumerator(), default);
-        internal static WalkFrame Emit(SyntaxToken token) => new(null, null, token);
+    private static bool TryAdvanceNodeFrame(ref WalkFrame frame, out SyntaxNodeOrToken child, out bool hasNext)
+    {
+        var node = frame.Node!;
+        var green = node.Green;
 
-        internal void Dispose()
+        if (frame.ListIndex >= 0)
         {
-            Children?.Dispose();
-            Trivia?.Dispose();
+            var list = (GreenSyntaxList)green.GetSlot(frame.SlotIndex)!;
+            var listCount = list.SlotCount;
+            while (frame.ListIndex < listCount)
+            {
+                var elemIdx = frame.ListIndex++;
+                var elem = list.GetSlot(elemIdx);
+                if (elem is null) continue;
+                var elemPos = frame.ListPosition;
+                frame.ListPosition = elemPos + elem.FullWidth;
+                child = elem is GreenToken tok
+                    ? new SyntaxNodeOrToken(new SyntaxToken(tok, node, elemPos, node._tree))
+                    : new SyntaxNodeOrToken(node.GetListElement(frame.SlotIndex, list, elemIdx, elemPos));
+                hasNext = true;
+                return true;
+            }
+
+            frame.ListIndex = -1;
+            frame.SlotPosition += list.FullWidth;
+            frame.SlotIndex++;
+            child = default;
+            hasNext = false;
+            return true;
         }
+
+        var slotCount = green.SlotCount;
+        while (frame.SlotIndex < slotCount)
+        {
+            var slot = green.GetSlot(frame.SlotIndex);
+            if (slot is null) { frame.SlotIndex++; continue; }
+
+            if (slot.IsList)
+            {
+                frame.ListIndex = 0;
+                frame.ListPosition = frame.SlotPosition;
+                child = default;
+                hasNext = false;
+                return true;
+            }
+
+            var slotIdx = frame.SlotIndex++;
+            var slotPos = frame.SlotPosition;
+            frame.SlotPosition = slotPos + slot.FullWidth;
+            child = slot is GreenToken tok
+                ? new SyntaxNodeOrToken(new SyntaxToken(tok, node, slotPos, node._tree))
+                : new SyntaxNodeOrToken(node.GetNodeAt(slotIdx, slotPos));
+            hasNext = true;
+            return true;
+        }
+
+        child = default;
+        hasNext = false;
+        return false;
+    }
+
+    private struct NodeWalkFrame(SyntaxNode node, int slotIndex, int listIndex, int slotPosition, int listPosition)
+    {
+        internal SyntaxNode Node = node;
+        internal int SlotIndex = slotIndex;
+        internal int ListIndex = listIndex;
+        internal int SlotPosition = slotPosition;
+        internal int ListPosition = listPosition;
+    }
+
+    private enum WalkFrameKind : byte
+    {
+        Node,
+        Trivia,
+        EmitToken
+    }
+
+    private struct WalkFrame
+    {
+        internal WalkFrameKind Kind;
+        internal SyntaxNode? Node;
+        internal IReadOnlyList<GreenTrivia>? TriviaList;
+        internal SyntaxToken Token;
+        internal int SlotIndex;
+        internal int ListIndex;
+        internal int SlotPosition;
+        internal int ListPosition;
+
+        internal static WalkFrame ForNode(SyntaxNode node) => new()
+        {
+            Kind = WalkFrameKind.Node,
+            Node = node,
+            SlotIndex = 0,
+            ListIndex = -1,
+            SlotPosition = node.Position,
+            ListPosition = 0
+        };
+
+        internal static WalkFrame ForTrivia(IReadOnlyList<GreenTrivia> triviaList, SyntaxToken owner, int position) => new()
+        {
+            Kind = WalkFrameKind.Trivia,
+            TriviaList = triviaList,
+            Token = owner,
+            SlotIndex = 0,
+            SlotPosition = position
+        };
+
+        internal static WalkFrame Emit(SyntaxToken token) => new()
+        {
+            Kind = WalkFrameKind.EmitToken,
+            Token = token
+        };
     }
 }
 
