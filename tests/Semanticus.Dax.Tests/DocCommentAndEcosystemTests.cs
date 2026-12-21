@@ -270,4 +270,33 @@ public sealed class DocCommentAndEcosystemTests
         Assert.DoesNotContain(pruned, n => n is QualifiedNameSyntax q && q.ObjectName == "Amount");
         Assert.Contains(pruned, n => n is QualifiedNameSyntax q && q.ObjectName == "Year");
     }
+
+    [Theory]
+    [InlineData("WINDOW(-2, REL, 0, REL, SUMMARIZE(ALLSELECTED('Sales'), 'Date'[Year], 'Date'[Month]), ORDERBY('Date'[Year], ASC, 'Date'[Month], ASC), KEEP, PARTITIONBY('Date'[Year]), MATCHBY('Date'[Month]))")]
+    [InlineData("OFFSET(-1, ALLSELECTED('Date'[Year]), ORDERBY('Date'[Year], ASC), DEFAULT, PARTITIONBY('Product'[Category]))")]
+    [InlineData("INDEX(1, ALLSELECTED('Customer'[Name]), ORDERBY([Total Sales], DESC), BLANKS, PARTITIONBY('Customer'[Region]))")]
+    [InlineData("RANK(DENSE, ALLSELECTED('Product'[Name]), ORDERBY([Total Sales], DESC), LAST, PARTITIONBY('Product'[Category]))")]
+    [InlineData("ROWNUMBER(ALLSELECTED('Sales'[OrderId]), ORDERBY('Sales'[Amount], DESC))")]
+    public void Modern_fabric_window_functions_parse_cleanly_with_lossless_roundtrip(string source)
+    {
+        var tree = DaxSyntaxTree.ParseExpression(source);
+        Assert.Empty(tree.GetDiagnostics());
+        Assert.Equal(source, tree.Root.ToFullString());
+        Assert.IsType<CallExpressionSyntax>(tree.GetExpressionRoot().Expression);
+    }
+
+    [Theory]
+    [InlineData("EVALUATE INFO.VIEW.MEASURES()")]
+    [InlineData("EVALUATE FILTER(INFO.VIEW.TABLES(), [IsHidden] = FALSE())")]
+    [InlineData("EVALUATE SELECTCOLUMNS(INFO.VIEW.COLUMNS(), \"Table\", [Table], \"Column\", [Name]) ORDER BY [Table] ASC")]
+    [InlineData("EVALUATE INFO.VIEW.RELATIONSHIPS()")]
+    public void Info_view_dmv_queries_parse_cleanly_with_lossless_roundtrip(string source)
+    {
+        var tree = DaxSyntaxTree.ParseQuery(source);
+        Assert.Empty(tree.GetDiagnostics());
+        Assert.Equal(source, tree.Root.ToFullString());
+        var root = tree.GetQueryRoot();
+        Assert.Single(root.Statements);
+        Assert.Contains(root.GetFunctionCalls(), c => c.FunctionName.StartsWith("INFO.VIEW.", StringComparison.OrdinalIgnoreCase));
+    }
 }

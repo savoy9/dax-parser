@@ -382,4 +382,56 @@ public class CompactGreenTests
         Assert.Equal("CustomOverride", customWithDiag.ValueText);
         Assert.NotNull(customWithDiag.Diagnostics);
     }
+
+    [Fact]
+    public void Green_token_with_trivia_computes_leading_and_trailing_widths_for_single_multi_and_custom_lists()
+    {
+        var singleLeading = new[] { new GreenTrivia(SyntaxKind.WhitespaceTrivia, "    ") };
+        var singleTrailing = new[] { new GreenTrivia(SyntaxKind.WhitespaceTrivia, " ") };
+        var multiLeading = new[]
+        {
+            new GreenTrivia(SyntaxKind.WhitespaceTrivia, "  "),
+            new GreenTrivia(SyntaxKind.SlashSlashCommentTrivia, "// note"),
+            new GreenTrivia(SyntaxKind.EndOfLineTrivia, "\n"),
+            new GreenTrivia(SyntaxKind.WhitespaceTrivia, "    ")
+        };
+        var multiTrailing = new[]
+        {
+            new GreenTrivia(SyntaxKind.WhitespaceTrivia, " "),
+            new GreenTrivia(SyntaxKind.EndOfLineTrivia, "\n")
+        };
+        var listLeading = new List<GreenTrivia>(multiLeading);
+
+        var singleTok = GreenToken.Create(SyntaxKind.IdentifierToken, "abc", "abc", leadingTrivia: singleLeading, trailingTrivia: singleTrailing);
+        var multiTok = GreenToken.Create(SyntaxKind.IdentifierToken, "abc", "abc", leadingTrivia: multiLeading, trailingTrivia: multiTrailing);
+        var listTok = GreenToken.Create(SyntaxKind.IdentifierToken, "abc", "abc", leadingTrivia: listLeading, trailingTrivia: singleTrailing);
+        var customNoLeading = GreenToken.Create(SyntaxKind.IdentifierToken, "abc", "Custom", leadingTrivia: null, trailingTrivia: singleTrailing);
+
+        Assert.Equal(4, singleTok.LeadingTriviaWidth);
+        Assert.Equal(1, singleTok.TrailingTriviaWidth);
+        Assert.Equal(8, singleTok.FullWidth);
+
+        Assert.Equal(14, multiTok.LeadingTriviaWidth);
+        Assert.Equal(2, multiTok.TrailingTriviaWidth);
+        Assert.Equal(19, multiTok.FullWidth);
+
+        Assert.Equal(14, listTok.LeadingTriviaWidth);
+        Assert.Equal(1, listTok.TrailingTriviaWidth);
+        Assert.Equal(18, listTok.FullWidth);
+
+        Assert.Equal(0, customNoLeading.LeadingTriviaWidth);
+        Assert.Equal(1, customNoLeading.TrailingTriviaWidth);
+        Assert.Equal(4, customNoLeading.FullWidth);
+        Assert.Equal("Custom", customNoLeading.ValueText);
+
+        var diag = new DaxDiagnostic("DAXP9993", DaxDiagnosticSeverity.Warning, "width-check", new TextSpan(0, 1));
+        foreach (var tok in new[] { singleTok, multiTok, listTok, customNoLeading })
+        {
+            var withDiag = (GreenToken)tok.WithAdditionalDiagnostics(diag);
+            Assert.Equal(tok.LeadingTriviaWidth, withDiag.LeadingTriviaWidth);
+            Assert.Equal(tok.TrailingTriviaWidth, withDiag.TrailingTriviaWidth);
+            Assert.Equal(tok.FullWidth, withDiag.FullWidth);
+            Assert.Equal(tok.ToFullString(), withDiag.ToFullString());
+        }
+    }
 }

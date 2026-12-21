@@ -179,7 +179,6 @@ internal class GreenToken : GreenNode
     {
         private readonly IReadOnlyList<GreenTrivia> _leadingTrivia;
         private readonly IReadOnlyList<GreenTrivia> _trailingTrivia;
-        private readonly int _leadingTriviaWidth;
 
         internal GreenTokenWithTrivia(
             SyntaxKind kind,
@@ -203,7 +202,6 @@ internal class GreenToken : GreenNode
                 flags |= ChildFlags(trivia);
                 onTriviaVisit?.Invoke();
             }
-            _leadingTriviaWidth = width - text.Length;
             for (var i = 0; i < trailingTrivia.Count; i++)
             {
                 var trivia = trailingTrivia[i];
@@ -220,13 +218,30 @@ internal class GreenToken : GreenNode
         {
             _leadingTrivia = template._leadingTrivia;
             _trailingTrivia = template._trailingTrivia;
-            _leadingTriviaWidth = template._leadingTriviaWidth;
         }
 
         internal override IReadOnlyList<GreenTrivia> LeadingTrivia => _leadingTrivia;
         internal override IReadOnlyList<GreenTrivia> TrailingTrivia => _trailingTrivia;
-        internal override int LeadingTriviaWidth => _leadingTriviaWidth;
-        internal override int TrailingTriviaWidth => FullWidth - Text.Length - _leadingTriviaWidth;
+        internal override int LeadingTriviaWidth
+        {
+            get
+            {
+                var leading = _leadingTrivia;
+                if (leading is GreenTrivia[] arr)
+                {
+                    if (arr.Length == 1) return arr[0].FullWidth;
+                    var sum = 0;
+                    for (var i = 0; i < arr.Length; i++)
+                        sum += arr[i].FullWidth;
+                    return sum;
+                }
+                var width = 0;
+                for (var i = 0; i < leading.Count; i++)
+                    width += leading[i].FullWidth;
+                return width;
+            }
+        }
+        internal override int TrailingTriviaWidth => FullWidth - Text.Length - LeadingTriviaWidth;
 
         internal override GreenNode WithAdditionalDiagnostics(params DaxDiagnostic[] diagnostics)
             => new GreenTokenWithTrivia(this, Concat(Diagnostics, diagnostics));

@@ -59,23 +59,27 @@ public sealed class DefinitionAnnotationSyntax : SyntaxNode
 /// <summary><c>MEASURE target = expr [annotations]</c> inside a query <c>DEFINE</c> section.</summary>
 public sealed class MeasureDefinitionSyntax : QueryDefinitionSyntax
 {
-    private object?[]? _children;
+    private SyntaxNode? _name;
+    private SyntaxNode? _expression;
+    private object? _annotations;
 
     internal MeasureDefinitionSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
     public SyntaxToken MeasureKeyword => GetToken(0);
     public override SyntaxToken Keyword => MeasureKeyword;
-    public NameSyntax Name => (NameSyntax)GetRequiredMultiNode(ref _children, 1);
+    public NameSyntax Name => (NameSyntax)GetInlineSlot(ref _name, 1);
     public override SyntaxToken EqualsToken => GetToken(2);
-    public ExpressionSyntax Expression => (ExpressionSyntax)GetRequiredMultiNode(ref _children, 3);
+    public ExpressionSyntax Expression => (ExpressionSyntax)GetInlineSlot(ref _expression, 3);
     public SyntaxList<DefinitionAnnotationSyntax> Annotations => GetList<DefinitionAnnotationSyntax>(4);
 
     internal override SyntaxNode GetNodeAt(int index, int position)
-        => GetMultiNodeAt(ref _children, index, position);
+        => index == 1
+            ? GetInlineSlotAt(ref _name, 1, position)
+            : GetInlineSlotAt(ref _expression, 3, position);
 
     internal override SyntaxNode GetListElement(int parentSlot, GreenSyntaxList list, int listSlot, int position)
-        => GetMultiListElement(ref _children, parentSlot, list, listSlot, position);
+        => GetSingleListElement(ref _annotations, list, listSlot, position);
 
     public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitMeasureDefinition(this);
     public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitMeasureDefinition(this);
@@ -98,23 +102,27 @@ public sealed class MeasureDefinitionSyntax : QueryDefinitionSyntax
 /// <summary><c>COLUMN target = expr [annotations]</c> inside a query <c>DEFINE</c> section.</summary>
 public sealed class ColumnDefinitionSyntax : QueryDefinitionSyntax
 {
-    private object?[]? _children;
+    private SyntaxNode? _name;
+    private SyntaxNode? _expression;
+    private object? _annotations;
 
     internal ColumnDefinitionSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
     public SyntaxToken ColumnKeyword => GetToken(0);
     public override SyntaxToken Keyword => ColumnKeyword;
-    public NameSyntax Name => (NameSyntax)GetRequiredMultiNode(ref _children, 1);
+    public NameSyntax Name => (NameSyntax)GetInlineSlot(ref _name, 1);
     public override SyntaxToken EqualsToken => GetToken(2);
-    public ExpressionSyntax Expression => (ExpressionSyntax)GetRequiredMultiNode(ref _children, 3);
+    public ExpressionSyntax Expression => (ExpressionSyntax)GetInlineSlot(ref _expression, 3);
     public SyntaxList<DefinitionAnnotationSyntax> Annotations => GetList<DefinitionAnnotationSyntax>(4);
 
     internal override SyntaxNode GetNodeAt(int index, int position)
-        => GetMultiNodeAt(ref _children, index, position);
+        => index == 1
+            ? GetInlineSlotAt(ref _name, 1, position)
+            : GetInlineSlotAt(ref _expression, 3, position);
 
     internal override SyntaxNode GetListElement(int parentSlot, GreenSyntaxList list, int listSlot, int position)
-        => GetMultiListElement(ref _children, parentSlot, list, listSlot, position);
+        => GetSingleListElement(ref _annotations, list, listSlot, position);
 
     public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitColumnDefinition(this);
     public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitColumnDefinition(this);
@@ -137,23 +145,27 @@ public sealed class ColumnDefinitionSyntax : QueryDefinitionSyntax
 /// <summary><c>TABLE target = expr [annotations]</c> inside a query <c>DEFINE</c> section.</summary>
 public sealed class TableDefinitionSyntax : QueryDefinitionSyntax
 {
-    private object?[]? _children;
+    private SyntaxNode? _name;
+    private SyntaxNode? _expression;
+    private object? _annotations;
 
     internal TableDefinitionSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
     public SyntaxToken TableKeyword => GetToken(0);
     public override SyntaxToken Keyword => TableKeyword;
-    public NameSyntax Name => (NameSyntax)GetRequiredMultiNode(ref _children, 1);
+    public NameSyntax Name => (NameSyntax)GetInlineSlot(ref _name, 1);
     public override SyntaxToken EqualsToken => GetToken(2);
-    public ExpressionSyntax Expression => (ExpressionSyntax)GetRequiredMultiNode(ref _children, 3);
+    public ExpressionSyntax Expression => (ExpressionSyntax)GetInlineSlot(ref _expression, 3);
     public SyntaxList<DefinitionAnnotationSyntax> Annotations => GetList<DefinitionAnnotationSyntax>(4);
 
     internal override SyntaxNode GetNodeAt(int index, int position)
-        => GetMultiNodeAt(ref _children, index, position);
+        => index == 1
+            ? GetInlineSlotAt(ref _name, 1, position)
+            : GetInlineSlotAt(ref _expression, 3, position);
 
     internal override SyntaxNode GetListElement(int parentSlot, GreenSyntaxList list, int listSlot, int position)
-        => GetMultiListElement(ref _children, parentSlot, list, listSlot, position);
+        => GetSingleListElement(ref _annotations, list, listSlot, position);
 
     public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitTableDefinition(this);
     public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitTableDefinition(this);
@@ -207,23 +219,27 @@ public sealed class QueryVariableDefinitionSyntax : QueryDefinitionSyntax
 /// <summary><c>FUNCTION name = lambda [annotations]</c> inside a query <c>DEFINE</c> section.</summary>
 public sealed class FunctionDefinitionSyntax : QueryDefinitionSyntax
 {
-    private object?[]? _children;
+    private SyntaxNode? _name;
+    private SyntaxNode? _lambda;
+    private object? _annotations;
 
     internal FunctionDefinitionSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
     public SyntaxToken FunctionKeyword => GetToken(0);
     public override SyntaxToken Keyword => FunctionKeyword;
-    public NameSyntax Name => (NameSyntax)GetRequiredMultiNode(ref _children, 1);
+    public NameSyntax Name => (NameSyntax)GetInlineSlot(ref _name, 1);
     public override SyntaxToken EqualsToken => GetToken(2);
-    public LambdaExpressionSyntax Lambda => (LambdaExpressionSyntax)GetRequiredMultiNode(ref _children, 3);
+    public LambdaExpressionSyntax Lambda => (LambdaExpressionSyntax)GetInlineSlot(ref _lambda, 3);
     public SyntaxList<DefinitionAnnotationSyntax> Annotations => GetList<DefinitionAnnotationSyntax>(4);
 
     internal override SyntaxNode GetNodeAt(int index, int position)
-        => GetMultiNodeAt(ref _children, index, position);
+        => index == 1
+            ? GetInlineSlotAt(ref _name, 1, position)
+            : GetInlineSlotAt(ref _lambda, 3, position);
 
     internal override SyntaxNode GetListElement(int parentSlot, GreenSyntaxList list, int listSlot, int position)
-        => GetMultiListElement(ref _children, parentSlot, list, listSlot, position);
+        => GetSingleListElement(ref _annotations, list, listSlot, position);
 
     public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitFunctionDefinition(this);
     public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitFunctionDefinition(this);
@@ -246,23 +262,27 @@ public sealed class FunctionDefinitionSyntax : QueryDefinitionSyntax
 /// <summary><c>MPARAMETER name = expr [annotations]</c> inside a query <c>DEFINE</c> section.</summary>
 public sealed class MParameterDefinitionSyntax : QueryDefinitionSyntax
 {
-    private object?[]? _children;
+    private SyntaxNode? _name;
+    private SyntaxNode? _expression;
+    private object? _annotations;
 
     internal MParameterDefinitionSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
     public SyntaxToken MParameterKeyword => GetToken(0);
     public override SyntaxToken Keyword => MParameterKeyword;
-    public NameSyntax Name => (NameSyntax)GetRequiredMultiNode(ref _children, 1);
+    public NameSyntax Name => (NameSyntax)GetInlineSlot(ref _name, 1);
     public override SyntaxToken EqualsToken => GetToken(2);
-    public ExpressionSyntax Expression => (ExpressionSyntax)GetRequiredMultiNode(ref _children, 3);
+    public ExpressionSyntax Expression => (ExpressionSyntax)GetInlineSlot(ref _expression, 3);
     public SyntaxList<DefinitionAnnotationSyntax> Annotations => GetList<DefinitionAnnotationSyntax>(4);
 
     internal override SyntaxNode GetNodeAt(int index, int position)
-        => GetMultiNodeAt(ref _children, index, position);
+        => index == 1
+            ? GetInlineSlotAt(ref _name, 1, position)
+            : GetInlineSlotAt(ref _expression, 3, position);
 
     internal override SyntaxNode GetListElement(int parentSlot, GreenSyntaxList list, int listSlot, int position)
-        => GetMultiListElement(ref _children, parentSlot, list, listSlot, position);
+        => GetSingleListElement(ref _annotations, list, listSlot, position);
 
     public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitMParameterDefinition(this);
     public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitMParameterDefinition(this);
@@ -282,23 +302,27 @@ public sealed class MParameterDefinitionSyntax : QueryDefinitionSyntax
 /// <summary><c>ENTITY name = expr [annotations]</c> inside a query <c>DEFINE</c> section.</summary>
 public sealed class EntityDefinitionSyntax : QueryDefinitionSyntax
 {
-    private object?[]? _children;
+    private SyntaxNode? _name;
+    private SyntaxNode? _expression;
+    private object? _annotations;
 
     internal EntityDefinitionSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
     public SyntaxToken EntityKeyword => GetToken(0);
     public override SyntaxToken Keyword => EntityKeyword;
-    public NameSyntax Name => (NameSyntax)GetRequiredMultiNode(ref _children, 1);
+    public NameSyntax Name => (NameSyntax)GetInlineSlot(ref _name, 1);
     public override SyntaxToken EqualsToken => GetToken(2);
-    public ExpressionSyntax Expression => (ExpressionSyntax)GetRequiredMultiNode(ref _children, 3);
+    public ExpressionSyntax Expression => (ExpressionSyntax)GetInlineSlot(ref _expression, 3);
     public SyntaxList<DefinitionAnnotationSyntax> Annotations => GetList<DefinitionAnnotationSyntax>(4);
 
     internal override SyntaxNode GetNodeAt(int index, int position)
-        => GetMultiNodeAt(ref _children, index, position);
+        => index == 1
+            ? GetInlineSlotAt(ref _name, 1, position)
+            : GetInlineSlotAt(ref _expression, 3, position);
 
     internal override SyntaxNode GetListElement(int parentSlot, GreenSyntaxList list, int listSlot, int position)
-        => GetMultiListElement(ref _children, parentSlot, list, listSlot, position);
+        => GetSingleListElement(ref _annotations, list, listSlot, position);
 
     public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitEntityDefinition(this);
     public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitEntityDefinition(this);
@@ -318,19 +342,27 @@ public sealed class EntityDefinitionSyntax : QueryDefinitionSyntax
 /// <summary><c>EVALUATE expr [ WITH VISUAL SHAPE ... ] [ ORDER BY ... ] [ START AT ... ]</c>.</summary>
 public sealed class EvaluateStatementSyntax : QueryStatementSyntax
 {
-    private object?[]? _children;
+    private SyntaxNode? _expression;
+    private SyntaxNode? _visualShape;
+    private SyntaxNode? _orderBy;
+    private SyntaxNode? _startAt;
 
     internal EvaluateStatementSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
     public SyntaxToken EvaluateKeyword => GetToken(0);
-    public ExpressionSyntax Expression => (ExpressionSyntax)GetRequiredMultiNode(ref _children, 1);
-    public VisualShapeClauseSyntax? VisualShape => (VisualShapeClauseSyntax?)GetMultiNode(ref _children, 2);
-    public OrderByClauseSyntax? OrderBy => (OrderByClauseSyntax?)GetMultiNode(ref _children, 3);
-    public StartAtClauseSyntax? StartAt => (StartAtClauseSyntax?)GetMultiNode(ref _children, 4);
+    public ExpressionSyntax Expression => (ExpressionSyntax)GetInlineSlot(ref _expression, 1);
+    public VisualShapeClauseSyntax? VisualShape => (VisualShapeClauseSyntax?)GetInlineOptionalSlot(ref _visualShape, 2);
+    public OrderByClauseSyntax? OrderBy => (OrderByClauseSyntax?)GetInlineOptionalSlot(ref _orderBy, 3);
+    public StartAtClauseSyntax? StartAt => (StartAtClauseSyntax?)GetInlineOptionalSlot(ref _startAt, 4);
 
-    internal override SyntaxNode GetNodeAt(int index, int position)
-        => GetMultiNodeAt(ref _children, index, position);
+    internal override SyntaxNode GetNodeAt(int index, int position) => index switch
+    {
+        1 => GetInlineSlotAt(ref _expression, 1, position),
+        2 => GetInlineSlotAt(ref _visualShape, 2, position),
+        3 => GetInlineSlotAt(ref _orderBy, 3, position),
+        _ => GetInlineSlotAt(ref _startAt, 4, position)
+    };
 
     public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitEvaluateStatement(this);
     public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitEvaluateStatement(this);
@@ -484,23 +516,27 @@ public sealed class VisualShapeClauseSyntax : SyntaxNode
 /// <summary><c>AXIS &lt;AxisId&gt; [GROUP ...] [TOTAL ...] [ORDER BY ...] [BLANKS FIRST|LAST]</c> inside <c>WITH VISUAL SHAPE</c>.</summary>
 public sealed class VisualAxisClauseSyntax : SyntaxNode
 {
-    private object?[]? _children;
+    private SyntaxNode? _axisId;
+    private object? _clauses;
+    private SyntaxNode? _orderBy;
 
     internal VisualAxisClauseSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
     public SyntaxToken AxisKeyword => GetToken(0);
-    public ExpressionSyntax AxisId => (ExpressionSyntax)GetRequiredMultiNode(ref _children, 1);
+    public ExpressionSyntax AxisId => (ExpressionSyntax)GetInlineSlot(ref _axisId, 1);
     public SyntaxList<SyntaxNode> Clauses => GetList<SyntaxNode>(2);
-    public OrderByClauseSyntax? OrderBy => (OrderByClauseSyntax?)GetMultiNode(ref _children, 3);
+    public OrderByClauseSyntax? OrderBy => (OrderByClauseSyntax?)GetInlineOptionalSlot(ref _orderBy, 3);
     public SyntaxToken BlanksToken => GetToken(4);
     public SyntaxToken BlanksPositionToken => GetToken(5);
 
     internal override SyntaxNode GetNodeAt(int index, int position)
-        => GetMultiNodeAt(ref _children, index, position);
+        => index == 1
+            ? GetInlineSlotAt(ref _axisId, 1, position)
+            : GetInlineSlotAt(ref _orderBy, 3, position);
 
     internal override SyntaxNode GetListElement(int parentSlot, GreenSyntaxList list, int listSlot, int position)
-        => GetMultiListElement(ref _children, parentSlot, list, listSlot, position);
+        => GetSingleListElement(ref _clauses, list, listSlot, position);
 
     public IEnumerable<VisualGroupClauseSyntax> Groups => Clauses.OfType<VisualGroupClauseSyntax>();
     public IEnumerable<VisualTotalClauseSyntax> Totals => Clauses.OfType<VisualTotalClauseSyntax>();

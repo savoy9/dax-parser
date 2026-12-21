@@ -424,4 +424,117 @@ public sealed class RedTreeNavigationTests
         Assert.Null(anonRoot.TargetName);
         Assert.Same(anonRoot.Expression, anonRoot.ChildNodes().Single());
     }
+
+    [Fact]
+    public void Inline_typed_slots_on_all_query_and_root_nodes_preserve_cached_red_identity()
+    {
+        const string source = """
+            DEFINE
+                MEASURE 'Sales'[Total] = SUM('Sales'[Amount])
+                    FORMAT_STRING = "$#,0"
+                COLUMN 'Sales'[DoubleAmount] = 'Sales'[Amount] * 2
+                    DISPLAY_FOLDER = "Calc"
+                TABLE 'Summary' = SUMMARIZE('Sales', 'Date'[Year])
+                    DESCRIPTION = "Summary table"
+                FUNCTION Demo.Scale = (x : DECIMAL VAL = 1) => x * 10
+                    DESCRIPTION = "Scales input"
+                MPARAMETER 'RegionParam' = "AU"
+                    DESCRIPTION = "Region filter"
+                ENTITY 'Sales' = { (1) }
+                    DESCRIPTION = "Entity override"
+            WITH VISUAL SHAPE
+                AXIS ROWS
+                    GROUP 'Date'[Year]
+                    TOTAL 'Date'[Year]
+                    ORDER BY 'Date'[Year] ASC
+                    BLANKS FIRST
+                DENSIFY "IsTotal"
+            EVALUATE
+                SUMMARIZECOLUMNS('Date'[Year], "Total", [Total])
+            WITH VISUAL SHAPE
+                AXIS COLUMNS
+                    GROUP 'Date'[Year]
+                DENSIFY "IsTotal"
+            ORDER BY 'Date'[Year] DESC
+            START AT 2025
+            EVALUATE
+                ROW("Simple", 1)
+            """;
+
+        var tree = DaxSyntaxTree.ParseQuery(source);
+        Assert.Empty(tree.GetDiagnostics());
+        Assert.Equal(source, tree.Root.ToFullString());
+
+        var root = tree.GetQueryRoot();
+        var rootChildren = root.ChildNodes().ToArray();
+        Assert.Equal(4, rootChildren.Length);
+        Assert.Same(root.DefineSection, rootChildren[0]);
+        Assert.Same(root.VisualShape, rootChildren[1]);
+        Assert.Same(root.Statements[0], rootChildren[2]);
+        Assert.Same(root.Statements[1], rootChildren[3]);
+
+        // All 6 annotated QueryDefinitionSyntax subclasses cache Name, Expression/Lambda, and Annotations inline.
+        var defs = root.DefineSection!.Definitions;
+        Assert.Equal(6, defs.Count);
+
+        var measure = Assert.IsType<MeasureDefinitionSyntax>(defs[0]);
+        Assert.Same(measure.Name, measure.ChildNodes().ElementAt(0));
+        Assert.Same(measure.Expression, measure.ChildNodes().ElementAt(1));
+        Assert.Same(measure.Annotations[0], measure.ChildNodes().ElementAt(2));
+
+        var column = Assert.IsType<ColumnDefinitionSyntax>(defs[1]);
+        Assert.Same(column.Name, column.ChildNodes().ElementAt(0));
+        Assert.Same(column.Expression, column.ChildNodes().ElementAt(1));
+        Assert.Same(column.Annotations[0], column.ChildNodes().ElementAt(2));
+
+        var table = Assert.IsType<TableDefinitionSyntax>(defs[2]);
+        Assert.Same(table.Name, table.ChildNodes().ElementAt(0));
+        Assert.Same(table.Expression, table.ChildNodes().ElementAt(1));
+        Assert.Same(table.Annotations[0], table.ChildNodes().ElementAt(2));
+
+        var func = Assert.IsType<FunctionDefinitionSyntax>(defs[3]);
+        Assert.Same(func.Name, func.ChildNodes().ElementAt(0));
+        Assert.Same(func.Lambda, func.ChildNodes().ElementAt(1));
+        Assert.Same(func.Annotations[0], func.ChildNodes().ElementAt(2));
+
+        var mparam = Assert.IsType<MParameterDefinitionSyntax>(defs[4]);
+        Assert.Same(mparam.Name, mparam.ChildNodes().ElementAt(0));
+        Assert.Same(mparam.Expression, mparam.ChildNodes().ElementAt(1));
+        Assert.Same(mparam.Annotations[0], mparam.ChildNodes().ElementAt(2));
+
+        var entity = Assert.IsType<EntityDefinitionSyntax>(defs[5]);
+        Assert.Same(entity.Name, entity.ChildNodes().ElementAt(0));
+        Assert.Same(entity.Expression, entity.ChildNodes().ElementAt(1));
+        Assert.Same(entity.Annotations[0], entity.ChildNodes().ElementAt(2));
+
+        // VisualAxisClauseSyntax with AxisId, 2 Clauses, and OrderBy.
+        var axis = root.VisualShape!.Axes[0];
+        var axisChildren = axis.ChildNodes().ToArray();
+        Assert.Equal(4, axisChildren.Length);
+        Assert.Same(axis.AxisId, axisChildren[0]);
+        Assert.Same(axis.Clauses[0], axisChildren[1]);
+        Assert.Same(axis.Clauses[1], axisChildren[2]);
+        Assert.Same(axis.OrderBy, axisChildren[3]);
+
+        // EvaluateStatementSyntax with all optional clauses present and with all optional clauses absent.
+        var fullEval = Assert.IsType<EvaluateStatementSyntax>(root.Statements[0]);
+        var fullEvalChildren = fullEval.ChildNodes().ToArray();
+        Assert.Equal(4, fullEvalChildren.Length);
+        Assert.Same(fullEval.Expression, fullEvalChildren[0]);
+        Assert.Same(fullEval.VisualShape, fullEvalChildren[1]);
+        Assert.Same(fullEval.OrderBy, fullEvalChildren[2]);
+        Assert.Same(fullEval.StartAt, fullEvalChildren[3]);
+
+        var simpleEval = Assert.IsType<EvaluateStatementSyntax>(root.Statements[1]);
+        Assert.Same(simpleEval.Expression, simpleEval.ChildNodes().Single());
+        Assert.Null(simpleEval.VisualShape);
+        Assert.Null(simpleEval.OrderBy);
+        Assert.Null(simpleEval.StartAt);
+
+        // QueryCompilationUnitSyntax with no DefineSection and no VisualShape.
+        var bareQuery = DaxSyntaxTree.ParseQuery("EVALUATE { 1 }").GetQueryRoot();
+        Assert.Null(bareQuery.DefineSection);
+        Assert.Null(bareQuery.VisualShape);
+        Assert.Same(bareQuery.Statements[0], bareQuery.ChildNodes().Single());
+    }
 }

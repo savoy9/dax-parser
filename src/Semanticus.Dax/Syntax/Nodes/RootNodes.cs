@@ -59,21 +59,25 @@ public sealed class UdfBodyCompilationUnitSyntax : CompilationUnitSyntax
 /// <summary>Root for DAX queries: <c>[ DEFINE ... ] [ WITH VISUAL SHAPE ... ] statement* EOF</c>.</summary>
 public sealed class QueryCompilationUnitSyntax : CompilationUnitSyntax
 {
-    private object?[]? _children;
+    private SyntaxNode? _defineSection;
+    private SyntaxNode? _visualShape;
+    private object? _statements;
 
     internal QueryCompilationUnitSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
-    public DefineSectionSyntax? DefineSection => (DefineSectionSyntax?)GetMultiNode(ref _children, 0);
-    public VisualShapeClauseSyntax? VisualShape => (VisualShapeClauseSyntax?)GetMultiNode(ref _children, 1);
+    public DefineSectionSyntax? DefineSection => (DefineSectionSyntax?)GetInlineOptionalSlot(ref _defineSection, 0);
+    public VisualShapeClauseSyntax? VisualShape => (VisualShapeClauseSyntax?)GetInlineOptionalSlot(ref _visualShape, 1);
     public SyntaxList<QueryStatementSyntax> Statements => GetList<QueryStatementSyntax>(2);
     public override SyntaxToken EndOfFileToken => GetToken(3);
 
     internal override SyntaxNode GetNodeAt(int index, int position)
-        => GetMultiNodeAt(ref _children, index, position);
+        => index == 0
+            ? GetInlineSlotAt(ref _defineSection, 0, position)
+            : GetInlineSlotAt(ref _visualShape, 1, position);
 
     internal override SyntaxNode GetListElement(int parentSlot, GreenSyntaxList list, int listSlot, int position)
-        => GetMultiListElement(ref _children, parentSlot, list, listSlot, position);
+        => GetSingleListElement(ref _statements, list, listSlot, position);
 
     public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitQueryCompilationUnit(this);
     public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitQueryCompilationUnit(this);
