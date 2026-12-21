@@ -5,14 +5,17 @@ namespace Semanticus.Dax.Syntax;
 /// <summary>Root for all nine expression source kinds: <c>[ '=' ] expr EOF</c>.</summary>
 public sealed class ExpressionCompilationUnitSyntax : CompilationUnitSyntax
 {
+    private SyntaxNode? _expression;
+
     internal ExpressionCompilationUnitSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
-    internal override bool HasSingleChildSlot => true;
-
     public SyntaxToken LeadingEqualsToken => GetToken(0);
-    public ExpressionSyntax Expression => (ExpressionSyntax)GetRequiredNode(1);
+    public ExpressionSyntax Expression => (ExpressionSyntax)GetInlineSlot(ref _expression, 1);
     public override SyntaxToken EndOfFileToken => GetToken(2);
+
+    internal override SyntaxNode GetNodeAt(int index, int position)
+        => GetInlineSlotAt(ref _expression, 1, position);
 
     public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitExpressionCompilationUnit(this);
     public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitExpressionCompilationUnit(this);
@@ -30,13 +33,16 @@ public sealed class ExpressionCompilationUnitSyntax : CompilationUnitSyntax
 /// <summary>Root for model-UDF lambda bodies: <c>lambda EOF</c>.</summary>
 public sealed class UdfBodyCompilationUnitSyntax : CompilationUnitSyntax
 {
+    private SyntaxNode? _lambda;
+
     internal UdfBodyCompilationUnitSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
-    internal override bool HasSingleChildSlot => true;
-
-    public LambdaExpressionSyntax Lambda => (LambdaExpressionSyntax)GetRequiredNode(0);
+    public LambdaExpressionSyntax Lambda => (LambdaExpressionSyntax)GetInlineSlot0(ref _lambda);
     public override SyntaxToken EndOfFileToken => GetToken(1);
+
+    internal override SyntaxNode GetNodeAt(int index, int position)
+        => GetInlineSlotAt(ref _lambda, 0, position);
 
     public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitUdfBodyCompilationUnit(this);
     public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitUdfBodyCompilationUnit(this);
@@ -53,13 +59,21 @@ public sealed class UdfBodyCompilationUnitSyntax : CompilationUnitSyntax
 /// <summary>Root for DAX queries: <c>[ DEFINE ... ] [ WITH VISUAL SHAPE ... ] statement* EOF</c>.</summary>
 public sealed class QueryCompilationUnitSyntax : CompilationUnitSyntax
 {
+    private object?[]? _children;
+
     internal QueryCompilationUnitSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
-    public DefineSectionSyntax? DefineSection => (DefineSectionSyntax?)GetNode(0);
-    public VisualShapeClauseSyntax? VisualShape => (VisualShapeClauseSyntax?)GetNode(1);
+    public DefineSectionSyntax? DefineSection => (DefineSectionSyntax?)GetMultiNode(ref _children, 0);
+    public VisualShapeClauseSyntax? VisualShape => (VisualShapeClauseSyntax?)GetMultiNode(ref _children, 1);
     public SyntaxList<QueryStatementSyntax> Statements => GetList<QueryStatementSyntax>(2);
     public override SyntaxToken EndOfFileToken => GetToken(3);
+
+    internal override SyntaxNode GetNodeAt(int index, int position)
+        => GetMultiNodeAt(ref _children, index, position);
+
+    internal override SyntaxNode GetListElement(int parentSlot, GreenSyntaxList list, int listSlot, int position)
+        => GetMultiListElement(ref _children, parentSlot, list, listSlot, position);
 
     public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitQueryCompilationUnit(this);
     public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitQueryCompilationUnit(this);
@@ -82,14 +96,17 @@ public sealed class QueryCompilationUnitSyntax : CompilationUnitSyntax
 /// <summary>Root for visual calculations: <c>[ '=' ] expr EOF</c>.</summary>
 public sealed class VisualCalculationCompilationUnitSyntax : CompilationUnitSyntax
 {
+    private SyntaxNode? _expression;
+
     internal VisualCalculationCompilationUnitSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
-    internal override bool HasSingleChildSlot => true;
-
     public SyntaxToken LeadingEqualsToken => GetToken(0);
-    public ExpressionSyntax Expression => (ExpressionSyntax)GetRequiredNode(1);
+    public ExpressionSyntax Expression => (ExpressionSyntax)GetInlineSlot(ref _expression, 1);
     public override SyntaxToken EndOfFileToken => GetToken(2);
+
+    internal override SyntaxNode GetNodeAt(int index, int position)
+        => GetInlineSlotAt(ref _expression, 1, position);
 
     public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitVisualCalculationCompilationUnit(this);
     public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitVisualCalculationCompilationUnit(this);
@@ -107,14 +124,20 @@ public sealed class VisualCalculationCompilationUnitSyntax : CompilationUnitSynt
 /// <summary>Root for formula definitions: <c>[ MEASURE | COLUMN | TABLE ] [ target '=' ] expr EOF</c>.</summary>
 public sealed class FormulaDefinitionCompilationUnitSyntax : CompilationUnitSyntax
 {
+    private SyntaxNode? _targetName;
+    private SyntaxNode? _expression;
+
     internal FormulaDefinitionCompilationUnitSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
     public SyntaxToken DefinitionKeyword => GetToken(0);
-    public NameSyntax? TargetName => (NameSyntax?)GetNode(1);
+    public NameSyntax? TargetName => (NameSyntax?)GetInlineOptionalSlot(ref _targetName, 1);
     public SyntaxToken EqualsToken => GetToken(2);
-    public ExpressionSyntax Expression => (ExpressionSyntax)GetRequiredNode(3);
+    public ExpressionSyntax Expression => (ExpressionSyntax)GetInlineSlot(ref _expression, 3);
     public override SyntaxToken EndOfFileToken => GetToken(4);
+
+    internal override SyntaxNode GetNodeAt(int index, int position)
+        => index == 1 ? GetInlineSlotAt(ref _targetName, 1, position) : GetInlineSlotAt(ref _expression, 3, position);
 
     public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitFormulaDefinitionCompilationUnit(this);
     public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitFormulaDefinitionCompilationUnit(this);

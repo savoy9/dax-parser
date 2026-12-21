@@ -379,4 +379,49 @@ public sealed class RedTreeNavigationTests
         Assert.Equal(2, firstTwoTokens.Length);
         Assert.Equal(fastTokens.Length, root.DescendantTokens().Count());
     }
+
+    [Fact]
+    public void Typed_inline_slots_on_parameter_visual_shape_and_formula_definition_preserve_identity()
+    {
+        // ParameterSyntax with both optional slots present, and with only one / neither present.
+        var udf = DaxSyntaxTree.ParseUdfBody("(a : INT64 = 1, b : DECIMAL, c) => a + b + c");
+        var parameters = udf.GetUdfBodyRoot().Lambda.ParameterList.Parameters;
+        Assert.Equal(3, parameters.Count);
+
+        Assert.Same(parameters[0].TypeClause, parameters[0].ChildNodes().First());
+        Assert.Same(parameters[0].Default, parameters[0].ChildNodes().Last());
+        Assert.Same(parameters[1].TypeClause, parameters[1].ChildNodes().Single());
+        Assert.Null(parameters[1].Default);
+        Assert.Null(parameters[2].TypeClause);
+        Assert.Null(parameters[2].Default);
+        Assert.Empty(parameters[2].ChildNodes());
+
+        // VisualShapeClauseSyntax with Axes + Densify.
+        var query = DaxSyntaxTree.ParseQuery("""
+            EVALUATE ROW("X", 1)
+            WITH VISUAL SHAPE
+                AXIS 0
+                    GROUP 'Date'[Year]
+                DENSIFY "IsTotal"
+            """);
+        var eval = (EvaluateStatementSyntax)query.GetQueryRoot().Statements[0];
+        var shape = eval.VisualShape!;
+        var axis0 = shape.Axes[0];
+        var densify = shape.Densify!;
+        Assert.Same(axis0, shape.ChildNodes().First());
+        Assert.Same(densify, shape.ChildNodes().Last());
+        Assert.Same(axis0, shape.Axes[0]);
+        Assert.Same(densify, shape.Densify);
+
+        // FormulaDefinitionCompilationUnitSyntax with and without TargetName.
+        var namedFormula = DaxSyntaxTree.ParseFormulaDefinition("MEASURE 'Sales'[Total] = SUM('Sales'[Amount])");
+        var namedRoot = namedFormula.GetFormulaDefinitionRoot();
+        Assert.Same(namedRoot.TargetName, namedRoot.ChildNodes().First());
+        Assert.Same(namedRoot.Expression, namedRoot.ChildNodes().Last());
+
+        var anonFormula = DaxSyntaxTree.ParseFormulaDefinition("= 1 + 2");
+        var anonRoot = anonFormula.GetFormulaDefinitionRoot();
+        Assert.Null(anonRoot.TargetName);
+        Assert.Same(anonRoot.Expression, anonRoot.ChildNodes().Single());
+    }
 }

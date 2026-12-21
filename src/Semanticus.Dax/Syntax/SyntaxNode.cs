@@ -13,12 +13,7 @@ public abstract class SyntaxNode
 {
     internal readonly GreenSyntaxNode Green;
     private readonly DaxSyntaxTree _tree;
-    // Inline storage for materialized red children:
-    // - When HasSingleChildSlot is true: direct node or 1-element list stores SyntaxNode; multi-element list stores SyntaxNode?[].
-    // - When HasSingleChildSlot is false: object?[] of length Green.SlotCount (direct slots / 1-element lists store SyntaxNode; multi-element lists store SyntaxNode?[]).
-    private object? _materialized;
 
-    internal virtual bool HasSingleChildSlot => false;
     internal virtual bool HasChildNodes => true;
 
     // Test seam: counts work pulled from the lazy token walk without changing the public surface.
@@ -1243,49 +1238,28 @@ public abstract class SyntaxNode
             ? new SyntaxToken(token, this, GetSlotOffset(index), _tree)
             : default;
 
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private object?[] EnsureMaterializedArray()
-    {
-        if (Volatile.Read(ref _materialized) is object?[] existing)
-            return existing;
-
-        var created = new object?[Green.SlotCount];
-        return (object?[])(Interlocked.CompareExchange(ref _materialized, created, null) ?? created);
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal virtual SyntaxNode GetNodeAt(int index, int position)
-    {
-        var cache = _materialized;
-        if (cache is SyntaxNode single)
-            return single;
-        if (cache is object?[] arr && arr[index] is SyntaxNode fast)
-            return fast;
+        => throw new InvalidOperationException($"{Kind} has no child node at slot {index}.");
 
-        return GetNodeAtSlow(index, position);
-    }
+    internal virtual SyntaxNode GetListElement(int parentSlot, GreenSyntaxList list, int listSlot, int position)
+        => throw new InvalidOperationException($"{Kind} has no child syntax list at slot {parentSlot}.");
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private protected SyntaxNode GetInlineSlot0()
-        => _materialized is SyntaxNode fast ? fast : GetInlineSlot0Slow(Position);
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private protected SyntaxNode GetInlineSlot0At(int position)
-        => _materialized is SyntaxNode fast ? fast : GetInlineSlot0Slow(position);
-
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private SyntaxNode GetInlineSlot0Slow(int position)
-    {
-        if (Volatile.Read(ref _materialized) is SyntaxNode existing)
-            return existing;
-
-        var created = ((GreenSyntaxNode)Green.GetSlot(0)!).CreateRed(this, position, _tree);
-        return (SyntaxNode)(Interlocked.CompareExchange(ref _materialized, created, null) ?? created);
-    }
+    private protected SyntaxNode GetInlineSlot0(ref SyntaxNode? field)
+        => field ?? GetInlineSlotSlow(ref field, 0, Position);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private protected SyntaxNode GetInlineSlot(ref SyntaxNode? field, int index)
         => field ?? GetInlineSlotSlow(ref field, index, GetSlotOffset(index));
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private protected SyntaxNode? GetInlineOptionalSlot(ref SyntaxNode? field, int index)
+    {
+        if (field is { } fast) return fast;
+        return Green.GetSlot(index) is GreenSyntaxNode green && !green.IsList
+            ? GetInlineSlotSlow(ref field, index, GetSlotOffset(index))
+            : null;
+    }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private protected SyntaxNode GetInlineSlotAt(ref SyntaxNode? field, int index, int position)
@@ -1301,19 +1275,96 @@ public abstract class SyntaxNode
         return Interlocked.CompareExchange(ref field, created, null) ?? created;
     }
 
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private SyntaxNode GetNodeAtSlow(int index, int position)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private protected SyntaxNode GetSingleListElement(ref object? field, GreenSyntaxList list, int listSlot, int position)
     {
-        if (HasSingleChildSlot)
+        var cache = field;
+        var slotCount = list.SlotCount;
+        var isSeparated = slotCount >= 2 && list.GetSlot(1) is GreenToken;
+        if (slotCount == 1 || (slotCount == 2 && isSeparated))
         {
-            if (Volatile.Read(ref _materialized) is SyntaxNode existingSingle)
-                return existingSingle;
-
-            var singleNode = ((GreenSyntaxNode)Green.GetSlot(index)!).CreateRed(this, position, _tree);
-            return (SyntaxNode)(Interlocked.CompareExchange(ref _materialized, singleNode, null) ?? singleNode);
+            if (cache is SyntaxNode single)
+                return single;
+        }
+        else if (cache is SyntaxNode?[] directList)
+        {
+            var cacheIndex = isSeparated ? (listSlot >> 1) : listSlot;
+            if (directList[cacheIndex] is { } fast)
+                return fast;
         }
 
-        var cache = EnsureMaterializedArray();
+        return GetSingleListElementSlow(ref field, list, listSlot, position);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private SyntaxNode GetSingleListElementSlow(ref object? field, GreenSyntaxList list, int listSlot, int position)
+    {
+        var slotCount = list.SlotCount;
+        var isSeparated = slotCount >= 2 && list.GetSlot(1) is GreenToken;
+        if (slotCount == 1 || (slotCount == 2 && isSeparated))
+        {
+            if (Volatile.Read(ref field) is SyntaxNode existingSingle)
+                return existingSingle;
+
+            var singleItem = ((GreenSyntaxNode)list.GetSlot(0)!).CreateRed(this, position, _tree);
+            return (SyntaxNode)(Interlocked.CompareExchange(ref field, singleItem, null) ?? singleItem);
+        }
+
+        var cacheIndex = isSeparated ? (listSlot >> 1) : listSlot;
+        var cacheLength = isSeparated ? ((slotCount + 1) >> 1) : slotCount;
+        var directList = Volatile.Read(ref field) as SyntaxNode?[];
+        if (directList is null)
+        {
+            var createdList = new SyntaxNode?[cacheLength];
+            directList = (SyntaxNode?[])(Interlocked.CompareExchange(ref field, createdList, null) ?? createdList);
+        }
+
+        var existingDirect = Volatile.Read(ref directList[cacheIndex]);
+        if (existingDirect is not null) return existingDirect;
+
+        var directItem = ((GreenSyntaxNode)list.GetSlot(listSlot)!).CreateRed(this, position, _tree);
+        return Interlocked.CompareExchange(ref directList[cacheIndex], directItem, null) ?? directItem;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private object?[] EnsureMultiArray(ref object?[]? field)
+    {
+        var existing = Volatile.Read(ref field);
+        if (existing is not null) return existing;
+
+        var created = new object?[Green.SlotCount];
+        return Interlocked.CompareExchange(ref field, created, null) ?? created;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private protected SyntaxNode? GetMultiNode(ref object?[]? field, int index)
+    {
+        var arr = field;
+        if (arr is not null && arr[index] is SyntaxNode fast)
+            return fast;
+        return Green.GetSlot(index) is GreenSyntaxNode green && !green.IsList
+            ? GetMultiNodeAtSlow(ref field, index, GetSlotOffset(index))
+            : null;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private protected SyntaxNode GetRequiredMultiNode(ref object?[]? field, int index)
+        => GetMultiNode(ref field, index)
+           ?? throw new InvalidOperationException($"{Kind} slot {index} is required but the green slot is null.");
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private protected SyntaxNode GetMultiNodeAt(ref object?[]? field, int index, int position)
+    {
+        var arr = field;
+        if (arr is not null && arr[index] is SyntaxNode fast)
+            return fast;
+        return GetMultiNodeAtSlow(ref field, index, position);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private SyntaxNode GetMultiNodeAtSlow(ref object?[]? field, int index, int position)
+    {
+        var cache = EnsureMultiArray(ref field);
         if (Volatile.Read(ref cache[index]) is SyntaxNode existing)
             return existing;
 
@@ -1322,71 +1373,36 @@ public abstract class SyntaxNode
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal SyntaxNode GetListElement(int parentSlot, GreenSyntaxList list, int listSlot, int position)
+    private protected SyntaxNode GetMultiListElement(ref object?[]? field, int parentSlot, GreenSyntaxList list, int listSlot, int position)
     {
-        var cache = _materialized;
-        var slotCount = list.SlotCount;
-        var isSeparated = slotCount >= 2 && list.GetSlot(1) is GreenToken;
-        if (slotCount == 1 || (slotCount == 2 && isSeparated))
+        var arr = field;
+        if (arr is not null)
         {
-            if (cache is SyntaxNode single)
-                return single;
-            if (cache is object?[] arr && arr[parentSlot] is SyntaxNode fastSingle)
-                return fastSingle;
-        }
-        else
-        {
-            var cacheIndex = isSeparated ? (listSlot >> 1) : listSlot;
-            if (cache is SyntaxNode?[] directList)
+            var slotCount = list.SlotCount;
+            var isSeparated = slotCount >= 2 && list.GetSlot(1) is GreenToken;
+            if (slotCount == 1 || (slotCount == 2 && isSeparated))
             {
-                if (directList[cacheIndex] is { } fast)
-                    return fast;
+                if (arr[parentSlot] is SyntaxNode fastSingle)
+                    return fastSingle;
             }
-            else if (cache is object?[] arr && arr[parentSlot] is SyntaxNode?[] listCache && listCache[cacheIndex] is { } fast)
+            else if (arr[parentSlot] is SyntaxNode?[] listCache)
             {
-                return fast;
+                var cacheIndex = isSeparated ? (listSlot >> 1) : listSlot;
+                if (listCache[cacheIndex] is { } fast)
+                    return fast;
             }
         }
 
-        return GetListElementSlow(parentSlot, list, listSlot, position);
+        return GetMultiListElementSlow(ref field, parentSlot, list, listSlot, position);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private SyntaxNode GetListElementSlow(int parentSlot, GreenSyntaxList list, int listSlot, int position)
+    private SyntaxNode GetMultiListElementSlow(ref object?[]? field, int parentSlot, GreenSyntaxList list, int listSlot, int position)
     {
+        var cache = EnsureMultiArray(ref field);
         var slotCount = list.SlotCount;
         var isSeparated = slotCount >= 2 && list.GetSlot(1) is GreenToken;
-        var isSingleNodeList = slotCount == 1 || (slotCount == 2 && isSeparated);
-        var cacheIndex = isSeparated ? (listSlot >> 1) : listSlot;
-        var cacheLength = isSeparated ? ((slotCount + 1) >> 1) : slotCount;
-
-        if (HasSingleChildSlot)
-        {
-            if (isSingleNodeList)
-            {
-                if (Volatile.Read(ref _materialized) is SyntaxNode existingSingle)
-                    return existingSingle;
-
-                var singleItem = ((GreenSyntaxNode)list.GetSlot(0)!).CreateRed(this, position, _tree);
-                return (SyntaxNode)(Interlocked.CompareExchange(ref _materialized, singleItem, null) ?? singleItem);
-            }
-
-            var directList = Volatile.Read(ref _materialized) as SyntaxNode?[];
-            if (directList is null)
-            {
-                var createdList = new SyntaxNode?[cacheLength];
-                directList = (SyntaxNode?[])(Interlocked.CompareExchange(ref _materialized, createdList, null) ?? createdList);
-            }
-
-            var existingDirect = Volatile.Read(ref directList[cacheIndex]);
-            if (existingDirect is not null) return existingDirect;
-
-            var directItem = ((GreenSyntaxNode)list.GetSlot(listSlot)!).CreateRed(this, position, _tree);
-            return Interlocked.CompareExchange(ref directList[cacheIndex], directItem, null) ?? directItem;
-        }
-
-        var cache = EnsureMaterializedArray();
-        if (isSingleNodeList)
+        if (slotCount == 1 || (slotCount == 2 && isSeparated))
         {
             if (Volatile.Read(ref cache[parentSlot]) is SyntaxNode existing)
                 return existing;
@@ -1394,6 +1410,8 @@ public abstract class SyntaxNode
             return (SyntaxNode)(Interlocked.CompareExchange(ref cache[parentSlot], created, null) ?? created);
         }
 
+        var cacheIndex = isSeparated ? (listSlot >> 1) : listSlot;
+        var cacheLength = isSeparated ? ((slotCount + 1) >> 1) : slotCount;
         var listCache = Volatile.Read(ref cache[parentSlot]) as SyntaxNode?[];
         if (listCache is null)
         {
@@ -1407,29 +1425,6 @@ public abstract class SyntaxNode
         var item = ((GreenSyntaxNode)list.GetSlot(listSlot)!).CreateRed(this, position, _tree);
         return Interlocked.CompareExchange(ref listCache[cacheIndex], item, null) ?? item;
     }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private protected SyntaxNode? GetNode(int index)
-    {
-        var cache = _materialized;
-        if (cache is SyntaxNode single)
-            return single;
-        if (cache is object?[] arr && arr[index] is SyntaxNode fast)
-            return fast;
-
-        return GetNodeSlow(index);
-    }
-
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private SyntaxNode? GetNodeSlow(int index)
-    {
-        if (Green.GetSlot(index) is not GreenSyntaxNode green || green.IsList) return null;
-        return GetNodeAtSlow(index, GetSlotOffset(index));
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private protected SyntaxNode GetRequiredNode(int index)
-        => GetNode(index) ?? throw new InvalidOperationException($"{Kind} slot {index} is required but the green slot is null.");
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private protected SyntaxList<TNode> GetList<TNode>(int index) where TNode : SyntaxNode

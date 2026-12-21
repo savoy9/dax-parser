@@ -5,14 +5,17 @@ namespace Semanticus.Dax.Syntax;
 /// <summary>An expression wrapped in parentheses, such as <c>(a + b)</c>.</summary>
 public sealed class ParenthesizedExpressionSyntax : ExpressionSyntax
 {
+    private SyntaxNode? _expression;
+
     internal ParenthesizedExpressionSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
-    internal override bool HasSingleChildSlot => true;
-
     public SyntaxToken OpenParenToken => GetToken(0);
-    public ExpressionSyntax Expression => (ExpressionSyntax)GetRequiredNode(1);
+    public ExpressionSyntax Expression => (ExpressionSyntax)GetInlineSlot(ref _expression, 1);
     public SyntaxToken CloseParenToken => GetToken(2);
+
+    internal override SyntaxNode GetNodeAt(int index, int position)
+        => GetInlineSlotAt(ref _expression, 1, position);
 
     public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitParenthesizedExpression(this);
     public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitParenthesizedExpression(this);
@@ -30,13 +33,16 @@ public sealed class ParenthesizedExpressionSyntax : ExpressionSyntax
 /// <summary>A prefix unary operator expression such as <c>-x</c>, <c>+x</c>, or <c>NOT x</c>.</summary>
 public sealed class PrefixUnaryExpressionSyntax : ExpressionSyntax
 {
+    private SyntaxNode? _operand;
+
     internal PrefixUnaryExpressionSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
-    internal override bool HasSingleChildSlot => true;
-
     public SyntaxToken OperatorToken => GetToken(0);
-    public ExpressionSyntax Operand => (ExpressionSyntax)GetRequiredNode(1);
+    public ExpressionSyntax Operand => (ExpressionSyntax)GetInlineSlot(ref _operand, 1);
+
+    internal override SyntaxNode GetNodeAt(int index, int position)
+        => GetInlineSlotAt(ref _operand, 1, position);
 
     public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitPrefixUnaryExpression(this);
     public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitPrefixUnaryExpression(this);
@@ -53,17 +59,18 @@ public sealed class PrefixUnaryExpressionSyntax : ExpressionSyntax
 /// <summary>A binary operator expression such as <c>a + b</c>, <c>a &amp;&amp; b</c>, or <c>a == b</c>.</summary>
 public sealed class BinaryExpressionSyntax : ExpressionSyntax
 {
+    private SyntaxNode? _left;
     private SyntaxNode? _right;
 
     internal BinaryExpressionSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
-    public ExpressionSyntax Left => (ExpressionSyntax)GetInlineSlot0();
+    public ExpressionSyntax Left => (ExpressionSyntax)GetInlineSlot0(ref _left);
     public SyntaxToken OperatorToken => GetToken(1);
     public ExpressionSyntax Right => (ExpressionSyntax)GetInlineSlot(ref _right, 2);
 
     internal override SyntaxNode GetNodeAt(int index, int position)
-        => index == 0 ? GetInlineSlot0At(position) : GetInlineSlotAt(ref _right, 2, position);
+        => index == 0 ? GetInlineSlotAt(ref _left, 0, position) : GetInlineSlotAt(ref _right, 2, position);
 
     public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitBinaryExpression(this);
     public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitBinaryExpression(this);
@@ -81,17 +88,18 @@ public sealed class BinaryExpressionSyntax : ExpressionSyntax
 /// <summary>A DAX <c>IN</c> membership test expression such as <c>'Sales'[Year] IN { 2025, 2026 }</c>.</summary>
 public sealed class MembershipExpressionSyntax : ExpressionSyntax
 {
+    private SyntaxNode? _left;
     private SyntaxNode? _right;
 
     internal MembershipExpressionSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
-    public ExpressionSyntax Left => (ExpressionSyntax)GetInlineSlot0();
+    public ExpressionSyntax Left => (ExpressionSyntax)GetInlineSlot0(ref _left);
     public SyntaxToken InKeyword => GetToken(1);
     public ExpressionSyntax Right => (ExpressionSyntax)GetInlineSlot(ref _right, 2);
 
     internal override SyntaxNode GetNodeAt(int index, int position)
-        => index == 0 ? GetInlineSlot0At(position) : GetInlineSlotAt(ref _right, 2, position);
+        => index == 0 ? GetInlineSlotAt(ref _left, 0, position) : GetInlineSlotAt(ref _right, 2, position);
 
     public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitMembershipExpression(this);
     public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitMembershipExpression(this);
@@ -109,16 +117,17 @@ public sealed class MembershipExpressionSyntax : ExpressionSyntax
 /// <summary>A function or UDF invocation expression such as <c>SUM('Sales'[Amount])</c>.</summary>
 public sealed class CallExpressionSyntax : ExpressionSyntax
 {
+    private SyntaxNode? _name;
     private SyntaxNode? _argumentList;
 
     internal CallExpressionSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
-    public NameSyntax Name => (NameSyntax)GetInlineSlot0();
+    public NameSyntax Name => (NameSyntax)GetInlineSlot0(ref _name);
     public ArgumentListSyntax ArgumentList => (ArgumentListSyntax)GetInlineSlot(ref _argumentList, 1);
 
     internal override SyntaxNode GetNodeAt(int index, int position)
-        => index == 0 ? GetInlineSlot0At(position) : GetInlineSlotAt(ref _argumentList, 1, position);
+        => index == 0 ? GetInlineSlotAt(ref _name, 0, position) : GetInlineSlotAt(ref _argumentList, 1, position);
 
     /// <summary>Decoded function or UDF name without trivia (for example, <c>SUM</c>, <c>PERCENTILE.INC</c>, or <c>Demo.Total</c>).</summary>
     public string FunctionName => Name switch
@@ -165,18 +174,20 @@ public sealed class LiteralExpressionSyntax : ExpressionSyntax
 /// <summary>A <c>VAR ... RETURN ...</c> expression block.</summary>
 public sealed class VariableExpressionSyntax : ExpressionSyntax
 {
+    private object? _declarations;
     private SyntaxNode? _return;
 
     internal VariableExpressionSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
-
-    internal override bool HasSingleChildSlot => true;
 
     public SyntaxList<VariableDeclarationSyntax> Declarations => GetList<VariableDeclarationSyntax>(0);
     public ReturnClauseSyntax Return => (ReturnClauseSyntax)GetInlineSlot(ref _return, 1);
 
     internal override SyntaxNode GetNodeAt(int index, int position)
         => GetInlineSlotAt(ref _return, 1, position);
+
+    internal override SyntaxNode GetListElement(int parentSlot, GreenSyntaxList list, int listSlot, int position)
+        => GetSingleListElement(ref _declarations, list, listSlot, position);
 
     public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitVariableExpression(this);
     public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitVariableExpression(this);
@@ -193,10 +204,13 @@ public sealed class VariableExpressionSyntax : ExpressionSyntax
 /// <summary>A DAX table constructor expression enclosed in braces, such as <c>{ 1, 2, 3 }</c>.</summary>
 public sealed class TableConstructorExpressionSyntax : ExpressionSyntax
 {
+    private object? _elements;
+
     internal TableConstructorExpressionSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
-    internal override bool HasSingleChildSlot => true;
+    internal override SyntaxNode GetListElement(int parentSlot, GreenSyntaxList list, int listSlot, int position)
+        => GetSingleListElement(ref _elements, list, listSlot, position);
 
     public SyntaxToken OpenBraceToken => GetToken(0);
     public SeparatedSyntaxList<ExpressionSyntax> Elements => GetSeparatedList<ExpressionSyntax>(1);
@@ -218,10 +232,13 @@ public sealed class TableConstructorExpressionSyntax : ExpressionSyntax
 /// <summary>A parenthesized row tuple inside a table constructor, such as <c>(1, "A")</c>.</summary>
 public sealed class RowConstructorExpressionSyntax : ExpressionSyntax
 {
+    private object? _fields;
+
     internal RowConstructorExpressionSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
-    internal override bool HasSingleChildSlot => true;
+    internal override SyntaxNode GetListElement(int parentSlot, GreenSyntaxList list, int listSlot, int position)
+        => GetSingleListElement(ref _fields, list, listSlot, position);
 
     public SyntaxToken OpenParenToken => GetToken(0);
     public SeparatedSyntaxList<ExpressionSyntax> Fields => GetSeparatedList<ExpressionSyntax>(1);
@@ -243,17 +260,18 @@ public sealed class RowConstructorExpressionSyntax : ExpressionSyntax
 /// <summary>A UDF lambda expression of the form <c>(params) =&gt; body</c>.</summary>
 public sealed class LambdaExpressionSyntax : ExpressionSyntax
 {
+    private SyntaxNode? _parameterList;
     private SyntaxNode? _body;
 
     internal LambdaExpressionSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
-    public ParameterListSyntax ParameterList => (ParameterListSyntax)GetInlineSlot0();
+    public ParameterListSyntax ParameterList => (ParameterListSyntax)GetInlineSlot0(ref _parameterList);
     public SyntaxToken ArrowToken => GetToken(1);
     public ExpressionSyntax Body => (ExpressionSyntax)GetInlineSlot(ref _body, 2);
 
     internal override SyntaxNode GetNodeAt(int index, int position)
-        => index == 0 ? GetInlineSlot0At(position) : GetInlineSlotAt(ref _body, 2, position);
+        => index == 0 ? GetInlineSlotAt(ref _parameterList, 0, position) : GetInlineSlotAt(ref _body, 2, position);
 
     public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitLambdaExpression(this);
     public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitLambdaExpression(this);

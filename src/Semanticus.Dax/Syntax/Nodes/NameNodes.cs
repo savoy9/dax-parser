@@ -92,16 +92,17 @@ public sealed class BracketedNameSyntax : NameSyntax
 /// <summary>A table-qualified column or measure reference such as <c>'Sales'[Amount]</c>.</summary>
 public sealed class QualifiedNameSyntax : NameSyntax
 {
+    private SyntaxNode? _qualifier;
     private SyntaxNode? _name;
 
     internal QualifiedNameSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
-    public NameSyntax Qualifier => (NameSyntax)GetInlineSlot0();
+    public NameSyntax Qualifier => (NameSyntax)GetInlineSlot0(ref _qualifier);
     public BracketedNameSyntax Name => (BracketedNameSyntax)GetInlineSlot(ref _name, 1);
 
     internal override SyntaxNode GetNodeAt(int index, int position)
-        => index == 0 ? GetInlineSlot0At(position) : GetInlineSlotAt(ref _name, 1, position);
+        => index == 0 ? GetInlineSlotAt(ref _qualifier, 0, position) : GetInlineSlotAt(ref _name, 1, position);
 
     /// <summary>Decoded table or qualifier name (for example, <c>Sales</c> from <c>'Sales'[Amount]</c>).</summary>
     public string QualifierName => Qualifier switch
@@ -131,10 +132,13 @@ public sealed class QualifiedNameSyntax : NameSyntax
 /// <summary>A dot-separated qualified name such as <c>PERCENTILE.INC</c> or <c>MyTeam.Margin</c>.</summary>
 public sealed class DottedNameSyntax : NameSyntax
 {
+    private object? _segments;
+
     internal DottedNameSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
-    internal override bool HasSingleChildSlot => true;
+    internal override SyntaxNode GetListElement(int parentSlot, GreenSyntaxList list, int listSlot, int position)
+        => GetSingleListElement(ref _segments, list, listSlot, position);
 
     public SeparatedSyntaxList<IdentifierNameSyntax> Segments => GetSeparatedList<IdentifierNameSyntax>(0);
 

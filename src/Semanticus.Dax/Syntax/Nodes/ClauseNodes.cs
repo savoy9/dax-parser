@@ -5,10 +5,13 @@ namespace Semanticus.Dax.Syntax;
 /// <summary>A parenthesized list of call arguments, such as <c>(a, b)</c>.</summary>
 public sealed class ArgumentListSyntax : SyntaxNode
 {
+    private object? _arguments;
+
     internal ArgumentListSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
-    internal override bool HasSingleChildSlot => true;
+    internal override SyntaxNode GetListElement(int parentSlot, GreenSyntaxList list, int listSlot, int position)
+        => GetSingleListElement(ref _arguments, list, listSlot, position);
 
     public SyntaxToken OpenParenToken => GetToken(0);
     public SeparatedSyntaxList<BaseArgumentSyntax> Arguments => GetSeparatedList<BaseArgumentSyntax>(1);
@@ -30,12 +33,15 @@ public sealed class ArgumentListSyntax : SyntaxNode
 /// <summary>A present argument expression inside an <see cref="ArgumentListSyntax"/>.</summary>
 public sealed class ArgumentSyntax : BaseArgumentSyntax
 {
+    private SyntaxNode? _expression;
+
     internal ArgumentSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
-    internal override bool HasSingleChildSlot => true;
+    public ExpressionSyntax Expression => (ExpressionSyntax)GetInlineSlot0(ref _expression);
 
-    public ExpressionSyntax Expression => (ExpressionSyntax)GetRequiredNode(0);
+    internal override SyntaxNode GetNodeAt(int index, int position)
+        => GetInlineSlotAt(ref _expression, 0, position);
 
     public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitArgument(this);
     public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitArgument(this);
@@ -61,15 +67,18 @@ public sealed class OmittedArgumentSyntax : BaseArgumentSyntax
 /// <summary>A <c>VAR name = expression</c> binding inside a <see cref="VariableExpressionSyntax"/>.</summary>
 public sealed class VariableDeclarationSyntax : SyntaxNode
 {
+    private SyntaxNode? _initializer;
+
     internal VariableDeclarationSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
-
-    internal override bool HasSingleChildSlot => true;
 
     public SyntaxToken VarKeyword => GetToken(0);
     public SyntaxToken Identifier => GetToken(1);
     public SyntaxToken EqualsToken => GetToken(2);
-    public ExpressionSyntax Initializer => (ExpressionSyntax)GetRequiredNode(3);
+    public ExpressionSyntax Initializer => (ExpressionSyntax)GetInlineSlot(ref _initializer, 3);
+
+    internal override SyntaxNode GetNodeAt(int index, int position)
+        => GetInlineSlotAt(ref _initializer, 3, position);
 
     public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitVariableDeclaration(this);
     public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitVariableDeclaration(this);
@@ -88,13 +97,16 @@ public sealed class VariableDeclarationSyntax : SyntaxNode
 /// <summary>The <c>RETURN expression</c> clause concluding a <see cref="VariableExpressionSyntax"/>.</summary>
 public sealed class ReturnClauseSyntax : SyntaxNode
 {
+    private SyntaxNode? _expression;
+
     internal ReturnClauseSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
-    internal override bool HasSingleChildSlot => true;
-
     public SyntaxToken ReturnKeyword => GetToken(0);
-    public ExpressionSyntax Expression => (ExpressionSyntax)GetRequiredNode(1);
+    public ExpressionSyntax Expression => (ExpressionSyntax)GetInlineSlot(ref _expression, 1);
+
+    internal override SyntaxNode GetNodeAt(int index, int position)
+        => GetInlineSlotAt(ref _expression, 1, position);
 
     public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitReturnClause(this);
     public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitReturnClause(this);
@@ -111,10 +123,13 @@ public sealed class ReturnClauseSyntax : SyntaxNode
 /// <summary>A parenthesized UDF parameter list, such as <c>(x : INT64 VAL = 0)</c>.</summary>
 public sealed class ParameterListSyntax : SyntaxNode
 {
+    private object? _parameters;
+
     internal ParameterListSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
-    internal override bool HasSingleChildSlot => true;
+    internal override SyntaxNode GetListElement(int parentSlot, GreenSyntaxList list, int listSlot, int position)
+        => GetSingleListElement(ref _parameters, list, listSlot, position);
 
     public SyntaxToken OpenParenToken => GetToken(0);
     public SeparatedSyntaxList<ParameterSyntax> Parameters => GetSeparatedList<ParameterSyntax>(1);
@@ -136,12 +151,18 @@ public sealed class ParameterListSyntax : SyntaxNode
 /// <summary>A single UDF parameter declaration with optional type hints and default value.</summary>
 public sealed class ParameterSyntax : SyntaxNode
 {
+    private SyntaxNode? _typeClause;
+    private SyntaxNode? _default;
+
     internal ParameterSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
     public SyntaxToken Identifier => GetToken(0);
-    public ParameterTypeClauseSyntax? TypeClause => (ParameterTypeClauseSyntax?)GetNode(1);
-    public DefaultValueClauseSyntax? Default => (DefaultValueClauseSyntax?)GetNode(2);
+    public ParameterTypeClauseSyntax? TypeClause => (ParameterTypeClauseSyntax?)GetInlineOptionalSlot(ref _typeClause, 1);
+    public DefaultValueClauseSyntax? Default => (DefaultValueClauseSyntax?)GetInlineOptionalSlot(ref _default, 2);
+
+    internal override SyntaxNode GetNodeAt(int index, int position)
+        => index == 1 ? GetInlineSlotAt(ref _typeClause, 1, position) : GetInlineSlotAt(ref _default, 2, position);
 
     public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitParameter(this);
     public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitParameter(this);
@@ -159,10 +180,13 @@ public sealed class ParameterSyntax : SyntaxNode
 /// <summary>The <c>: hints</c> type annotation clause attached to a <see cref="ParameterSyntax"/>.</summary>
 public sealed class ParameterTypeClauseSyntax : SyntaxNode
 {
+    private object? _hints;
+
     internal ParameterTypeClauseSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
-    internal override bool HasSingleChildSlot => true;
+    internal override SyntaxNode GetListElement(int parentSlot, GreenSyntaxList list, int listSlot, int position)
+        => GetSingleListElement(ref _hints, list, listSlot, position);
 
     public SyntaxToken ColonToken => GetToken(0);
     public SyntaxList<ParameterHintSyntax> Hints => GetList<ParameterHintSyntax>(1);
@@ -249,13 +273,16 @@ public sealed class PassingModeHintSyntax : ParameterHintSyntax
 /// <summary>The <c>= expression</c> default value clause on a <see cref="ParameterSyntax"/>.</summary>
 public sealed class DefaultValueClauseSyntax : SyntaxNode
 {
+    private SyntaxNode? _expression;
+
     internal DefaultValueClauseSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
         : base(green, parent, position, tree) { }
 
-    internal override bool HasSingleChildSlot => true;
-
     public SyntaxToken EqualsToken => GetToken(0);
-    public ExpressionSyntax Expression => (ExpressionSyntax)GetRequiredNode(1);
+    public ExpressionSyntax Expression => (ExpressionSyntax)GetInlineSlot(ref _expression, 1);
+
+    internal override SyntaxNode GetNodeAt(int index, int position)
+        => GetInlineSlotAt(ref _expression, 1, position);
 
     public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitDefaultValueClause(this);
     public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitDefaultValueClause(this);
