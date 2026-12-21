@@ -12,31 +12,32 @@ on:
 
 permissions:
   contents: read
+  id-token: write
 
 jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - name: Check NUGET_API_KEY secret
-        id: key_check
+      - name: Check NuGet Trusted Publishing config
+        id: config_check
         env:
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+          NUGET_USER: ${{ vars.NUGET_USER }}
         run: |
-          if [ -z "$NUGET_API_KEY" ]; then
+          if [ -z "$NUGET_USER" ]; then
             echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::NUGET_API_KEY secret is not configured yet. Add NUGET_API_KEY in repo Settings -> Secrets -> Actions, then re-run this workflow to publish to NuGet.org."
+            echo "::notice::NuGet Trusted Publishing is not configured yet. Add a Trusted Publishing policy on nuget.org for tenfingerseddy/dax-parser (workflow: publish-nuget.yml) and set the NUGET_USER repo variable, then re-run this workflow."
           else
             echo "configured=true" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Checkout repository
-        if: steps.key_check.outputs.configured == 'true'
+        if: steps.config_check.outputs.configured == 'true'
         uses: actions/checkout@v7
         with:
           ref: ${{ github.event.inputs.ref || github.ref }}
 
       - name: Setup .NET SDK
-        if: steps.key_check.outputs.configured == 'true'
+        if: steps.config_check.outputs.configured == 'true'
         uses: actions/setup-dotnet@v6
         with:
           dotnet-version: |
@@ -44,11 +45,11 @@ jobs:
             10.0.x
 
       - name: Run eval.sh
-        if: steps.key_check.outputs.configured == 'true'
+        if: steps.config_check.outputs.configured == 'true'
         run: ./eval.sh
 
       - name: Pack deterministic .nupkg and .snupkg
-        if: steps.key_check.outputs.configured == 'true'
+        if: steps.config_check.outputs.configured == 'true'
         run: |
           dotnet pack src/Semanticus.Dax/Semanticus.Dax.csproj \
             -c Release \
@@ -57,12 +58,17 @@ jobs:
             --nologo
           ls -la "$RUNNER_TEMP/nuget-out"
 
+      - name: NuGet Login (OIDC Trusted Publishing)
+        id: login
+        if: steps.config_check.outputs.configured == 'true'
+        uses: NuGet/login@v1
+        with:
+          user: ${{ vars.NUGET_USER }}
+
       - name: Push package and symbols to NuGet.org
-        if: steps.key_check.outputs.configured == 'true'
-        env:
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        if: steps.config_check.outputs.configured == 'true'
         run: |
           dotnet nuget push "$RUNNER_TEMP/nuget-out/*.nupkg" \
             --source https://api.nuget.org/v3/index.json \
-            --api-key "$NUGET_API_KEY" \
+            --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" \
             --skip-duplicate
