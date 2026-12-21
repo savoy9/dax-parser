@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using Semanticus.Dax.Syntax.Green;
 using Semanticus.Dax.Text;
 
@@ -167,14 +168,20 @@ internal sealed partial class Parser : IDisposable
     private string CurrentText => _tokens[_index].Text;
     private bool AtRealEof => _index == _tokenCount - 1;
 
-    private SyntaxKind CurrentKind => _index >= _logicalEofIndex ? SyntaxKind.EndOfFileToken : _tokens[_index].Kind;
+    private SyntaxKind CurrentKind
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => _index >= _logicalEofIndex ? SyntaxKind.EndOfFileToken : _tokens[_index].Kind;
+    }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private SyntaxKind PeekKind(int offset)
     {
         var i = _index + offset;
         return i >= _logicalEofIndex ? SyntaxKind.EndOfFileToken : _tokens[i].Kind;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private GreenToken Eat()
     {
         Poll();
@@ -186,11 +193,13 @@ internal sealed partial class Parser : IDisposable
         return token;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void Advance()
     {
         if (_index < _tokenCount - 1) _index++;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private GreenToken Expect(SyntaxKind kind, string code)
         => CurrentKind == kind ? Eat() : InsertMissingToken(kind, code);
 
@@ -208,6 +217,7 @@ internal sealed partial class Parser : IDisposable
 
     // ---- cancellation ----
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void Poll()
     {
         if (_index - _lastCheckpoint >= CancellationPollBound) Checkpoint();
@@ -499,13 +509,16 @@ internal sealed partial class Parser : IDisposable
 
     private List<GreenNode?> Scratch => _scratch ??= new List<GreenNode?>(8);
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private GreenSyntaxNode CachedNode(SyntaxKind kind, GreenNode? s0)
         => GreenFactory.TryGetSingletonNode(kind, s0)
             ?? (_activeNodeCache is not null ? _activeNodeCache.GetOrAdd(kind, s0) : GreenFactory.Node(kind, s0));
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private GreenSyntaxNode CachedNode(SyntaxKind kind, GreenNode? s0, GreenNode? s1)
         => _activeNodeCache is not null ? _activeNodeCache.GetOrAdd(kind, s0, s1) : GreenFactory.Node(kind, s0, s1);
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private GreenSyntaxNode CachedNode(SyntaxKind kind, GreenNode? s0, GreenNode? s1, GreenNode? s2)
         => _activeNodeCache is not null ? _activeNodeCache.GetOrAdd(kind, s0, s1, s2) : GreenFactory.Node(kind, s0, s1, s2);
 

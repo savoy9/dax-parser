@@ -353,4 +353,33 @@ public class CompactGreenTests
         Assert.Equal("TRUE", trueWithDiag.ValueText);
         Assert.Equal(4, trueWithDiag.LeadingTriviaWidth);
     }
+
+    [Fact]
+    public void On_demand_green_token_decoding_handles_with_text_and_custom_value_text_overrides()
+    {
+        var tree = Parse("'Sales'[Amount]");
+        var qual = (QualifiedNameSyntax)tree.GetExpressionRoot().Expression;
+        var quotedTok = ((QuotedNameSyntax)qual.Qualifier).Identifier;
+        var bracketedTok = qual.Name.Identifier;
+
+        // WithText without explicit valueText decodes delimited DAX names on demand.
+        var renamedQuoted = quotedTok.WithText("'My ''Orders'''");
+        Assert.Equal("My 'Orders'", renamedQuoted.ValueText);
+
+        var renamedBracketed = bracketedTok.WithText("[Gross [Margin]]]");
+        Assert.Equal("Gross [Margin]", renamedBracketed.ValueText);
+
+        // Explicit custom valueText override survives trivia and diagnostic updates.
+        var custom = quotedTok.WithText("'Raw'", "CustomOverride");
+        Assert.Equal("CustomOverride", custom.ValueText);
+
+        var customWithTrivia = custom.WithLeadingTrivia(SyntaxTrivia.Whitespace("  "));
+        Assert.Equal("CustomOverride", customWithTrivia.ValueText);
+        Assert.Equal("  'Raw'", customWithTrivia.ToFullString());
+
+        var diag = new DaxDiagnostic("DAXP9994", DaxDiagnosticSeverity.Warning, "note", new TextSpan(0, 1));
+        var customWithDiag = (GreenToken)customWithTrivia.Green!.WithAdditionalDiagnostics(diag);
+        Assert.Equal("CustomOverride", customWithDiag.ValueText);
+        Assert.NotNull(customWithDiag.Diagnostics);
+    }
 }

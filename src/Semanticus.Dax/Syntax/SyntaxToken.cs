@@ -130,7 +130,7 @@ public readonly struct SyntaxToken : IEquatable<SyntaxToken>
         var replacement = GreenToken.Create(
             kind,
             text,
-            valueText ?? text,
+            valueText,
             isMissing: false,
             leadingTrivia: Green.LeadingTrivia,
             trailingTrivia: Green.TrailingTrivia,

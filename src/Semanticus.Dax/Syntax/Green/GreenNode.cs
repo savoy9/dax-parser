@@ -171,16 +171,22 @@ internal abstract class GreenNode
 
         if (node is GreenToken token)
         {
-            var leading = token.LeadingTrivia;
             if (!token.ContainsStructuredTrivia)
             {
-                for (var i = 0; i < leading.Count; i++) CopyString(leading[i].Text, destination, ref offset);
-                CopyString(token.Text, destination, ref offset);
-                var trailing = token.TrailingTrivia;
-                for (var i = 0; i < trailing.Count; i++) CopyString(trailing[i].Text, destination, ref offset);
+                var text = token.Text;
+                if (token.FullWidth == text.Length)
+                {
+                    CopyString(text, destination, ref offset);
+                    return;
+                }
+
+                WriteTriviaListToSpan(token.LeadingTrivia, destination, ref offset);
+                CopyString(text, destination, ref offset);
+                WriteTriviaListToSpan(token.TrailingTrivia, destination, ref offset);
             }
             else
             {
+                var leading = token.LeadingTrivia;
                 for (var i = 0; i < leading.Count; i++) WriteTriviaToSpanFast(leading[i], destination, ref offset, depth + 1);
                 CopyString(token.Text, destination, ref offset);
                 var trailing = token.TrailingTrivia;
@@ -201,6 +207,19 @@ internal abstract class GreenNode
             if (node.GetSlot(i) is { } slot)
                 WriteToSpanFast(slot, destination, ref offset, depth + 1);
         }
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void WriteTriviaListToSpan(IReadOnlyList<GreenTrivia> list, Span<char> destination, ref int offset)
+    {
+        if (list is GreenTrivia[] arr)
+        {
+            for (var i = 0; i < arr.Length; i++)
+                CopyString(arr[i].Text, destination, ref offset);
+            return;
+        }
+        for (var i = 0; i < list.Count; i++)
+            CopyString(list[i].Text, destination, ref offset);
     }
 
     private static void WriteTriviaToSpanFast(GreenTrivia trivia, Span<char> destination, ref int offset, int depth)

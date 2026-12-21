@@ -1,9 +1,8 @@
 namespace Semanticus.Dax.Syntax.Green;
 
 /// <summary>
-/// Positionless green token storing raw text, optional lazy decoded value text, and owned trivia.
-/// Bare non-decoded tokens carry zero trivia fields and no decoded-text slot; trailing-only, full-trivia,
-/// and decoded-text tokens use compact specialized subclasses.
+/// Positionless green token storing raw text and owned trivia, decoding delimited value text on demand
+/// without reserving a per-token decoded-text field.
 /// </summary>
 internal class GreenToken : GreenNode
 {
@@ -49,35 +48,35 @@ internal class GreenToken : GreenNode
     {
         var hasLeading = leadingTrivia is { Count: > 0 };
         var hasTrailing = trailingTrivia is { Count: > 0 };
-        var needsDecode = valueText is null || !ReferenceEquals(valueText, text);
+        var hasCustomValue = valueText is not null
+            && !ReferenceEquals(valueText, text)
+            && !string.Equals(valueText, DefaultDecode(kind, text, isTerminated), StringComparison.Ordinal);
 
-        if (!needsDecode)
-        {
-            if (!hasLeading)
-            {
-                if (!hasTrailing)
-                    return new GreenToken(kind, text, isMissing, diagnostics, isTerminated);
-                return new GreenTokenWithTrailingTrivia(kind, text, isMissing, trailingTrivia!, diagnostics, onTriviaVisit, isTerminated);
-            }
-            if (!hasTrailing)
-                return new GreenTokenWithLeadingTrivia(kind, text, isMissing, leadingTrivia!, diagnostics, onTriviaVisit, isTerminated);
-            return new GreenTokenWithTrivia(kind, text, isMissing, leadingTrivia!, trailingTrivia!, diagnostics, onTriviaVisit, isTerminated);
-        }
+        if (hasCustomValue)
+            return new GreenCustomValueToken(kind, text, valueText!, isMissing, hasLeading ? leadingTrivia! : NoTrivia, hasTrailing ? trailingTrivia! : NoTrivia, diagnostics, onTriviaVisit, isTerminated);
 
         if (!hasLeading)
         {
             if (!hasTrailing)
-                return new GreenDecodedToken(kind, text, valueText, isMissing, diagnostics, isTerminated);
-            return new GreenDecodedTokenWithTrailingTrivia(kind, text, valueText, isMissing, trailingTrivia!, diagnostics, onTriviaVisit, isTerminated);
+                return new GreenToken(kind, text, isMissing, diagnostics, isTerminated);
+            return new GreenTokenWithTrailingTrivia(kind, text, isMissing, trailingTrivia!, diagnostics, onTriviaVisit, isTerminated);
         }
         if (!hasTrailing)
-            return new GreenDecodedTokenWithLeadingTrivia(kind, text, valueText, isMissing, leadingTrivia!, diagnostics, onTriviaVisit, isTerminated);
-        return new GreenDecodedTokenWithTrivia(kind, text, valueText, isMissing, leadingTrivia!, trailingTrivia!, diagnostics, onTriviaVisit, isTerminated);
+            return new GreenTokenWithLeadingTrivia(kind, text, isMissing, leadingTrivia!, diagnostics, onTriviaVisit, isTerminated);
+        return new GreenTokenWithTrivia(kind, text, isMissing, leadingTrivia!, trailingTrivia!, diagnostics, onTriviaVisit, isTerminated);
     }
 
+    private static string DefaultDecode(SyntaxKind kind, string text, bool isTerminated)
+        => kind is SyntaxKind.QuotedIdentifierToken
+            or SyntaxKind.BracketedIdentifierToken
+            or SyntaxKind.StringLiteralToken
+            or SyntaxKind.DateLiteralToken
+            ? ValueTextDecoder.Decode(kind, text, isTerminated)
+            : text;
+
     internal string Text { get; }
-    internal virtual string ValueText => Text;
-    private protected virtual string? RawValueText => Text;
+    internal virtual string ValueText => DefaultDecode(Kind, Text, (Flags & GreenFlags.Unterminated) == 0);
+    private protected virtual string? RawValueText => null;
     internal bool IsMissing => (Flags & GreenFlags.Missing) != 0;
     internal virtual IReadOnlyList<GreenTrivia> LeadingTrivia => NoTrivia;
     internal virtual IReadOnlyList<GreenTrivia> TrailingTrivia => NoTrivia;
@@ -233,105 +232,14 @@ internal class GreenToken : GreenNode
             => new GreenTokenWithTrivia(this, Concat(Diagnostics, diagnostics));
     }
 
-    private sealed class GreenDecodedToken : GreenToken
+    private sealed class GreenCustomValueToken : GreenTokenWithTrivia
     {
-        private string? _valueText;
+        private readonly string _valueText;
 
-        internal GreenDecodedToken(
+        internal GreenCustomValueToken(
             SyntaxKind kind,
             string text,
-            string? valueText,
-            bool isMissing,
-            IReadOnlyList<DaxDiagnostic>? diagnostics,
-            bool isTerminated)
-            : base(kind, text, isMissing, diagnostics, isTerminated)
-        {
-            _valueText = valueText;
-        }
-
-        private GreenDecodedToken(GreenDecodedToken template, IReadOnlyList<DaxDiagnostic>? diagnostics)
-            : base(template, diagnostics)
-        {
-            _valueText = template._valueText;
-        }
-
-        internal override string ValueText => _valueText ??= ValueTextDecoder.Decode(Kind, Text, (Flags & GreenFlags.Unterminated) == 0);
-        private protected override string? RawValueText => _valueText;
-
-        internal override GreenNode WithAdditionalDiagnostics(params DaxDiagnostic[] diagnostics)
-            => new GreenDecodedToken(this, Concat(Diagnostics, diagnostics));
-    }
-
-    private sealed class GreenDecodedTokenWithTrailingTrivia : GreenTokenWithTrailingTrivia
-    {
-        private string? _valueText;
-
-        internal GreenDecodedTokenWithTrailingTrivia(
-            SyntaxKind kind,
-            string text,
-            string? valueText,
-            bool isMissing,
-            IReadOnlyList<GreenTrivia> trailingTrivia,
-            IReadOnlyList<DaxDiagnostic>? diagnostics,
-            Action? onTriviaVisit,
-            bool isTerminated)
-            : base(kind, text, isMissing, trailingTrivia, diagnostics, onTriviaVisit, isTerminated)
-        {
-            _valueText = valueText;
-        }
-
-        private GreenDecodedTokenWithTrailingTrivia(GreenDecodedTokenWithTrailingTrivia template, IReadOnlyList<DaxDiagnostic>? diagnostics)
-            : base(template, diagnostics)
-        {
-            _valueText = template._valueText;
-        }
-
-        internal override string ValueText => _valueText ??= ValueTextDecoder.Decode(Kind, Text, (Flags & GreenFlags.Unterminated) == 0);
-        private protected override string? RawValueText => _valueText;
-
-        internal override GreenNode WithAdditionalDiagnostics(params DaxDiagnostic[] diagnostics)
-            => new GreenDecodedTokenWithTrailingTrivia(this, Concat(Diagnostics, diagnostics));
-    }
-
-    private sealed class GreenDecodedTokenWithLeadingTrivia : GreenTokenWithLeadingTrivia
-    {
-        private string? _valueText;
-
-        internal GreenDecodedTokenWithLeadingTrivia(
-            SyntaxKind kind,
-            string text,
-            string? valueText,
-            bool isMissing,
-            IReadOnlyList<GreenTrivia> leadingTrivia,
-            IReadOnlyList<DaxDiagnostic>? diagnostics,
-            Action? onTriviaVisit,
-            bool isTerminated)
-            : base(kind, text, isMissing, leadingTrivia, diagnostics, onTriviaVisit, isTerminated)
-        {
-            _valueText = valueText;
-        }
-
-        private GreenDecodedTokenWithLeadingTrivia(GreenDecodedTokenWithLeadingTrivia template, IReadOnlyList<DaxDiagnostic>? diagnostics)
-            : base(template, diagnostics)
-        {
-            _valueText = template._valueText;
-        }
-
-        internal override string ValueText => _valueText ??= ValueTextDecoder.Decode(Kind, Text, (Flags & GreenFlags.Unterminated) == 0);
-        private protected override string? RawValueText => _valueText;
-
-        internal override GreenNode WithAdditionalDiagnostics(params DaxDiagnostic[] diagnostics)
-            => new GreenDecodedTokenWithLeadingTrivia(this, Concat(Diagnostics, diagnostics));
-    }
-
-    private sealed class GreenDecodedTokenWithTrivia : GreenTokenWithTrivia
-    {
-        private string? _valueText;
-
-        internal GreenDecodedTokenWithTrivia(
-            SyntaxKind kind,
-            string text,
-            string? valueText,
+            string valueText,
             bool isMissing,
             IReadOnlyList<GreenTrivia> leadingTrivia,
             IReadOnlyList<GreenTrivia> trailingTrivia,
@@ -343,16 +251,16 @@ internal class GreenToken : GreenNode
             _valueText = valueText;
         }
 
-        private GreenDecodedTokenWithTrivia(GreenDecodedTokenWithTrivia template, IReadOnlyList<DaxDiagnostic>? diagnostics)
+        private GreenCustomValueToken(GreenCustomValueToken template, IReadOnlyList<DaxDiagnostic>? diagnostics)
             : base(template, diagnostics)
         {
             _valueText = template._valueText;
         }
 
-        internal override string ValueText => _valueText ??= ValueTextDecoder.Decode(Kind, Text, (Flags & GreenFlags.Unterminated) == 0);
+        internal override string ValueText => _valueText;
         private protected override string? RawValueText => _valueText;
 
         internal override GreenNode WithAdditionalDiagnostics(params DaxDiagnostic[] diagnostics)
-            => new GreenDecodedTokenWithTrivia(this, Concat(Diagnostics, diagnostics));
+            => new GreenCustomValueToken(this, Concat(Diagnostics, diagnostics));
     }
 }
