@@ -341,4 +341,42 @@ public sealed class RedTreeNavigationTests
         Assert.Same(arg0, trailingCall.ArgumentList.ChildNodes().First());
         Assert.Same(arg1, trailingCall.ArgumentList.ChildNodes().Last());
     }
+
+    [Fact]
+    public void Descendant_tokens_fast_leaf_shortcut_matches_observed_walk_and_handles_early_break()
+    {
+        const string source = "VAR x = 1 + F(, [A]) + (2) RETURN MyTeam.Fn('Sales'[Amount], )";
+        var tree = DaxSyntaxTree.ParseExpression(source);
+        var root = tree.GetExpressionRoot();
+
+        // Fast path (no observer) matches observed path token-for-token, including Parent identity.
+        var fastTokens = root.DescendantTokens().ToArray();
+        var observedCount = 0;
+        SyntaxNode.DescendantTokenVisitObserver.Value = _ => observedCount++;
+        SyntaxToken[] observedTokens;
+        try
+        {
+            observedTokens = root.DescendantTokens().ToArray();
+        }
+        finally
+        {
+            SyntaxNode.DescendantTokenVisitObserver.Value = null;
+        }
+
+        Assert.True(observedCount > fastTokens.Length);
+        Assert.Equal(observedTokens.Length, fastTokens.Length);
+        for (var i = 0; i < fastTokens.Length; i++)
+        {
+            Assert.Equal(observedTokens[i].Kind, fastTokens[i].Kind);
+            Assert.Equal(observedTokens[i].Span, fastTokens[i].Span);
+            Assert.Same(observedTokens[i].Parent, fastTokens[i].Parent);
+        }
+
+        // Early break on both DescendantNodes and DescendantTokens returns pooled frames cleanly.
+        var firstTwoNodes = root.DescendantNodes().Take(2).ToArray();
+        var firstTwoTokens = root.DescendantTokens().Take(2).ToArray();
+        Assert.Equal(2, firstTwoNodes.Length);
+        Assert.Equal(2, firstTwoTokens.Length);
+        Assert.Equal(fastTokens.Length, root.DescendantTokens().Count());
+    }
 }

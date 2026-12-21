@@ -272,7 +272,9 @@ public abstract class SyntaxNode
     public IEnumerable<SyntaxNode> DescendantNodes(Func<SyntaxNode, bool>? descendIntoChildren = null, bool descendIntoTrivia = false)
         => descendIntoTrivia
             ? DescendantNodesWithTrivia(descendIntoChildren)
-            : DescendantNodesFast(descendIntoChildren);
+            : descendIntoChildren is null
+                ? DescendantNodesFastNoFilter()
+                : DescendantNodesFastFiltered(descendIntoChildren);
 
     private IEnumerable<SyntaxNode> DescendantNodesWithTrivia(Func<SyntaxNode, bool>? descendIntoChildren)
     {
@@ -281,9 +283,36 @@ public abstract class SyntaxNode
                 yield return node;
     }
 
-    private IEnumerable<SyntaxNode> DescendantNodesFast(Func<SyntaxNode, bool>? descendIntoChildren)
+    private IEnumerable<SyntaxNode> DescendantNodesFastNoFilter()
     {
-        if (descendIntoChildren is not null && !descendIntoChildren(this))
+        var stack = ArrayPool<FastWalkFrame>.Shared.Rent(16);
+        var depth = 0;
+        stack[depth++] = new FastWalkFrame(this);
+        try
+        {
+            while (depth > 0)
+            {
+                if (!TryNextChildNode(ref stack[depth - 1], out var childNode))
+                {
+                    stack[--depth] = default;
+                    continue;
+                }
+
+                yield return childNode;
+                if (childNode.HasChildNodes)
+                    PushFastFrame(ref stack, ref depth, new FastWalkFrame(childNode));
+            }
+        }
+        finally
+        {
+            if (depth > 0) Array.Clear(stack, 0, depth);
+            ArrayPool<FastWalkFrame>.Shared.Return(stack, clearArray: false);
+        }
+    }
+
+    private IEnumerable<SyntaxNode> DescendantNodesFastFiltered(Func<SyntaxNode, bool> descendIntoChildren)
+    {
+        if (!descendIntoChildren(this))
             yield break;
 
         var stack = ArrayPool<FastWalkFrame>.Shared.Rent(16);
@@ -300,13 +329,14 @@ public abstract class SyntaxNode
                 }
 
                 yield return childNode;
-                if (childNode.HasChildNodes && (descendIntoChildren is null || descendIntoChildren(childNode)))
+                if (childNode.HasChildNodes && descendIntoChildren(childNode))
                     PushFastFrame(ref stack, ref depth, new FastWalkFrame(childNode));
             }
         }
         finally
         {
-            ArrayPool<FastWalkFrame>.Shared.Return(stack, clearArray: true);
+            if (depth > 0) Array.Clear(stack, 0, depth);
+            ArrayPool<FastWalkFrame>.Shared.Return(stack, clearArray: false);
         }
     }
 
@@ -343,7 +373,8 @@ public abstract class SyntaxNode
         }
         finally
         {
-            ArrayPool<FastWalkFrame>.Shared.Return(stack, clearArray: true);
+            if (depth > 0) Array.Clear(stack, 0, depth);
+            ArrayPool<FastWalkFrame>.Shared.Return(stack, clearArray: false);
         }
     }
 
@@ -411,14 +442,32 @@ public abstract class SyntaxNode
     public IEnumerable<SyntaxToken> DescendantTokens(bool descendIntoStructuredTrivia = false)
         => descendIntoStructuredTrivia
             ? DescendantTokensWithTrivia()
-            : DescendantTokensFast();
+            : DescendantTokenVisitObserver.Value is { } observer
+                ? DescendantTokensFastObserved(observer)
+                : DescendantTokensFast();
 
     private IEnumerable<SyntaxToken> DescendantTokensFast()
     {
         var stack = ArrayPool<FastWalkFrame>.Shared.Rent(16);
         var depth = 0;
         stack[depth++] = new FastWalkFrame(this);
-        var observer = DescendantTokenVisitObserver.Value;
+        try
+        {
+            while (TryStepNextToken(ref stack, ref depth, out var token))
+                yield return token;
+        }
+        finally
+        {
+            if (depth > 0) Array.Clear(stack, 0, depth);
+            ArrayPool<FastWalkFrame>.Shared.Return(stack, clearArray: false);
+        }
+    }
+
+    private IEnumerable<SyntaxToken> DescendantTokensFastObserved(Action<SyntaxNodeOrToken> observer)
+    {
+        var stack = ArrayPool<FastWalkFrame>.Shared.Rent(16);
+        var depth = 0;
+        stack[depth++] = new FastWalkFrame(this);
         try
         {
             while (depth > 0)
@@ -429,7 +478,7 @@ public abstract class SyntaxNode
                     continue;
                 }
 
-                observer?.Invoke(child);
+                observer(child);
                 if (child.AsNode() is { } node)
                 {
                     PushFastFrame(ref stack, ref depth, new FastWalkFrame(node));
@@ -442,8 +491,97 @@ public abstract class SyntaxNode
         }
         finally
         {
-            ArrayPool<FastWalkFrame>.Shared.Return(stack, clearArray: true);
+            if (depth > 0) Array.Clear(stack, 0, depth);
+            ArrayPool<FastWalkFrame>.Shared.Return(stack, clearArray: false);
         }
+    }
+
+    private static bool TryStepNextToken(ref FastWalkFrame[] stack, ref int depth, out SyntaxToken token)
+    {
+        while (depth > 0)
+        {
+            ref var frame = ref stack[depth - 1];
+            var owner = frame.Owner;
+            var green = owner.Green;
+            var slotCount = green.SlotCount;
+
+            while (frame.SlotIndex < slotCount)
+            {
+                var slot = green.GetSlot(frame.SlotIndex);
+                if (slot is null) { frame.SlotIndex++; continue; }
+
+                if (slot.IsList)
+                {
+                    if (frame.ListIndex < 0)
+                    {
+                        frame.ListIndex = 0;
+                        frame.ListPosition = frame.Position;
+                    }
+
+                    var list = (GreenSyntaxList)slot;
+                    var listCount = list.SlotCount;
+                    while (frame.ListIndex < listCount)
+                    {
+                        var elemIdx = frame.ListIndex++;
+                        var elem = list.GetSlot(elemIdx);
+                        if (elem is null) continue;
+                        var elemPos = frame.ListPosition;
+                        frame.ListPosition += elem.FullWidth;
+
+                        if (elem is GreenToken listTok)
+                        {
+                            token = new SyntaxToken(listTok, owner, elemPos, owner._tree);
+                            return true;
+                        }
+
+                        if (elem.SlotCount == 0) continue;
+
+                        var elemNode = owner.GetListElement(frame.SlotIndex, list, elemIdx, elemPos);
+                        if (!elemNode.HasChildNodes && elem.SlotCount == 1 && elem.GetSlot(0) is GreenToken leafListTok)
+                        {
+                            token = new SyntaxToken(leafListTok, elemNode, elemPos, owner._tree);
+                            return true;
+                        }
+
+                        PushFastFrame(ref stack, ref depth, new FastWalkFrame(elemNode));
+                        goto NextFrame;
+                    }
+
+                    frame.Position += slot.FullWidth;
+                    frame.SlotIndex++;
+                    frame.ListIndex = -1;
+                    continue;
+                }
+
+                var slotIdx = frame.SlotIndex++;
+                var slotPos = frame.Position;
+                frame.Position += slot.FullWidth;
+
+                if (slot is GreenToken directTok)
+                {
+                    token = new SyntaxToken(directTok, owner, slotPos, owner._tree);
+                    return true;
+                }
+
+                if (slot.SlotCount == 0) continue;
+
+                var childNode = owner.GetNodeAt(slotIdx, slotPos);
+                if (!childNode.HasChildNodes && slot.SlotCount == 1 && slot.GetSlot(0) is GreenToken leafTok)
+                {
+                    token = new SyntaxToken(leafTok, childNode, slotPos, owner._tree);
+                    return true;
+                }
+
+                PushFastFrame(ref stack, ref depth, new FastWalkFrame(childNode));
+                goto NextFrame;
+            }
+
+            stack[--depth] = default;
+            NextFrame:;
+        }
+
+        token = default;
+        return false;
     }
 
     private IEnumerable<SyntaxToken> DescendantTokensWithTrivia()
@@ -596,17 +734,6 @@ public abstract class SyntaxNode
 
         child = default;
         return false;
-    }
-
-    private SyntaxNodeOrToken WrapForWalk(GreenNode green, int position, int directSlotIndex)
-    {
-        if (green is GreenToken token)
-            return new SyntaxNodeOrToken(new SyntaxToken(token, this, position, _tree));
-
-        if (directSlotIndex >= 0)
-            return new SyntaxNodeOrToken(GetNodeAt(directSlotIndex, position));
-
-        return new SyntaxNodeOrToken(((GreenSyntaxNode)green).CreateRed(this, position, _tree));
     }
 
     public SyntaxToken GetFirstToken(bool includeZeroWidth = false)
@@ -1345,11 +1472,6 @@ public abstract class SyntaxNode
 
     private protected static GreenSyntaxNode RequiredGreen(SyntaxNode node, string parameterName)
         => node?.Green ?? throw new ArgumentNullException(parameterName);
-
-    private SyntaxNodeOrToken Wrap(GreenNode green, int position)
-        => green is GreenToken token
-            ? new SyntaxNodeOrToken(new SyntaxToken(token, this, position, _tree))
-            : new SyntaxNodeOrToken(((GreenSyntaxNode)green).CreateRed(this, position, _tree));
 
     private static void PushFastFrame(ref FastWalkFrame[] stack, ref int depth, in FastWalkFrame frame)
     {

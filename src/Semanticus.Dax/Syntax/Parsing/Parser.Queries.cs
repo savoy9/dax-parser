@@ -258,13 +258,13 @@ internal sealed partial class Parser
                         direction = Eat();
                     }
 
-                    scratch.Add(GreenFactory.Node(SyntaxKind.OrderByItem, expr, direction));
+                    scratch.Add(CachedNode(SyntaxKind.OrderByItem, expr, direction));
 
                     if (CurrentKind != SyntaxKind.CommaToken) break;
                     scratch.Add(Eat());
                 }
 
-                return GreenFactory.Node(SyntaxKind.OrderByClause, orderKeyword, byKeyword, FinishScratchList(mark));
+                return CachedNode(SyntaxKind.OrderByClause, orderKeyword, byKeyword, FinishScratchList(mark));
             }
             catch
             {

@@ -148,7 +148,7 @@ internal sealed partial class Parser
                 if (CurrentKind != SyntaxKind.CommaToken)
                 {
                     var closeParen = Expect(SyntaxKind.CloseParenToken, DaxParserDiagnosticCodes.CloseParenExpected);
-                    return GreenFactory.Node(SyntaxKind.ParenthesizedExpression, open, first, closeParen);
+                    return CachedNode(SyntaxKind.ParenthesizedExpression, open, first, closeParen);
                 }
             }
 
@@ -210,7 +210,7 @@ internal sealed partial class Parser
 
                 if (CurrentKind != SyntaxKind.CommaToken)
                 {
-                    list = GreenFactory.SingleList(first, _onMaterialized);
+                    list = CachedSingleList(first);
                 }
                 else
                 {
@@ -221,7 +221,7 @@ internal sealed partial class Parser
 
                     if (CurrentKind != SyntaxKind.CommaToken)
                     {
-                        list = GreenFactory.SeparatedPair(first, sep1, second, _onMaterialized);
+                        list = CachedSeparatedPair(first, sep1, second);
                     }
                     else
                     {

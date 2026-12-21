@@ -1,5 +1,7 @@
 # DAX Parser
 
+[![NuGet](https://img.shields.io/nuget/v/Semanticus.Dax.svg)](https://www.nuget.org/packages/Semanticus.Dax)
+
 A standalone, zero-dependency C# DAX lexer and full-fidelity syntax parser for .NET 8 and .NET 10.
 
 It parses DAX expressions, user-defined functions (UDFs), and full DAX queries into a lossless red/green syntax tree. Every comment, space, and token stays in the tree, so `tree.Root.ToFullString()` always matches the original source text even on invalid DAX.
