@@ -60,6 +60,7 @@ public class ParserConformanceTests
         // §7.3 expressions (2000-2199)
         ("ParenthesizedExpression", 2000), ("PrefixUnaryExpression", 2001), ("BinaryExpression", 2002),
         ("MembershipExpression", 2003), ("CallExpression", 2004), ("LiteralExpression", 2005),
+        ("VariationExpression", 2006),
 
         // §7.3 names (2200-2299)
         ("IdentifierName", 2200), ("QuotedName", 2201), ("BracketedName", 2202), ("QualifiedName", 2203),

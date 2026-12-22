@@ -11,6 +11,69 @@ namespace Semanticus.Dax.Tests;
 public class ParserNameTests
 {
     [Fact]
+    public void Column_variation_preserves_the_qualified_name_and_suffix()
+    {
+        Golden("T[C].[D]", """
+            ExpressionCompilationUnit [0..8)
+              VariationExpression [0..8)
+                QualifiedName [0..4)
+                  IdentifierName [0..1)
+                    IdentifierToken [0..1) "T"
+                  BracketedName [1..4)
+                    BracketedIdentifierToken [1..4) "[C]"
+                DotToken [4..5) "."
+                BracketedName [5..8)
+                  BracketedIdentifierToken [5..8) "[D]"
+              EndOfFileToken [8..8)
+            """);
+    }
+
+    [Fact]
+    public void Column_variation_is_not_a_standalone_measure()
+    {
+        const string source = "TOTALYTD([Sales], 'Fact'[EstimatedCloseDate] /*a*/ . [Date])";
+        var tree = Parse(source);
+        Assert.Empty(tree.GetDiagnostics());
+        Assert.Equal(source, tree.Root.ToFullString());
+        var column = Assert.Single(tree.Root.GetQualifiedReferences());
+        Assert.Equal("Fact", column.QualifierName);
+        Assert.Equal("EstimatedCloseDate", column.ObjectName);
+        var variation = Assert.IsType<VariationExpressionSyntax>(column.Parent);
+        Assert.Same(column, variation.Column);
+        Assert.Equal("Date", variation.Variation.ValueText);
+        Assert.Equal("Sales", Assert.Single(tree.Root.GetUnqualifiedBracketedReferences()).ValueText);
+    }
+
+    [Fact]
+    public void Rewriting_a_variation_keeps_the_column_and_dot_trivia()
+    {
+        var root = Parse("SUM('Fact'[EstimatedCloseDate] /*a*/ . [Date])").Root;
+        var rewriter = new RenameVariation();
+        var rewritten = rewriter.Visit(root)!;
+        Assert.Equal("SUM('Fact'[EstimatedCloseDate] /*a*/ . [Month])", rewritten.ToFullString());
+        Assert.Same(rewritten, rewriter.Visit(rewritten));
+    }
+
+    private sealed class RenameVariation : DaxSyntaxRewriter
+    {
+        public override SyntaxToken VisitToken(SyntaxToken token)
+            => token.Text == "[Date]" ? token.WithText("[Month]") : token;
+    }
+
+    [Theory]
+    [InlineData("T[C]..[Date]")]
+    [InlineData("T[C].")]
+    [InlineData("T[C].Date")]
+    [InlineData("[C].[Date]")]
+    [InlineData("T[C].[Date].[Month]")]
+    public void Malformed_variation_is_not_silently_accepted(string source)
+    {
+        var tree = Parse(source);
+        Assert.NotEmpty(tree.GetDiagnostics());
+        Assert.Equal(source, tree.Root.ToFullString());
+    }
+
+    [Fact]
     public void G_P_NAME_001_identifier_qualifies_a_bracketed_name()
     {
         var tree = Golden("Sales[Amount]", """

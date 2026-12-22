@@ -687,6 +687,9 @@ public abstract class DaxSyntaxRewriter : DaxSyntaxVisitor<SyntaxNode?>
             : node.Update(visitedLeft, visitedIn, visitedRight);
     }
 
+    public override SyntaxNode? VisitVariationExpression(VariationExpressionSyntax node)
+        => node.Update((QualifiedNameSyntax)Visit(node.Column)!, VisitToken(node.DotToken), (BracketedNameSyntax)Visit(node.Variation)!);
+
     public override SyntaxNode? VisitCallExpression(CallExpressionSyntax node)
     {
         var name = node.Name;

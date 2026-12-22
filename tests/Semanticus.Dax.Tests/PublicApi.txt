@@ -319,6 +319,7 @@ public abstract class Semanticus.Dax.Syntax.DaxSyntaxRewriter : Semanticus.Dax.S
   public override Semanticus.Dax.Syntax.SyntaxNode VisitUnknownStatement(Semanticus.Dax.Syntax.UnknownStatementSyntax node)
   public override Semanticus.Dax.Syntax.SyntaxNode VisitVariableDeclaration(Semanticus.Dax.Syntax.VariableDeclarationSyntax node)
   public override Semanticus.Dax.Syntax.SyntaxNode VisitVariableExpression(Semanticus.Dax.Syntax.VariableExpressionSyntax node)
+  public override Semanticus.Dax.Syntax.SyntaxNode VisitVariationExpression(Semanticus.Dax.Syntax.VariationExpressionSyntax node)
   public override Semanticus.Dax.Syntax.SyntaxNode VisitVisualAxisClause(Semanticus.Dax.Syntax.VisualAxisClauseSyntax node)
   public override Semanticus.Dax.Syntax.SyntaxNode VisitVisualCalculationCompilationUnit(Semanticus.Dax.Syntax.VisualCalculationCompilationUnitSyntax node)
   public override Semanticus.Dax.Syntax.SyntaxNode VisitVisualDensifyClause(Semanticus.Dax.Syntax.VisualDensifyClauseSyntax node)
@@ -407,6 +408,7 @@ public abstract class Semanticus.Dax.Syntax.DaxSyntaxVisitor
   public virtual void VisitUnknownStatement(Semanticus.Dax.Syntax.UnknownStatementSyntax node)
   public virtual void VisitVariableDeclaration(Semanticus.Dax.Syntax.VariableDeclarationSyntax node)
   public virtual void VisitVariableExpression(Semanticus.Dax.Syntax.VariableExpressionSyntax node)
+  public virtual void VisitVariationExpression(Semanticus.Dax.Syntax.VariationExpressionSyntax node)
   public virtual void VisitVisualAxisClause(Semanticus.Dax.Syntax.VisualAxisClauseSyntax node)
   public virtual void VisitVisualCalculationCompilationUnit(Semanticus.Dax.Syntax.VisualCalculationCompilationUnitSyntax node)
   public virtual void VisitVisualDensifyClause(Semanticus.Dax.Syntax.VisualDensifyClauseSyntax node)
@@ -464,6 +466,7 @@ public abstract class Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult>
   public virtual TResult VisitUnknownStatement(Semanticus.Dax.Syntax.UnknownStatementSyntax node)
   public virtual TResult VisitVariableDeclaration(Semanticus.Dax.Syntax.VariableDeclarationSyntax node)
   public virtual TResult VisitVariableExpression(Semanticus.Dax.Syntax.VariableExpressionSyntax node)
+  public virtual TResult VisitVariationExpression(Semanticus.Dax.Syntax.VariationExpressionSyntax node)
   public virtual TResult VisitVisualAxisClause(Semanticus.Dax.Syntax.VisualAxisClauseSyntax node)
   public virtual TResult VisitVisualCalculationCompilationUnit(Semanticus.Dax.Syntax.VisualCalculationCompilationUnitSyntax node)
   public virtual TResult VisitVisualDensifyClause(Semanticus.Dax.Syntax.VisualDensifyClauseSyntax node)
@@ -908,6 +911,7 @@ public enum Semanticus.Dax.Syntax.SyntaxKind
   MembershipExpression = 2003
   CallExpression = 2004
   LiteralExpression = 2005
+  VariationExpression = 2006
   IdentifierName = 2200
   QuotedName = 2201
   BracketedName = 2202
@@ -1170,6 +1174,16 @@ public sealed class Semanticus.Dax.Syntax.VariableExpressionSyntax : Semanticus.
   public Semanticus.Dax.Syntax.VariableExpressionSyntax Update(Semanticus.Dax.Syntax.SyntaxList<Semanticus.Dax.Syntax.VariableDeclarationSyntax> declarations, Semanticus.Dax.Syntax.ReturnClauseSyntax returnClause)
   public Semanticus.Dax.Syntax.VariableExpressionSyntax WithDeclarations(Semanticus.Dax.Syntax.SyntaxList<Semanticus.Dax.Syntax.VariableDeclarationSyntax> declarations)
   public Semanticus.Dax.Syntax.VariableExpressionSyntax WithReturn(Semanticus.Dax.Syntax.ReturnClauseSyntax returnClause)
+  public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
+  public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
+public sealed class Semanticus.Dax.Syntax.VariationExpressionSyntax : Semanticus.Dax.Syntax.ExpressionSyntax
+  public Semanticus.Dax.Syntax.BracketedNameSyntax Variation { get; }
+  public Semanticus.Dax.Syntax.QualifiedNameSyntax Column { get; }
+  public Semanticus.Dax.Syntax.SyntaxToken DotToken { get; }
+  public Semanticus.Dax.Syntax.VariationExpressionSyntax Update(Semanticus.Dax.Syntax.QualifiedNameSyntax column, Semanticus.Dax.Syntax.SyntaxToken dotToken, Semanticus.Dax.Syntax.BracketedNameSyntax variation)
+  public Semanticus.Dax.Syntax.VariationExpressionSyntax WithColumn(Semanticus.Dax.Syntax.QualifiedNameSyntax column)
+  public Semanticus.Dax.Syntax.VariationExpressionSyntax WithDotToken(Semanticus.Dax.Syntax.SyntaxToken dotToken)
+  public Semanticus.Dax.Syntax.VariationExpressionSyntax WithVariation(Semanticus.Dax.Syntax.BracketedNameSyntax variation)
   public override TResult Accept<TResult>(Semanticus.Dax.Syntax.DaxSyntaxVisitor<TResult> visitor)
   public override void Accept(Semanticus.Dax.Syntax.DaxSyntaxVisitor visitor)
 public sealed class Semanticus.Dax.Syntax.VisualAxisClauseSyntax : Semanticus.Dax.Syntax.SyntaxNode

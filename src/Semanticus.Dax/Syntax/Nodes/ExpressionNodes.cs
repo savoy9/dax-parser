@@ -114,6 +114,35 @@ public sealed class MembershipExpressionSyntax : ExpressionSyntax
     public MembershipExpressionSyntax WithRight(ExpressionSyntax right) => Update(Left, InKeyword, right);
 }
 
+/// <summary>A column with a bracketed variation suffix, such as <c>'Fact'[EstimatedCloseDate].[Date]</c>.</summary>
+public sealed class VariationExpressionSyntax : ExpressionSyntax
+{
+    private SyntaxNode? _column;
+    private SyntaxNode? _variation;
+
+    internal VariationExpressionSyntax(GreenSyntaxNode green, SyntaxNode? parent, int position, DaxSyntaxTree tree)
+        : base(green, parent, position, tree) { }
+
+    public QualifiedNameSyntax Column => (QualifiedNameSyntax)GetInlineSlot0(ref _column);
+    public SyntaxToken DotToken => GetToken(1);
+    public BracketedNameSyntax Variation => (BracketedNameSyntax)GetInlineSlot(ref _variation, 2);
+
+    internal override SyntaxNode GetNodeAt(int index, int position)
+        => index == 0 ? GetInlineSlotAt(ref _column, 0, position) : GetInlineSlotAt(ref _variation, 2, position);
+
+    public override void Accept(DaxSyntaxVisitor visitor) => visitor.VisitVariationExpression(this);
+    public override TResult? Accept<TResult>(DaxSyntaxVisitor<TResult> visitor) where TResult : default => visitor.VisitVariationExpression(this);
+
+    public VariationExpressionSyntax Update(QualifiedNameSyntax column, SyntaxToken dotToken, BracketedNameSyntax variation)
+        => column == Column && dotToken == DotToken && variation == Variation
+            ? this
+            : Detached<VariationExpressionSyntax>(RequiredGreen(column, nameof(column)), RequiredGreen(dotToken, nameof(dotToken)), RequiredGreen(variation, nameof(variation)));
+
+    public VariationExpressionSyntax WithColumn(QualifiedNameSyntax column) => Update(column, DotToken, Variation);
+    public VariationExpressionSyntax WithDotToken(SyntaxToken dotToken) => Update(Column, dotToken, Variation);
+    public VariationExpressionSyntax WithVariation(BracketedNameSyntax variation) => Update(Column, DotToken, variation);
+}
+
 /// <summary>A function or UDF invocation expression such as <c>SUM('Sales'[Amount])</c>.</summary>
 public sealed class CallExpressionSyntax : ExpressionSyntax
 {

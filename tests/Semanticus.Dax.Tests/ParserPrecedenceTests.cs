@@ -6,8 +6,7 @@ namespace Semanticus.Dax.Tests;
 
 /// <summary>
 /// A2 §11.1, <c>G-P-PREC-001</c>..<c>-022</c>: the operator ladder (§4.2), the associativity pins (§5.1),
-/// the three A0-workplan §1.4 exponent/sign pins, and the §4.8 rule that a variable expression is produced
-/// only at a full-expression position.
+/// the three A0-workplan §1.4 exponent/sign pins, and variable expressions in operand position.
 ///
 /// <para>
 /// Each row carries the exact tree — kinds, child order, spans, missing/recovery flags — plus the
@@ -373,37 +372,74 @@ public class ParserPrecedenceTests
         Assert.IsType<ParenthesizedExpressionSyntax>(prefix.Operand);
     }
 
-    /// <summary>
-    /// A2 §4.8 and §8.3 (as corrected by §14 defect 3): <c>VAR</c> in operand position is not a production,
-    /// it is a stopper. One <c>DAXP1001</c> at that position, nothing consumed there, and the rest becomes
-    /// the ordinary trailing run. The addition is NOT a binary expression over a variable expression.
-    /// </summary>
     [Fact]
-    public void G_P_PREC_017_var_in_operand_position_is_recovery()
+    public void G_P_PREC_017_var_in_operand_position_is_a_variable_expression()
     {
         var tree = Golden("1 + VAR x = 1 RETURN x", """
             ExpressionCompilationUnit [0..22)
-              BinaryExpression [0..3)
+              BinaryExpression [0..22)
                 LiteralExpression [0..1)
                   IntegerLiteralToken [0..1) "1"
                 PlusToken [2..3) "+"
-                MissingExpression [4..4) RECOVERY
-              EndOfFileToken [22..22)
-                lead SkippedTokensTrivia [4..22)
-                  SkippedTokens [4..22) RECOVERY
+                VariableExpression [4..22)
+                  VariableDeclaration [4..13)
                     VarKeyword [4..7) "VAR"
                     IdentifierToken [8..9) "x"
                     EqualsToken [10..11) "="
-                    IntegerLiteralToken [12..13) "1"
+                    LiteralExpression [12..13)
+                      IntegerLiteralToken [12..13) "1"
+                  ReturnClause [14..22)
                     ReturnKeyword [14..20) "RETURN"
-                    IdentifierToken [21..22) "x"
-            """,
-            Err(DaxParserDiagnosticCodes.ExpressionExpected, 4, 0),
-            Err(DaxParserDiagnosticCodes.UnexpectedContentAfterExpression, 4, 18));
+                    IdentifierName [21..22)
+                      IdentifierToken [21..22) "x"
+              EndOfFileToken [22..22)
+            """);
 
         var binary = Assert.IsType<BinaryExpressionSyntax>(Expr(tree));
-        Assert.IsType<MissingExpressionSyntax>(binary.Right);
-        Assert.True(binary.Right.IsRecoveryNode);
+        Assert.IsType<VariableExpressionSyntax>(binary.Right);
+    }
+
+    [Theory]
+    [InlineData("3 * ")]
+    [InlineData("1 && ")]
+    [InlineData("1 = ")]
+    [InlineData("1 IN ")]
+    [InlineData("2 ^ ")]
+    [InlineData("-")]
+    [InlineData("NOT ")]
+    public void Operand_var_return_consumes_the_full_expression(string prefix)
+    {
+        var source = prefix + "VAR x = 4 RETURN x + 1";
+        var tree = Parse(source);
+        Assert.Empty(tree.GetDiagnostics());
+        Assert.Equal(source, tree.Root.ToFullString());
+
+        var operand = Expr(tree) switch
+        {
+            PrefixUnaryExpressionSyntax unary => unary.Operand,
+            MembershipExpressionSyntax membership => membership.Right,
+            var binary => Assert.IsType<BinaryExpressionSyntax>(binary).Right
+        };
+        var variable = Assert.IsType<VariableExpressionSyntax>(operand);
+        var sum = Assert.IsType<BinaryExpressionSyntax>(variable.Return.Expression);
+        Assert.Equal(SyntaxKind.PlusToken, sum.OperatorToken.Kind);
+        Assert.Equal("x", Assert.IsType<IdentifierNameSyntax>(sum.Left).ValueText);
+    }
+
+    [Fact]
+    public void Operand_var_keeps_inner_declarations_and_uses_in_their_own_block()
+    {
+        const string source = "VAR v = 3 RETURN v + VAR x = 4 RETURN x";
+        var tree = Parse(source);
+        Assert.Empty(tree.GetDiagnostics());
+        Assert.Equal(source, tree.Root.ToFullString());
+        var outer = Assert.IsType<VariableExpressionSyntax>(Expr(tree));
+        var sum = Assert.IsType<BinaryExpressionSyntax>(outer.Return.Expression);
+        var inner = Assert.IsType<VariableExpressionSyntax>(sum.Right);
+        Assert.Equal("v", Assert.Single(outer.Declarations).Identifier.ValueText);
+        Assert.Equal("v", Assert.IsType<IdentifierNameSyntax>(sum.Left).ValueText);
+        Assert.Equal("x", Assert.Single(inner.Declarations).Identifier.ValueText);
+        Assert.Equal("x", Assert.IsType<IdentifierNameSyntax>(inner.Return.Expression).ValueText);
     }
 
     /// <summary>A2 §4.8 position 3: parenthesized IS a full-expression position, so this parses cleanly.</summary>

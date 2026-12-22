@@ -28,6 +28,18 @@ namespace Semanticus.Dax.Tests;
 /// </summary>
 public class DeepFormulaTests
 {
+    [Fact]
+    public void Nested_operand_var_blocks_respect_the_depth_limit()
+    {
+        const int limit = 8;
+        var source = Repeat("1 + VAR x = 4 RETURN ", 1_000) + "x";
+        var tree = Parse(source, Options(maximumNestingDepth: limit));
+
+        Assert.Equal(source, tree.Root.ToFullString());
+        Assert.Contains(tree.GetDiagnostics(), d => d.Code == DaxParserDiagnosticCodes.MaximumNestingDepthExceeded);
+        Assert.Equal(limit, tree.Root.GetDeclaredVariables().Count());
+    }
+
     // ---- A2PR1-M1: the caret chain -------------------------------------------------------------------
 
     /// <summary>

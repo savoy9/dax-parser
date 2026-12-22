@@ -68,6 +68,7 @@ internal abstract class GreenSyntaxNode : GreenNode
         SyntaxKind.MembershipExpression => new MembershipExpressionSyntax(this, parent, position, tree),
         SyntaxKind.CallExpression => new CallExpressionSyntax(this, parent, position, tree),
         SyntaxKind.LiteralExpression => new LiteralExpressionSyntax(this, parent, position, tree),
+        SyntaxKind.VariationExpression => new VariationExpressionSyntax(this, parent, position, tree),
 
         SyntaxKind.IdentifierName => new IdentifierNameSyntax(this, parent, position, tree),
         SyntaxKind.QuotedName => new QuotedNameSyntax(this, parent, position, tree),

@@ -31,7 +31,11 @@ internal sealed partial class Parser
             if (isDotted)
                 name = WithDiagnostic(name, DaxParserDiagnosticCodes.DottedNameCannotQualify, nameSpan);
 
-            return CachedNode(SyntaxKind.QualifiedName, name, CachedNode(SyntaxKind.BracketedName, Eat()));
+            var column = CachedNode(SyntaxKind.QualifiedName, name, CachedNode(SyntaxKind.BracketedName, Eat()));
+            if (CurrentKind == SyntaxKind.DotToken && PeekKind(1) == SyntaxKind.BracketedIdentifierToken)
+                return CachedNode(SyntaxKind.VariationExpression, column, Eat(), CachedNode(SyntaxKind.BracketedName, Eat()));
+
+            return column;
         }
 
         if (CurrentKind == SyntaxKind.OpenParenToken)

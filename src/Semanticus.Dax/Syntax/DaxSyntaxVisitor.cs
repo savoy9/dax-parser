@@ -135,6 +135,7 @@ public abstract class DaxSyntaxVisitor
     public virtual void VisitPrefixUnaryExpression(PrefixUnaryExpressionSyntax node) => DefaultVisit(node);
     public virtual void VisitBinaryExpression(BinaryExpressionSyntax node) => DefaultVisit(node);
     public virtual void VisitMembershipExpression(MembershipExpressionSyntax node) => DefaultVisit(node);
+    public virtual void VisitVariationExpression(VariationExpressionSyntax node) => DefaultVisit(node);
     public virtual void VisitCallExpression(CallExpressionSyntax node) => DefaultVisit(node);
     public virtual void VisitLiteralExpression(LiteralExpressionSyntax node) => DefaultVisit(node);
     public virtual void VisitVariableExpression(VariableExpressionSyntax node) => DefaultVisit(node);
@@ -219,6 +220,7 @@ public abstract class DaxSyntaxVisitor<TResult>
     public virtual TResult? VisitPrefixUnaryExpression(PrefixUnaryExpressionSyntax node) => DefaultVisit(node);
     public virtual TResult? VisitBinaryExpression(BinaryExpressionSyntax node) => DefaultVisit(node);
     public virtual TResult? VisitMembershipExpression(MembershipExpressionSyntax node) => DefaultVisit(node);
+    public virtual TResult? VisitVariationExpression(VariationExpressionSyntax node) => DefaultVisit(node);
     public virtual TResult? VisitCallExpression(CallExpressionSyntax node) => DefaultVisit(node);
     public virtual TResult? VisitLiteralExpression(LiteralExpressionSyntax node) => DefaultVisit(node);
     public virtual TResult? VisitVariableExpression(VariableExpressionSyntax node) => DefaultVisit(node);

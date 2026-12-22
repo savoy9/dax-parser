@@ -92,6 +92,7 @@ public enum SyntaxKind
     MembershipExpression = 2003,
     CallExpression = 2004,
     LiteralExpression = 2005,
+    VariationExpression = 2006,
 
     // Name nodes (2200-2299)
     IdentifierName = 2200,

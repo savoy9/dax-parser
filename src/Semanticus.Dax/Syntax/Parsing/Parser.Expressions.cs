@@ -8,8 +8,7 @@ namespace Semanticus.Dax.Syntax.Parsing;
 //  6: & (left)  | 5: + - (left) | 4: * / (left) | 3: prefix + - | 2: ^ (right, rhs=level 3) | 1: primary
 internal sealed partial class Parser
 {
-    private GreenSyntaxNode ParseExpression()
-        => CurrentKind == SyntaxKind.VarKeyword ? ParseVariableExpression() : ParseBinary(10);
+    private GreenSyntaxNode ParseExpression() => ParseBinary(10);
 
     private GreenSyntaxNode ParseBinary(int maxPrecedence)
     {
@@ -77,11 +76,11 @@ internal sealed partial class Parser
         SyntaxKind.DateLiteralToken or SyntaxKind.StringLiteralToken or
         SyntaxKind.IdentifierToken or SyntaxKind.QuotedIdentifierToken or SyntaxKind.BracketedIdentifierToken or
         SyntaxKind.DotToken or SyntaxKind.OpenParenToken or SyntaxKind.OpenBraceToken or
-        SyntaxKind.NotKeyword;
+        SyntaxKind.NotKeyword or SyntaxKind.VarKeyword;
 
     private bool IsRequiredPrimaryStopper(SyntaxKind kind) => kind is
         SyntaxKind.CloseParenToken or SyntaxKind.CloseBraceToken or SyntaxKind.CommaToken or
-        SyntaxKind.ReturnKeyword or SyntaxKind.EndOfFileToken or SyntaxKind.VarKeyword ||
+        SyntaxKind.ReturnKeyword or SyntaxKind.EndOfFileToken ||
         IsQueryTopLevelBoundary(kind);
 
     private GreenSyntaxNode ParsePrimary()
@@ -115,6 +114,9 @@ internal sealed partial class Parser
 
                 case SyntaxKind.NotKeyword:
                     return ParseNot();
+
+                case SyntaxKind.VarKeyword:
+                    return ParseVariableExpression();
 
                 case SyntaxKind.AtToken when PeekKind(1) == SyntaxKind.IdentifierToken ||
                     (PeekKind(1) is SyntaxKind.GroupKeyword or SyntaxKind.TotalKeyword && CurrentSpan.End == _spans[_index + 1].Start):

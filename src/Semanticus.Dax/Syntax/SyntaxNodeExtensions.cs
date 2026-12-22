@@ -354,7 +354,7 @@ public static class SyntaxNodeExtensions
     /// <summary>
     /// Enumerates all standalone unqualified bracketed references (<c>[Measure]</c> or <c>[Column]</c>) in
     /// expression positions within <paramref name="root"/>, excluding qualified member parts
-    /// (<c>'Sales'[Amount]</c>) and definition header targets.
+    /// (<c>'Sales'[Amount]</c>), variation suffixes (<c>.[Date]</c>) and definition header targets.
     /// </summary>
     public static IEnumerable<BracketedNameSyntax> GetUnqualifiedBracketedReferences(this SyntaxNode root)
     {
@@ -367,7 +367,7 @@ public static class SyntaxNodeExtensions
         foreach (var node in root.DescendantNodes())
         {
             if (node is BracketedNameSyntax bracketed &&
-                bracketed.Parent is not QualifiedNameSyntax &&
+                bracketed.Parent is not (QualifiedNameSyntax or VariationExpressionSyntax) &&
                 !IsDefinitionTarget(bracketed))
             {
                 yield return bracketed;

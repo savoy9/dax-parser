@@ -63,7 +63,7 @@ Console.WriteLine(string.Join(", ", functions));
 - **Zero runtime dependencies:** Pure .NET BCL only (`net8.0` and `net10.0`). No TOM, ANTLR, or Power BI client libraries required.
 - **AOT, trimming, and Python/Spark FFI:** Both target assemblies declare `IsAotCompatible=True` and `IsTrimmable=True`. CI publishes a .NET 10 Linux x64 Native AOT executable and shared libraries (`NativeLib=Shared`) with zero trim or AOT warnings, verified directly from Python via `ctypes`. See [samples/NativeAotFfi](samples/NativeAotFfi/README.md) for a ready-to-run C-ABI + Python sample.
 - **Stable v1.0 public API:** All 104 public types carry XML documentation and are guarded by an automated public API snapshot test (`PublicApiTests`) across `.NET 8` and `.NET 10`.
-- **Full DAX grammar:** Expressions, `VAR`/`RETURN` blocks, table and row constructors, UDFs (with parameter type hints and defaults), and complete DAX queries (`DEFINE`, `MEASURE`, `COLUMN`, `TABLE`, `VAR`, `FUNCTION`, `MPARAMETER`, `ENTITY`, definition annotations, `EVALUATE`, `WITH VISUAL SHAPE`, `ORDER BY`, `START AT`).
+- **Full DAX grammar:** Expressions, `VAR`/`RETURN` blocks (including operator operands), table and row constructors, UDFs (with parameter type hints and defaults), and complete DAX queries (`DEFINE`, `MEASURE`, `COLUMN`, `TABLE`, `VAR`, `FUNCTION`, `MPARAMETER`, `ENTITY`, definition annotations, `EVALUATE`, `WITH VISUAL SHAPE`, `ORDER BY`, `START AT`).
 - **Roslyn-style API:** Immutable red/green tree with zero-allocation syntax/trivia list enumerators, pooled stack-safe `DescendantNodes`/`DescendantTokens`, `Ancestors`, `FirstAncestorOrSelf<T>`, `FindToken`, `FindNode`, `GetNextToken`, `GetPreviousToken`, `ReplaceNode`/`ReplaceToken`, `IsEquivalentTo`, `WithTriviaFrom`, `NormalizeLineEndings`, `TextChange`/`WithChanges`, `DaxDocComment` (`GetDocumentationComment`), `SyntaxTrivia` factories, `DaxSyntaxFacts` quoting helpers, `DaxSyntaxVisitor`, `DaxSyntaxWalker`, and `DaxSyntaxRewriter`.
 - **Safe on huge inputs:** Configurable nesting depth, cancellation tokens, iterative `DescendantNodes`/`DescendantTokens`/`DescendantTrivia`/`FindToken` walks tested up to 200,000-term generated chains, and stack-safe `GetNextToken`/`GetPreviousToken`, `ReplaceNode`/`ReplaceToken`, `DaxSyntaxVisitor`, `DaxSyntaxWalker`, and `DaxSyntaxRewriter` tested up to 50,000 terms.
 
@@ -87,6 +87,10 @@ var tree = DaxSyntaxTree.ParseExpression("DIVIDE([Net Sales] - SUM('Sales'[Cost]
 var columns = tree.Root.GetQualifiedReferences().Select(q => $"{q.QualifierName}[{q.ObjectName}]");
 var measures = tree.Root.GetUnqualifiedBracketedReferences().Select(b => b.ValueText).Distinct();
 ```
+
+For `'Fact'[EstimatedCloseDate].[Date]`, `GetQualifiedReferences()` returns the base column.
+Its parent is a `VariationExpressionSyntax` with `Column`, `DotToken`, and `Variation` children.
+`Variation.ValueText` is `Date`, not a separate measure reference.
 
 ### Find the enclosing function call at a cursor offset
 
