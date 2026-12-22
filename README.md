@@ -139,6 +139,10 @@ python3 samples/NativeAotFfi/example.py dist/native-ffi/SemanticusDaxFfi.so
 dotnet pack src/Semanticus.Dax/Semanticus.Dax.csproj -c Release -o dist
 ```
 
+## Community ports
+
+- **[DaxParse-RS](https://github.com/savoy9/DaxParse-RS)** by `@savoy9`: MIT-licensed Rust port of `dax-parser` with browser/Node WASM and Python/PyArrow bindings, using this C# library as its `.NET 8` differential oracle.
+
 ## Licence
 
 MIT. See [LICENSE](LICENSE).
