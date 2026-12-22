@@ -15,9 +15,14 @@ CI also publishes `Semanticus.DaxDeepProbe` with .NET 10 Native AOT on Linux x64
 3. **Clear and pleasant to use:** Plain-English `README.md` with working copy-paste examples, clean diagnostic messages with spans, and zero leaked internal/monorepo references.
 4. **Simple and lean:** Track `src_files` and `src_loc` on every run. Smaller code at equal or better accuracy and speed counts as a win.
 
-## Hill-Climb Keep / Revert Rule
+## Hill-Climb Keep / Revert & Release Rule
 
-- **Keep:** A core metric improves (`passed`, `alloc_bytes_per_parse`, `walk_alloc_bytes_per_tree`, `parses_per_sec`, `walks_per_sec`, `avg_us`, `quickstart_s`, or `warnings`) without regressing fresh-start, zero-dependency, or round-trip guarantees, OR code gets simpler (`src_loc` drops) at equal metrics.
+- **Keep:** A meaningful step-change improvement without regressing tests, fresh-start, zero-dependency, AOT/trimming, or round-trip guarantees:
+  - >=10% faster real-world wall-clock throughput (`parses_per_sec` / `walks_per_sec` on a realistic corpus) OR >=10% lower allocation (`alloc_bytes_per_parse` / `walk_alloc_bytes_per_tree`), OR
+  - A real DAX grammar gap, bug fix, or community issue/PR, OR
+  - A meaningful code simplification (`src_loc` drops cleanly at equal or better metrics).
+- **Skip micro-churn:** Do not commit or release 1 to 2% byte micro-shaves on already-optimized structs that do not move real-world speed or effectiveness.
+- **Release bar:** Cut a new GitHub and NuGet.org release only when a real user-visible win lands (>=10% speed/memory jump, a bug/grammar fix, or a community PR), not on routine internal tweaks.
 - **Revert:** Any test fails, round-trip breaks, a dependency is added, or complexity grows without clear user value. Log the failed idea in `eval-log.jsonl` so it is not repeated.
 - **Pause and review direction:** 3 consecutive runs produce no meaningful gain.
 
