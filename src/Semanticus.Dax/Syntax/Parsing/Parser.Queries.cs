@@ -181,30 +181,41 @@ internal sealed partial class Parser
     private GreenSyntaxNode ParseDefinitionTargetName(bool allowQualified, SyntaxKind definitionKind)
     {
         var kind = CurrentKind;
+        var span = CurrentSpan;
+        GreenSyntaxNode name;
 
         if (kind == SyntaxKind.QuotedIdentifierToken)
-        {
-            var quoted = CachedNode(SyntaxKind.QuotedName, Eat());
-            return allowQualified && CurrentKind == SyntaxKind.BracketedIdentifierToken
-                ? CachedNode(SyntaxKind.QualifiedName, quoted, CachedNode(SyntaxKind.BracketedName, Eat()))
-                : quoted;
-        }
-
-        if (kind == SyntaxKind.BracketedIdentifierToken)
-            return CachedNode(SyntaxKind.BracketedName, Eat());
-
-        if (kind == SyntaxKind.IdentifierToken || (kind == SyntaxKind.TotalKeyword && AllowsTotalTarget(definitionKind)))
+            name = CachedNode(SyntaxKind.QuotedName, Eat());
+        else if (kind == SyntaxKind.BracketedIdentifierToken)
+            name = CachedNode(SyntaxKind.BracketedName, Eat());
+        else if (kind == SyntaxKind.IdentifierToken || (kind == SyntaxKind.TotalKeyword && AllowsTotalTarget(definitionKind)))
         {
             if (definitionKind == SyntaxKind.FunctionDefinition)
                 return ParseName(out _, out _);
 
-            var ident = CachedNode(SyntaxKind.IdentifierName, Eat());
-            return allowQualified && CurrentKind == SyntaxKind.BracketedIdentifierToken
-                ? CachedNode(SyntaxKind.QualifiedName, ident, CachedNode(SyntaxKind.BracketedName, Eat()))
-                : ident;
+            name = CachedNode(SyntaxKind.IdentifierName, Eat());
+        }
+        else
+        {
+            return GreenFactory.Node(SyntaxKind.IdentifierName, InsertMissingToken(SyntaxKind.IdentifierToken, DaxParserDiagnosticCodes.DefinitionNameExpected));
         }
 
-        return GreenFactory.Node(SyntaxKind.IdentifierName, InsertMissingToken(SyntaxKind.IdentifierToken, DaxParserDiagnosticCodes.DefinitionNameExpected));
+        if (allowQualified && kind != SyntaxKind.BracketedIdentifierToken && CurrentKind == SyntaxKind.BracketedIdentifierToken)
+            return CachedNode(SyntaxKind.QualifiedName, name, CachedNode(SyntaxKind.BracketedName, Eat()));
+
+        // Standalone formula headers also use this parser but allow unqualified names.
+        if (!_inDefineSection) return name;
+
+        return definitionKind switch
+        {
+            SyntaxKind.MeasureDefinition or SyntaxKind.ColumnDefinition =>
+                WithDiagnostic(name, DaxParserDiagnosticCodes.QualifiedDefinitionNameExpected, span),
+            SyntaxKind.TableDefinition when kind == SyntaxKind.BracketedIdentifierToken =>
+                WithDiagnostic(name, DaxParserDiagnosticCodes.TableNameExpected, span),
+            SyntaxKind.FunctionDefinition =>
+                WithDiagnostic(name, DaxParserDiagnosticCodes.FunctionNameExpected, span),
+            _ => name
+        };
     }
 
     private bool AllowsTotalTarget(SyntaxKind definitionKind) => definitionKind switch

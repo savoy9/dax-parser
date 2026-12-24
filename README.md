@@ -69,6 +69,10 @@ Console.WriteLine(string.Join(", ", functions));
 
 ## Cookbook examples
 
+### Check query definition names
+
+`DaxSyntaxTree.ParseQuery` requires `T[Name]` or `'T'[Name]` for `DEFINE MEASURE` and `DEFINE COLUMN` (`DAXP1207`). `TABLE` accepts bare or single-quoted names (`DAXP1208`), and `FUNCTION` accepts bare or dotted names (`DAXP1209`). These checks do not look up tables or apply to standalone formulas or expression references.
+
 ### Flag `IFERROR` calls with exact line numbers
 
 ```csharp

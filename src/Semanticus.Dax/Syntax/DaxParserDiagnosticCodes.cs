@@ -47,6 +47,9 @@ public static class DaxParserDiagnosticCodes
     public const string AtExpected = "DAXP1204";
     public const string UnknownQueryStatement = "DAXP1205";
     public const string VisualShapeKeywordExpected = "DAXP1206";
+    public const string QualifiedDefinitionNameExpected = "DAXP1207";
+    public const string TableNameExpected = "DAXP1208";
+    public const string FunctionNameExpected = "DAXP1209";
 
     public static DaxDiagnosticSeverity GetDefaultSeverity(string code) => code switch
     {
@@ -63,6 +66,7 @@ public static class DaxParserDiagnosticCodes
             or VariableNameCannotBeDelimited or KeywordNotPermittedAsVariableName
             or EvaluateStatementExpected or DefinitionNameExpected or DefinitionEqualsExpected
             or ByExpected or AtExpected or UnknownQueryStatement or VisualShapeKeywordExpected
+            or QualifiedDefinitionNameExpected or TableNameExpected or FunctionNameExpected
             => DaxDiagnosticSeverity.Error,
 
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, "Unknown DAXP diagnostic code.")
@@ -106,6 +110,9 @@ public static class DaxParserDiagnosticCodes
         AtExpected => "AT expected after START.",
         UnknownQueryStatement => "Unexpected statement in query.",
         VisualShapeKeywordExpected => "VISUAL SHAPE expected after WITH.",
+        QualifiedDefinitionNameExpected => "MEASURE and COLUMN require a table-qualified name such as 'Table'[Name].",
+        TableNameExpected => "TABLE requires a bare or single-quoted table name.",
+        FunctionNameExpected => "FUNCTION requires a bare or dotted function name.",
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, "Unknown DAXP diagnostic code.")
     };
 }

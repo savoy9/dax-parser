@@ -135,31 +135,65 @@ public class ParserPr2Tests
 
     // ---- QueryCompilationUnit: DEFINE section (MEASURE, COLUMN, TABLE, VAR, FUNCTION) ----
 
+    [Theory]
+    [InlineData("MEASURE", "bad", "1", DaxParserDiagnosticCodes.QualifiedDefinitionNameExpected)]
+    [InlineData("MEASURE", "'bad'", "1", DaxParserDiagnosticCodes.QualifiedDefinitionNameExpected)]
+    [InlineData("MEASURE", "[bad]", "1", DaxParserDiagnosticCodes.QualifiedDefinitionNameExpected)]
+    [InlineData("COLUMN", "bad", "1", DaxParserDiagnosticCodes.QualifiedDefinitionNameExpected)]
+    [InlineData("COLUMN", "'bad'", "1", DaxParserDiagnosticCodes.QualifiedDefinitionNameExpected)]
+    [InlineData("COLUMN", "[bad]", "1", DaxParserDiagnosticCodes.QualifiedDefinitionNameExpected)]
+    [InlineData("TABLE", "[bad]", "{1}", DaxParserDiagnosticCodes.TableNameExpected)]
+    [InlineData("FUNCTION", "[bad]", "() => 1", DaxParserDiagnosticCodes.FunctionNameExpected)]
+    [InlineData("FUNCTION", "'bad'", "() => 1", DaxParserDiagnosticCodes.FunctionNameExpected)]
+    public void Query_invalid_define_name_preserves_definition_and_evaluate(
+        string keyword, string name, string initializer, string code)
+    {
+        var source = $"DEFINE {keyword} {name} = {initializer} EVALUATE {{1}}";
+        var tree = DaxSyntaxTree.ParseQuery(source);
+        var root = tree.GetQueryRoot();
+
+        Assert.Equal(source, root.ToFullString());
+        AssertSpansTile(root, source);
+        var definition = Assert.Single(root.DefineSection!.Definitions);
+        var target = Assert.IsAssignableFrom<NameSyntax>(definition.ChildNodes().First());
+        Assert.Equal(name, target.ToString());
+        Assert.Equal(initializer, definition.ChildNodes().Last().ToString());
+        Assert.IsType<EvaluateStatementSyntax>(Assert.Single(root.Statements));
+        var diag = Assert.Single(tree.GetDiagnostics());
+        Assert.Equal(code, diag.Code);
+        Assert.Equal(target.Span, diag.Span);
+        Assert.Same(diag, Assert.Single(target.GetDiagnostics()));
+    }
+
     [Fact]
-    public void Query_define_measure_quoted_bare_and_bracketed()
+    public void Query_define_measure_requires_a_qualifier_only_on_the_declaration()
     {
         const string source = """
             DEFINE
                 MEASURE 'Fact Sales'[Total] = SUM('Fact Sales'[Amount])
                 MEASURE Sales[Count] = COUNTROWS(Sales)
-                MEASURE [Bare] = [Total] / [Count]
+                MEASURE /* missing table */ [Bare] = [Total] / [Count]
+                VAR v = [Bare]
             EVALUATE
-                ROW("T", [Total], "B", [Bare])
+                ROW("T", [Total], "B", v)
             """;
         var tree = DaxSyntaxTree.ParseQuery(source);
         var root = tree.GetQueryRoot();
 
         Assert.Equal(source, root.ToFullString());
         AssertSpansTile(root, source);
-        Assert.Empty(tree.GetDiagnostics());
         Assert.NotNull(root.DefineSection);
-        Assert.Equal(3, root.DefineSection!.Definitions.Count);
+        Assert.Equal(4, root.DefineSection!.Definitions.Count);
         var m0 = Assert.IsType<MeasureDefinitionSyntax>(root.DefineSection.Definitions[0]);
         var m1 = Assert.IsType<MeasureDefinitionSyntax>(root.DefineSection.Definitions[1]);
         var m2 = Assert.IsType<MeasureDefinitionSyntax>(root.DefineSection.Definitions[2]);
         Assert.IsType<QualifiedNameSyntax>(m0.Name);
         Assert.IsType<QualifiedNameSyntax>(m1.Name);
         Assert.IsType<BracketedNameSyntax>(m2.Name);
+        Assert.IsType<QueryVariableDefinitionSyntax>(root.DefineSection.Definitions[3]);
+        var diag = Assert.Single(tree.GetDiagnostics());
+        Assert.Equal(DaxParserDiagnosticCodes.QualifiedDefinitionNameExpected, diag.Code);
+        Assert.Equal(m2.Name.Span, diag.Span);
     }
 
     [Fact]
@@ -432,6 +466,7 @@ public class ParserPr2Tests
         var bad = Assert.IsType<MeasureDefinitionSyntax>(root.DefineSection.Definitions[0]);
         Assert.True(Assert.IsType<IdentifierNameSyntax>(bad.Name).Identifier.IsMissing);
         Assert.Contains(tree.GetDiagnostics(), d => d.Code == DaxParserDiagnosticCodes.DefinitionNameExpected);
+        Assert.DoesNotContain(tree.GetDiagnostics(), d => d.Code == DaxParserDiagnosticCodes.QualifiedDefinitionNameExpected);
         Assert.Contains(tree.GetDiagnostics(), d => d.Code == DaxParserDiagnosticCodes.ExpressionExpected);
         var good = Assert.IsType<MeasureDefinitionSyntax>(root.DefineSection.Definitions[1]);
         Assert.IsType<QualifiedNameSyntax>(good.Name);
@@ -1125,7 +1160,10 @@ public class ParserPr2Tests
             DaxParserDiagnosticCodes.ByExpected,
             DaxParserDiagnosticCodes.AtExpected,
             DaxParserDiagnosticCodes.UnknownQueryStatement,
-            DaxParserDiagnosticCodes.VisualShapeKeywordExpected
+            DaxParserDiagnosticCodes.VisualShapeKeywordExpected,
+            DaxParserDiagnosticCodes.QualifiedDefinitionNameExpected,
+            DaxParserDiagnosticCodes.TableNameExpected,
+            DaxParserDiagnosticCodes.FunctionNameExpected
         ];
 
         foreach (var code in pr2Codes)
